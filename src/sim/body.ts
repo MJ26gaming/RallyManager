@@ -1,5 +1,6 @@
 import { atHome, car as getCar, mail, pay, refuse, uid } from './core';
 import { clamp, pick, range, type HasRng } from './rng';
+import { swapPanels } from './look';
 import { jobHours } from './workshop';
 import type { Car, GameState, Side } from './types';
 
@@ -30,4 +31,7 @@ export function orderBody(g: GameState, id: string) {
   pay(g, 'Repairs', bodyCost(c), 'Panels, filler and zip ties', { car: id });
   g.tasks.push({ id: uid(g, 'task'), kind: 'comply', title: 'Hammer out the bodywork', hours: bodyHours(g, c), done: 0, ready: g.day, car: id, ref: 'body:all' });
 }
-export function finishBody(g: GameState, c: Car) { delete c.dents; mail(g, 'Garage', 'Body shaped again', 'Panels from three other cars and most of a tube of seam sealer. It looks fast from across the road.', 'good'); }
+export function finishBody(g: GameState, c: Car) {
+  const odd = swapPanels(g, c); delete c.dents;
+  mail(g, 'Garage', 'Body shaped again', `${odd.length ? `The ${odd.map((s) => SIDE[s].toLowerCase()).join(' and the ')} came off another car, and it is not the same color. ` : ''}Panels from three other cars and most of a tube of seam sealer. It looks fast from across the road.`, 'good');
+}

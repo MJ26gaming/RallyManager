@@ -1,3 +1,4 @@
+import { DECO, DECO_COST, doorNumber, mudWord, peel, setNumber, VINYL, wash, WASH_COST, wrap } from '../sim/look';
 import { useEffect, useState } from 'react';
 import { STEPS, SWAP_BY_ID, swapFor, UP } from '../data/builds';
 import { CAR_BY_ID, CLASS_NAME } from '../data/cars';
@@ -45,16 +46,22 @@ function wearWords(w: Partial<Record<string, number>> = {}) {
   const hard = pick((v) => v > 1), easy = pick((v) => v < 1);
   return `${hard.length ? `Harder on the ${hard.join(', ')}. ` : ''}${easy.length ? `Easier on the ${easy.join(', ')}. ` : ''}`;
 }
-/** A name and a color, because it is your car. */
+/** Everything about the car that does not make it faster. */
 export function PaintPanel({ c }: { c: Car }) {
   const [name, setName] = useState(c.nick);
+  const [no, setNo] = useState(String(doorNumber(c))), [roll, setRoll] = useState(c.deco?.color ?? VINYL[0][0]), mud = c.mud ?? 0;
   useEffect(() => setName(c.nick), [c.id, c.nick]);
+  useEffect(() => { setNo(String(doorNumber(c))); setRoll(c.deco?.color ?? VINYL[0][0]); }, [c.id, c.num, c.deco?.color]);
   const save = () => { if (name.trim() !== c.nick && act((s) => { nameCar(s, c.id, name); return true; })) toast(name.trim() ? `It is called ${name.trim()} now` : 'Name removed'); };
   return (
-    <Panel title="Name and paint" fold="g-paint" hint={c.nick || 'No name yet'}>
+    <Panel title="Name and looks" fold="g-paint" hint={c.nick || 'No name yet'} side={<small>{mudWord(c)}</small>}>
       <form className="row" onSubmit={(e) => { e.preventDefault(); save(); }}><label className="f" style={{ flex: 1 }}>Name<input value={name} maxLength={24} placeholder="Most of them get one eventually" onChange={(e) => setName(e.target.value)} /></label><button type="submit" disabled={name.trim() === c.nick}>Save name</button></form>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); act((s) => { setNumber(s, c.id, Number(no)); return true; }) && toast(`Number ${Number(no)} it is`); }}><label className="f">Door number<input inputMode="numeric" maxLength={3} style={{ width: 90 }} value={no} onChange={(e) => setNo(e.target.value.replace(/\D/g, ''))} /></label><button type="submit" disabled={!no || Number(no) === doorNumber(c)}>Use this number</button>{mud >= 8 && <button type="button" onClick={() => act((s) => { wash(s, c.id); return true; }) && toast('Clean again, for now')}>Wash it, {money(WASH_COST)}</button>}</form>
       <div className="row" role="group" aria-label="Paint">{PAINT.map(([hex, label]) => <button key={hex} type="button" className="swatch" title={label} aria-label={`Paint it ${label}`} aria-pressed={c.paint === hex} disabled={c.paint === hex} style={{ background: hex }} onClick={() => act((s) => { paintCar(s, c.id, hex); return true; }) && toast(`${label}. Mind the overspray`)} />)}</div>
-      <small>Rattle cans and a Saturday, {money(PAINT_COST)} a color.</small>
+      <small>Rattle cans and a Saturday, {money(PAINT_COST)} a color. Paint also covers panels that came off another car.</small>
+      <div className="row" role="group" aria-label="Vinyl color">{VINYL.map(([hex, label]) => <button key={hex} type="button" className="swatch" title={label} aria-label={`${label} vinyl`} aria-pressed={roll === hex} style={{ background: hex }} onClick={() => setRoll(hex)} />)}</div>
+      <div className="row" role="group" aria-label="Vinyl design">{DECO.map(([id, label]) => <button key={id} type="button" className={`small ${c.deco?.id === id ? 'on' : ''}`} aria-pressed={c.deco?.id === id} disabled={c.deco?.id === id && c.deco.color === roll} onClick={() => act((s) => { wrap(s, c.id, id, roll); return true; }) && toast('Only three bubbles')}>{label}</button>)}{c.deco && <button type="button" className="small quiet" onClick={() => act((s) => { peel(s, c.id); return true; })}>Peel it off</button>}</div>
+      <small>Vinyl is {money(DECO_COST)} a design. Businesses that want to be seen like a car that looks the part. The ones backing you get their name behind the door.</small>
     </Panel>
   );
 }

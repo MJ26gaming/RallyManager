@@ -28,6 +28,8 @@ export interface Car {
   built?: boolean;
   /** Rattle can color. */
   paint?: string;
+  /** Vinyl, the number on the door, dirt from 0 to 100, and panels that came off another car. */
+  deco?: { id: 'belt' | 'twin' | 'low' | 'slash' | 'nose' | 'tail'; color: string }; num?: number; mud?: number; odd?: Partial<Record<Side, string>>;
   /** Legal upgrades fitted, and the engine swap if there is one. */
   kit?: UpId[]; swap?: string;
   /** Light pod for night stages. */

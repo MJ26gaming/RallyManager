@@ -1,3 +1,4 @@
+import { splash } from './look';
 import { rentalPlan } from '../data/rentals';
 import { strain } from './cargo';
 import { gearCheck } from './gear';
@@ -406,7 +407,7 @@ export function runStage(g: GameState, aggro: Aggro) {
     const x = c.comps[k], d = (wearRate(c, k, { rough: ev.rough, sand: st.surface === 'sand' ? 1 : 0, hot: Math.max(0, r.roadTemp - 75) / 30 }) * st.miles / 100) * A.wear * symp * setWear(r, k) * (k === 'cooling' ? starved(c) : 1) * range(g, 0.7, 1.35);
     x.cond = clamp(x.cond - d); x.known = clamp(x.known - d * range(g, 0.7, 1.1), 5, 100); x.err = Math.min(22, x.err + d * 0.32); x.miles += st.miles;
   }
-  c.stageMiles += st.miles;
+  c.stageMiles += st.miles; splash(c, st.miles, skyOf(r, st) !== 'dry', st.surface === 'tarmac');
   const mounted = r.mounted.map((id) => g.tires.find((t) => t.id === id)!);
   for (const [i, t] of mounted.entries()) {
     t.heat = cycles(t) + 1;

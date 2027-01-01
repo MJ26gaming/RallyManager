@@ -1,3 +1,4 @@
+import { presence } from './look';
 import { MEDIA_COVERS } from './media';
 import { BIZ } from '../data/names';
 import { EVENTS, SCHOOLS } from '../data/events';
@@ -34,7 +35,7 @@ export function pitchOdds(g: GameState, s: Sponsor): { p: number; reasons: strin
   const reasons = [`Reputation ${Math.round(g.rep)}`, `Interest ${Math.round(s.warmth)}`];
   if (s.wants === 'results') { p += pods * 0.09 + fin * 0.02; reasons.push(`${pods} class podium${pods === 1 ? '' : 's'} in the past year`); }
   if (s.wants === 'community') { p += Math.min(fin, 4) * 0.045 + 0.05; reasons.push(`${fin} finish${fin === 1 ? '' : 'es'} in the past year`); }
-  if (s.wants === 'exposure') { p += Math.min(recent.length, 6) * 0.03 + (recent.some((r) => r.level === 'national') ? 0.08 : 0); reasons.push(`${recent.length} start${recent.length === 1 ? '' : 's'} in the past year`); }
+  if (s.wants === 'exposure') { p += Math.min(recent.length, 6) * 0.03 + (recent.some((r) => r.level === 'national') ? 0.08 : 0); reasons.push(`${recent.length} start${recent.length === 1 ? '' : 's'} in the past year`); const own = g.cars.find((x) => x.id === g.activeCar) ?? g.cars[0], look = own && presence(own); if (look) { p += look.p; reasons.push(look.why); } }
   if (!g.cars.length) { p *= 0.2; reasons.push('No car to put a sticker on'); }
   return { p: clamp(p, 0.01, 0.85), reasons };
 }

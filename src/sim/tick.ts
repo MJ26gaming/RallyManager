@@ -47,7 +47,7 @@ function finishTask(g: GameState, t: Task) {
   const c = t.car ? getCar(g, t.car) : undefined;
   if (t.kind === 'repair' && c) { finishRepair(g, c, t.comp!, t.method!); mail(g, 'Garage', `Done: ${t.title}`, `The ${model(c).short} is back together.`, 'good'); }
   if (t.kind === 'inspect' && c) { reveal(g, c, Math.max(3, 9 - g.skills.mechanic / 14) * (hasTool(g, 'scan') ? 0.6 : 1)); gain(g, 'mechanic', 0.25); mail(g, 'Garage', 'Inspection finished', 'You have a much better idea of what the car needs.', 'good'); }
-  if (t.kind === 'prep' && c) { c.prep = 1; mail(g, 'Garage', 'Preparation finished', 'Every fastener marked, every line checked. Mechanical trouble is less likely at the next event.', 'good'); }
+  if (t.kind === 'prep' && c) { c.prep = 1; delete c.mud; mail(g, 'Garage', 'Preparation finished', 'Every fastener marked, every line checked. Mechanical trouble is less likely at the next event.', 'good'); }
   if (t.kind === 'practice') { gain(g, 'notes', 0.9); gain(g, 'consistency', 0.3); mail(g, 'Practice', 'Evening session done', `${SKILL_NAME.notes} now ${g.skills.notes.toFixed(0)}.`); }
   if (t.kind === 'side') { const a = Math.round((110 + g.skills.mechanic * 1.3) / 5) * 5; post(g, 'Side work', a, 'Side job'); g.fatigue = clamp(g.fatigue + 4); }
   if (t.kind === 'comply' && c) { if (t.ref === 'body:all') finishBody(g, c); else if (t.ref === 'rust:all') finishRust(g, c); else finishFix(g, c, t.ref!); }
@@ -58,7 +58,7 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'pitch') resolvePitch(g, t.ref!);
   if (t.kind === 'appearance') { const s = g.sponsors.find((x) => x.id === t.ref); if (s?.deal) { s.deal.shows++; g.rep = clamp(g.rep + 0.6); mail(g, s.name, 'Great Saturday', 'Kids loved the car. Thank you.', 'good'); } }
   if (t.kind === 'reshell' && c) {
-    delete c.dents; c.rust = 2;
+    delete c.dents; delete c.odd; delete c.mud; delete c.deco; c.rust = 2;
     const s = c.comps.chassis; s.cond = s.known = Math.min(98, 86 + g.skills.mechanic * 0.1); s.err = 3; s.quality = 1; s.miles = 0;
     c.twist = 0; c.totalled = false; c.hold = false; clean(c, 'cage'); clean(c, 'firewall'); c.cert = yearOf(g.day); c.history.push({ day: g.day, text: 'Everything moved into a new caged shell. New logbook issued.' });
     post(g, 'Safety & license', -150, 'New logbook inspection', { car: c.id });

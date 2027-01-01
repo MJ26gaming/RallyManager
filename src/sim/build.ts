@@ -11,7 +11,7 @@ import { model, upPrice } from './vehicles';
 import { hasTool, jobHours, weldBlock } from './workshop';
 
 const round = (x: number) => Math.round(x / 10) * 10;
-const mine = (g: GameState, id: string) => { atHome(g); const c = getCar(g, id) ?? refuse('No such car.'); if (c.readyDay > g.day) refuse('The car has not arrived yet.'); if (c.totalled) refuse('The shell is written off.'); if (c.shopUntil > g.day) refuse('The car is still at the shop.'); return c; };
+export const mine = (g: GameState, id: string) => { atHome(g); const c = getCar(g, id) ?? refuse('No such car.'); if (c.readyDay > g.day) refuse('The car has not arrived yet.'); if (c.totalled) refuse('The shell is written off.'); if (c.shopUntil > g.day) refuse('The car is still at the shop.'); return c; };
 export const buildTask = (g: GameState, c: Car, ref: string) => g.tasks.find((t) => t.car === c.id && t.kind === 'build' && (t.ref === ref || t.ref!.startsWith(`${ref}:`)));
 const queue = (g: GameState, c: Car, ref: string, title: string, hours: number, wait: number) => { g.tasks.push({ id: uid(g, 'task'), kind: 'build', title, hours, done: 0, ready: g.day + wait, car: c.id, ref }); };
 
@@ -72,7 +72,7 @@ export const PAINT_COST = 110;
 export function paintCar(g: GameState, carId: string, hex: string) {
   const c = mine(g, carId), p = PAINT.find((x) => x[0] === hex) ?? refuse('No such color.');
   if (c.paint === hex) refuse('It is that color already.');
-  pay(g, 'Build', PAINT_COST, `Rattle cans, ${p[1].toLowerCase()}`, { car: c.id }); c.paint = hex; c.history.push({ day: g.day, text: `Painted ${p[1].toLowerCase()}, with rattle cans.` });
+  pay(g, 'Build', PAINT_COST, `Rattle cans, ${p[1].toLowerCase()}`, { car: c.id }); c.paint = hex; delete c.odd; delete c.mud; c.history.push({ day: g.day, text: `Painted ${p[1].toLowerCase()}, with rattle cans.` });
 }
 export function nameCar(g: GameState, carId: string, name: string) { const c = getCar(g, carId) ?? refuse('No such car.'); c.nick = name.trim().slice(0, 24); }
 

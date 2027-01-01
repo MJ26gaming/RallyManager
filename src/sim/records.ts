@@ -30,3 +30,9 @@ export function records(g: GameState): Record_[] {
   if (best > 1) add('Longest run of finishes', end, () => `${best} in a row`);
   return out;
 }
+
+/** What was in the account at the end of each day something changed. */
+export function balances(g: GameState): { day: number; cash: number }[] {
+  const out: { day: number; cash: number }[] = []; for (const t of g.ledger) { const l = out[out.length - 1]; if (l?.day === t.day) l.cash = t.bal; else out.push({ day: t.day, cash: t.bal }); }
+  return out.length ? out : [{ day: g.startDay, cash: g.cash }];
+}

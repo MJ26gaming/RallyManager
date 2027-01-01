@@ -7,6 +7,7 @@ import { clearLoan, LOAN_MONTHS, loanBlock, loanPayment, loanRate, LOANS, takeLo
 import { estimate, eventOf, live } from '../../sim/plan';
 import { HOUR, season } from '../../sim/reckon';
 import { flow, RALLY_CATS } from '../../sim/tick';
+import { SavingsSoFar } from '../Graphs';
 import { act, go, useGame } from '../store';
 import { count, Empty, money, num, Panel, Seg, signed, Stat } from '../bits';
 
@@ -55,6 +56,7 @@ export function Finances() {
           {spend.length ? <table><tbody>{spend.map(([k, v]) => <tr key={k} title={`${k}: ${money(v)}`}><td className="nowrap">{k}</td><td style={{ width: '55%' }}><span style={{ display: 'block', height: 12, width: `${Math.max(1, (v / top) * 100)}%`, background: 'var(--pine2)', borderRadius: '0 3px 3px 0' }} /></td><td className="r">{money(v)}</td></tr>)}</tbody></table> : <Empty>Nothing spent yet this year.</Empty>}
         </Panel>
       </div>
+      {g.day - g.startDay > 30 && <Panel title="Savings so far" fold="f-past" hint={money(g.cash)}><SavingsSoFar g={g} /></Panel>}
       <ByMonth />
       <Panel title="Ledger" fold="f-ledger" hint={count(g.ledger.length, 'entry', 'entries')} side={<select aria-label="Category" style={{ width: 'auto' }} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="all">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>}>
         <div className="scroll"><table><thead><tr><th>Date</th><th className="hm">Category</th><th>Details</th><th className="r">Amount</th><th className="r hm">Balance</th></tr></thead><tbody>{rows.slice(0, page * 25).map((t) => <tr key={t.id}><td className="nowrap">{fmtShort(t.day)}<span className="hm">, {yearOf(t.day)}</span></td><td className="hm">{t.cat}</td><td>{t.memo}</td><td className={`r ${t.amt > 0 ? 'pos' : ''}`}>{signed(t.amt)}</td><td className="r hm">{money(t.bal)}</td></tr>)}</tbody></table></div>

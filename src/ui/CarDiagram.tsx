@@ -1,6 +1,9 @@
 import { COMP, COMPS, type CompKey } from '../data/cars';
 import { model } from '../sim/vehicles';
-import type { Car } from '../sim/types';
+import { useId } from 'react';
+import { doorNumber, type DecoId } from '../sim/look';
+import { rand } from '../sim/rng';
+import type { Car, Side } from '../sim/types';
 import { tone } from './bits';
 
 /** Side profiles drawn on a 600 by 220 field, nose to the left, wheels centred at x=142 and x=452. */
@@ -33,7 +36,15 @@ const SHAPE: Record<string, { body: string; glass: string[]; paint: string; extr
 const SPOT: Record<CompKey, [number, number]> = { cooling: [74, 134], engine: [150, 112], steering: [142, 166], chassis: [300, 128], drivetrain: [236, 172], suspension: [452, 116], brakes: [452, 166] };
 const FILL = { ok: '#256b41', warn: '#f2c200', bad: '#b02a18' } as const;
 
-export function CarDiagram({ car, sel, onPick }: { car: Car; sel?: CompKey; onPick: (k: CompKey) => void }) {
+const VINYL_D: Record<DecoId, string> = { belt: 'M0 126 H600 V140 H0 Z', twin: 'M0 120 H600 V126 H0 Z M0 131 H600 V137 H0 Z', low: 'M0 138 H600 V220 H0 Z', slash: 'M352 20 L412 20 L372 170 L312 170 Z', nose: 'M0 0 H122 L104 220 H0 Z', tail: 'M600 0 H474 L496 220 H600 Z' };
+const ODD_D: Partial<Record<Side, string>> = { nose: 'M0 0 H132 V220 H0 Z', left: 'M301 97 H398 V220 H301 Z', tail: 'M482 0 H600 V220 H482 Z' };
+/** Spatter thrown back by the wheels, and a tide line along the sill. The dirtier the car, the higher it climbs. */
+function Mud({ v }: { v: number }) {
+  const r = { rng: 7 }, top = 158 - v * 0.34, dots = Array.from({ length: Math.round(v * 0.9) }, (_, i) => { const back = i % 2 ? 478 : 172; return <circle key={i} cx={back + rand(r) * 105} cy={top - 12 + rand(r) * (172 - top)} r={1.5 + rand(r) * 4} />; });
+  return <g fill="#85694a"><path opacity=".82" d={`M0 220 V${top + 6} q40 -10 70 2 t74 -4 t66 3 t80 -2 t72 4 t78 -5 t84 3 t76 -2 V220 Z`} />{dots}</g>;
+}
+export function CarDiagram({ car, sel, onPick, decals = [] }: { car: Car; sel?: CompKey; onPick: (k: CompKey) => void; decals?: string[] }) {
+  const clip = useId();
   const base = SHAPE[model(car).id], s = { ...base, paint: car.paint ?? base.paint }, light = ['#efefea', '#d9dfe4', '#d7dbd9', '#f0efe8', '#c9a93b', '#e9e9e4', '#d98aa6'].includes(s.paint);
   const wheel = (x: number) => <g key={x}><circle cx={x} cy={162} r={35} fill="#e6eae5" /><circle cx={x} cy={166} r={31} fill="#20262a" /><circle cx={x} cy={166} r={19} fill="#d4d7d2" />{[0, 72, 144, 216, 288].map((a) => <rect key={a} x={x - 2.5} y={149} width={5} height={17} fill="#8b938d" transform={`rotate(${a} ${x} 166)`} />)}</g>;
   return (
@@ -41,11 +52,19 @@ export function CarDiagram({ car, sel, onPick }: { car: Car; sel?: CompKey; onPi
       <line x1="10" x2="590" y1="198" y2="198" stroke="#a9b5ab" strokeWidth="2" />
       <g transform={car.twist > 14 ? `rotate(${Math.min(2.2, car.twist / 20)} 300 160)` : undefined}>
         <path d={s.body} fill={s.paint} stroke="#17211c" strokeWidth="3" strokeLinejoin="round" />
+        <clipPath id={clip}><path d={s.body} /></clipPath>
+        <g clipPath={`url(#${clip})`}>
+          {(Object.keys(ODD_D) as Side[]).map((k) => car.odd?.[k] && <path key={k} d={ODD_D[k]} fill={car.odd[k]} stroke="#17211c" strokeWidth="2" />)}
+          {car.deco && <path d={VINYL_D[car.deco.id]} fill={car.deco.color} />}
+          {(car.mud ?? 0) >= 8 && <Mud v={car.mud!} />}
+          <path d={s.body} fill="none" stroke="#17211c" strokeWidth="3" strokeLinejoin="round" />
+        </g>
         {s.glass.map((d) => <path key={d} d={d} fill="#31424a" stroke="#17211c" strokeWidth="2" strokeLinejoin="round" />)}
         {s.extra?.map((x) => <path key={x.d} d={x.d} fill={x.fill} stroke="#17211c" strokeWidth="2" strokeLinejoin="round" />)}
         {!car.project?.includes('cage') && <path d="M252 96 L290 58 M352 58 L330 96 M290 58 L352 58" transform={s.cage ? `translate(${s.cage} 0)` : undefined} stroke="#c9d3d6" strokeWidth="3" fill="none" />}
         <path d="M301 52 V156 M206 104 V150 Q206 156 214 156" stroke="#17211c" strokeWidth="1.5" fill="none" opacity=".55" />
-        {!car.project?.length && <><rect x="216" y="108" width="72" height="42" rx="3" fill="#fff" stroke="#17211c" /><text x="252" y="137" textAnchor="middle" fontSize="27" fontWeight="600" fontFamily="Barlow Condensed">{((car.year * 7 + car.id.length * 31) % 89) + 10}</text></>}
+        {!car.project?.length && <><rect x="216" y="108" width="72" height="42" rx="3" fill="#fff" stroke="#17211c" /><text x="252" y="137" textAnchor="middle" fontSize="27" fontWeight="600" fontFamily="Barlow Condensed">{doorNumber(car)}</text></>}
+        {!car.project?.length && decals.slice(0, 2).map((t, i) => <g key={t} aria-hidden="true"><rect x="321" y={109 + i * 18} width="92" height="15" rx="2" fill="#fff" stroke="#17211c" /><text x="367" y={120.5 + i * 18} textAnchor="middle" fontSize={Math.min(12, 190 / t.length)} fontWeight="600" fontFamily="Barlow Condensed">{t}</text></g>)}
         <rect x="300" y={38 + (s.vent ?? 0)} width="34" height="9" rx="2" fill={s.paint} stroke="#17211c" strokeWidth="2" />
         <rect x={s.ends?.[0] ?? 42} y="124" width="16" height="13" rx="3" fill={light ? '#fff' : '#fff6d5'} stroke="#17211c" strokeWidth="2" /><rect x={s.ends?.[1] ?? 545} y="116" width="11" height="17" rx="2" fill="#b02a18" stroke="#17211c" strokeWidth="2" />
         {wheel(142)}{wheel(452)}
