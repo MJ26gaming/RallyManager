@@ -750,6 +750,8 @@ export interface GameState {
   rounds: Round[];
   titles: Title[];
   /** Super Champios past: who, how high, and where you were. */
+  /** You have told the MudWhale what your car is worth. */
+  whaleIn?: boolean;
   whales?: {
     season: number;
     name: string;
@@ -757,6 +759,7 @@ export interface GameState {
     factor: number;
     of: number;
     you: { pos: number; factor: number } | null;
+    co?: { name: string; yours: boolean };
     crew?: { name: string; yours: boolean };
     vol?: { name: string; yours: boolean };
   }[];

@@ -1,5 +1,9 @@
 # What changed
 
+## v0.37.1
+
+The MudWhale Super Champio now works the way the real one does. You send in what your car is worth, every rally gives you a WhaleFactor, and the season is all of them added up. Co-drivers and crew get what their car got, and there is a Codriver Champio. Volunteers get the best WhaleFactor of any car at each rally they work.
+
 ## v0.37
 
 The MudWhale Super Champio. No classes, no sanctioning body, no rules, one formula: stage miles times average speed, divided by the value of your car less its safety equipment. Everybody who starts a rally is in it, and the highest WhaleFactor on December 31 wins. A Geo Metro that keeps turning up can beat a Rally2 car that costs more than your house. There is a Crew 4 Champio for whoever kept a car going longest, a Volunteerer Champio for weekends given away, and a sticker.

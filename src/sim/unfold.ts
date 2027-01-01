@@ -90,7 +90,7 @@ export const PARTS: Entry[] = [
     id: 'whale',
     name: 'the MudWhale',
     title: 'MudWhale Super Champio',
-    why: 'You did not enter this. Nobody does. You have a WhaleFactor now, and it is higher than you would think, because your car is not worth much.',
+    why: 'A championship with no classes, no sanctioning body and no rules. Tell them what your car is worth and you are in it. The less it is worth, the better you do.',
     to: 'standings',
     tab: 'whale',
     when: (g) => ran(g) > 0,

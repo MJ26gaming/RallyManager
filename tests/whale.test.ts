@@ -1,21 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
-import { closeWhale, crewTable, crowned, given, LEAST, net, volunteerTable, whaleFactor, whaleOf, whaleTable } from '../src/sim/whale';
+import { closeWhale, crowned, LEAST, net, sendValue, whaleFactor, whaleOf, whaleSeason } from '../src/sim/whale';
 import type { EventReport, GameState } from '../src/sim/types';
+import { EVENTS } from '../src/data/events';
 import { career } from './bot';
 
-const rep = (x: Partial<EventReport>) =>
-  ({
-    season: 2027,
-    result: 'finished',
-    miles: 100,
-    time: 7200,
-    worth: 7000,
-    carName: '1990 Volkswagen Jetta 8V',
-    crew: [],
-    ...x,
-  }) as unknown as EventReport;
-const fresh = (): GameState => ({ ...newGame({ ...DEFAULT_SETUP, seed: 'whale' }), day: 200 });
+const [A, B] = EVENTS,
+  rep = (x: Partial<EventReport>) =>
+    ({
+      season: 2027,
+      event: A.id,
+      start: 50,
+      result: 'finished',
+      miles: 100,
+      time: 7200,
+      worth: 7000,
+      carName: '1990 Volkswagen Jetta 8V',
+      codriver: 'Lee',
+      crew: [],
+      ...x,
+    }) as unknown as EventReport;
+const fresh = (): GameState => ({ ...newGame({ ...DEFAULT_SETUP, seed: 'whale' }), day: 200, whaleIn: true });
 
 describe('the Super Champio', () => {
   it('follows the one formula', () => {
@@ -27,28 +32,36 @@ describe('the Super Champio', () => {
     expect(whaleOf(rep({ worth: undefined }))!.value).toBe(net(7500));
     expect(whaleOf(rep({ worth: undefined, carName: undefined }))!.value).toBe(net(9000));
   });
-  it('adds up a year: all the miles, over all the hours, over the car they were done in', () => {
+  it('adds up the rallies, each with its own speed and its own car value, home or not', () => {
     const g = fresh();
-    g.reports = [rep({}), rep({ miles: 50, time: 3600, worth: 13000, result: 'broke' }), rep({ season: 2026 })];
-    const me = whaleTable(g).find((r) => r.you)!;
+    g.reports = [rep({}), rep({ event: B.id, miles: 50, time: 3000, worth: 13000, result: 'broke' }), rep({ season: 2026 })];
+    const me = whaleSeason(g).drivers.find((r) => r.you)!;
     expect(me.miles).toBe(150);
-    expect(me.mph).toBeCloseTo(50);
-    expect(me.value).toBeCloseTo((100 * 4000 + 50 * 10000) / 150);
-    expect(me.factor).toBeCloseTo((150 * 50) / 6000);
+    expect(me.factor).toBeCloseTo((100 * 50) / 4000 + (50 * 60) / 10000);
+  });
+  it('leaves you out until you send in a value, then counts what you already did', () => {
+    const g = { ...fresh(), whaleIn: undefined };
+    g.reports = [rep({ crew: ['Pat'] })];
+    expect(whaleSeason(g)).toEqual({ drivers: [], codrivers: [], crew: [], volunteers: [] });
+    sendValue(g);
+    expect(whaleSeason(g).drivers.map((r) => r.you)).toEqual([true]);
+    expect(whaleSeason(g).crew.map((r) => r.name)).toEqual(['Pat']);
+    expect(() => sendValue(g)).toThrow();
   });
   it('has nobody in it who has not turned a wheel', () => {
     const g = fresh();
     g.reports = [rep({ miles: 0, time: 0, result: 'dns' })];
-    expect(whaleTable(g)).toEqual([]);
+    expect(whaleSeason(g).drivers).toEqual([]);
   });
-  it('favors a cheap car driven a long way over a quick one that cost a house', () => {
+  it('comes out about where the real one does', () => {
     const g = career({ seed: 'w1' }, {}, 2);
     expect(g.whales).toHaveLength(2);
     for (const x of g.whales!) {
-      expect(x.of).toBeGreaterThan(60);
+      expect(x.of).toBeGreaterThan(80);
+      expect(x.of).toBeLessThan(150);
       expect(x.car).not.toMatch(/Rally[234]/);
-      expect(x.factor).toBeGreaterThan(0.5);
-      expect(x.factor).toBeLessThan(200);
+      expect(x.factor).toBeGreaterThan(2);
+      expect(x.factor).toBeLessThan(12);
     }
   }, 20000);
   it('crowns whoever is highest, and tells you', () => {
@@ -57,6 +70,7 @@ describe('the Super Champio', () => {
     g.reports = [rep({ miles: 900, time: 9 * 7200, worth: 3000 })];
     closeWhale(g, 2027);
     expect(g.whales![0].you).toEqual({ pos: 1, factor: expect.any(Number) });
+    expect(g.whales![0].co).toEqual({ name: 'Lee', yours: true });
     expect(crowned(g)).toBe(true);
     expect(g.milestones.champio).toBe(365);
     expect(g.mail[0].subject).toBe('You are the Super Champio');
@@ -64,25 +78,37 @@ describe('the Super Champio', () => {
     expect(crowned(g)).toBe(false);
   });
 });
-describe('the other two', () => {
-  it('counts the miles your crew kept you going', () => {
+describe('the other three', () => {
+  it('gives co-drivers and crew what their car got', () => {
     const g = fresh();
-    g.reports = [rep({ crew: ['Pat', 'Sam'] }), rep({ crew: ['Pat'], miles: 40 })];
-    expect(crewTable(g).map((r) => [r.name, r.n])).toEqual([
-      ['Pat', 140],
-      ['Sam', 100],
+    g.reports = [rep({ crew: ['Pat', 'Sam'] }), rep({ event: B.id, crew: ['Pat'], codriver: 'Kim' })];
+    const s = whaleSeason(g);
+    expect(s.crew.map((r) => [r.name, r.n, r.factor])).toEqual([
+      ['Pat', 2, 2.5],
+      ['Sam', 1, 1.25],
+    ]);
+    expect(s.codrivers.map((r) => [r.name, r.factor])).toEqual([
+      ['Lee', 1.25],
+      ['Kim', 1.25],
     ]);
   });
-  it('counts weekends given away, and only this year', () => {
+  it('gives volunteers the best of the weekend, this year only', () => {
     const g = fresh();
-    g.trainingLog = [1, 30, 60, 90, 120, 150, 400].map((day) => ({ day, text: 'Volunteered at Somewhere: reputation +1' }));
-    expect(given(g)).toBe(6);
-    expect(volunteerTable(g)[0]).toMatchObject({ n: 6, yours: true });
-    const jan = fresh();
-    jan.day = 3;
-    expect(volunteerTable(jan)).toEqual([]);
+    g.reports = [rep({}), rep({ event: B.id, miles: 40 })];
+    g.trainingLog = [
+      { day: 60, text: `Volunteered at ${A.name}: reputation +1` },
+      { day: 400, text: `Volunteered at ${B.name}: reputation +1` },
+    ];
+    expect(whaleSeason(g).volunteers.find((v) => v.yours)).toMatchObject({ n: 1, factor: 1.25 });
   });
-  it('gives the same names every time it is asked', () => {
-    expect(volunteerTable(fresh())).toEqual(volunteerTable(fresh()));
+  it('pays the least of the others for a rally nobody was scored at', () => {
+    const g = fresh();
+    g.reports = [rep({})];
+    g.trainingLog = [{ day: 60, text: `Volunteered at ${B.name}: reputation +1` }];
+    expect(whaleSeason(g).volunteers.find((v) => v.yours)!.factor).toBeCloseTo(1.25);
   });
+  it('says the same thing every time it is asked', () => {
+    const g = career({ seed: 'w1' }, {}, 1);
+    expect(whaleSeason(g, 2027)).toEqual(whaleSeason(g, 2027));
+  }, 20000);
 });
