@@ -6,7 +6,7 @@ import { realTotal, season } from '../src/sim/reckon';
 import * as R from '../src/sim/rally';
 import { resolveDecision } from '../src/sim/tick';
 import { towTrouble, wearRig } from '../src/sim/towing';
-import { HUBS, kit, newRubber, packHubs, PLATE, pulledOver, renewPlate, TICKET, trailerRisk, trailerYear, weakSpot } from '../src/sim/trailer';
+import { hubsCost, kit, newRubber, packHubs, plateCost, pulledOver, renewPlate, TICKET, trailerRisk, trailerYear, weakSpot } from '../src/sim/trailer';
 import { buyCar, buyTires } from '../src/sim/vehicles';
 import { playRally } from './bot';
 import type { Stage } from '../src/sim/types';
@@ -18,11 +18,11 @@ const gone = (seed: string) => { const g = own(seed), e = addPlan(g, 'acre', 202
 describe('the trailer', () => {
   it('wears with miles and years, and costs money to keep', () => {
     const g = own('tr'), base = towTrouble(g, 'owned'); expect(trailerRisk(g)).toBe(1); wearRig(g, 9000); const k = kit(g)!; expect(k.rub).toBeLessThan(30); expect(towTrouble(g, 'owned')).toBeGreaterThan(base * 1.3);
-    const cash = g.cash; newRubber(g); packHubs(g); expect(cash - g.cash).toBe(440 + HUBS); expect(trailerRisk(g)).toBe(1); expect(() => newRubber(g)).toThrow(); books(g);
+    const cash = g.cash; newRubber(g); packHubs(g); expect(cash - g.cash).toBe(440 + hubsCost(g)); expect(trailerRisk(g)).toBe(1); expect(() => newRubber(g)).toThrow(); books(g);
   });
   it('has a sticker that runs out, and troopers who read it', () => {
     const g = own('plate'); expect(() => renewPlate(g, 2027)).toThrow(); trailerYear(g, 2028); expect(kit(g)!.plate).toBe(2027); expect(g.mail[0].subject).toContain('registration');
-    let hit = 0; for (let i = 0; i < 300; i++) { const h = structuredClone(g), c = h.cash; if (pulledOver(h, `e${i}`, 2028)) { hit++; expect(c - h.cash).toBe(TICKET + PLATE); expect(kit(h)!.plate).toBe(2028); } } expect(hit).toBeGreaterThan(20); expect(hit).toBeLessThan(70);
+    let hit = 0; for (let i = 0; i < 300; i++) { const h = structuredClone(g), c = h.cash; if (pulledOver(h, `e${i}`, 2028)) { hit++; expect(c - h.cash).toBe(TICKET + plateCost(g)); expect(kit(h)!.plate).toBe(2028); } } expect(hit).toBeGreaterThan(20); expect(hit).toBeLessThan(70);
     renewPlate(g, 2028); expect(pulledOver(g, 'x', 2028)).toBeNull(); books(g);
   });
   it('fails where it is weakest', () => { const g = own('weak'); expect(weakSpot(g)).toBeNull(); g.tow = { truck: 'gas', trailer: 'open', cond: 80, rub: 80, hubs: 10 }; expect(weakSpot(g)!.text).toContain('bearing'); expect(kit(g)!.hubs).toBe(80); });

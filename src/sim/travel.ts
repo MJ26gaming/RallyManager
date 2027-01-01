@@ -44,7 +44,7 @@ const TOLLED = ['NY', 'PA', 'NJ', 'OH', 'IN', 'IL', 'ME', 'NH', 'MA', 'MD', 'DE'
 /** A rough figure for a truck and trailer. Three or more axles pay more than a car. */
 export function tolls(g: GameState, ev: RallyEvent, t: Transport) {
   const r = road(g.home, ev.id), n = [cityOf(g.home).state, ev.state].filter((s, i, a) => TOLLED.includes(s) && a.indexOf(s) === i).length;
-  return n && r.miles > 120 ? Math.round(n * (pulls(t) ? 26 : 11) * Math.min(2, 0.5 + r.miles / 500)) : 0;
+  return n && r.miles > 120 ? Math.round(n * (t === 'owned' && g.tow?.truck === 'tractor' ? 64 : pulls(t) ? 26 : 11) * Math.min(2, 0.5 + r.miles / 500)) : 0;
 }
 
 /* ---------- Passports ---------- */

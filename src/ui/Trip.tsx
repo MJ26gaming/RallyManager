@@ -8,6 +8,8 @@ import { carTrip, haulMate, host, lodgingBlock, transportBlock } from '../sim/tr
 import { PassportNote, RentalPanel } from './Rental';
 import { hasBunk, lender } from '../sim/towing';
 import { LONG, roomBill } from '../sim/road';
+import { CARE, type CareId } from '../data/care';
+import { careBlock, careFee, careOf, carePrice, hire, shopName } from '../sim/care';
 import { boss, dayRate, laid } from '../sim/core';
 import { CHAMP_BY_ID, champOf, pointsFor } from '../data/championships';
 import { CLASS_NAME } from '../data/cars';
@@ -69,8 +71,8 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           <select value={e.lodging} onChange={(v) => ch({ lodging: v.target.value as Lodging })}>{(Object.keys(LODGING) as Lodging[]).map((t) => <option key={t} value={t} title={t === e.lodging ? undefined : lodgingBlock(g, e, ev, t)} disabled={t !== e.lodging && !!lodgingBlock(g, e, ev, t)}>{t === 'truck' && hasBunk(g, e) ? 'Bunk in your rig' : t === 'friends' && pal ? `Stay with ${pal.name}` : LODGING[t].name}{t === e.lodging || lodgingBlock(g, e, ev, t) ? '' : diff({ lodging: t })}</option>)}</select>
         </label>
       </div>
-      <p>{num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way{carTrip(g, ev).fly && (e.transport === 'car' || e.transport === 'hauler') ? ' by air' : ''} with {c.drivers === 1 ? 'you driving all of it' : `${c.drivers} drivers`}. {c.impossible ? <b className="neg">You cannot get there in time.</b> : c.late ? <b className="neg">You will miss part of recce.</b> : c.slack < 2 ? <b className="amb">You arrive just before recce.</b> : 'You arrive rested enough for recce.'} {c.backImpossible ? <b className="neg">You cannot be home by then.</b> : c.backTight ? <b className="neg">The drive home runs through the night.</b> : ''} {TRANSPORT[e.transport].note}. {LODGING[e.lodging].note}.</p>
-      {c.hours >= LONG && (!c.stopNo || c.stopNo.startsWith('Leave')) && <label className="check"><input type="checkbox" checked={!!e.stop && !c.stopNo} disabled={!!c.stopNo} onChange={(v) => ch({ stop: v.target.checked })} /><span>Stop at a motel on the way, {money(roomBill(x.people))} a night. <small>{c.stopNo ? `${c.stopNo}.` : e.stop ? (c.nights > 1 ? 'Both ways. You arrive rested.' : 'On the way there. Come home a day later to stop on the way back too.') : 'Otherwise you drive through and nap at truck stops, and arrive tired.'}</small></span></label>}
+      <p>{num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way{carTrip(g, ev).fly && (e.transport === 'car' || e.transport === 'hauler') ? ' by air' : ''} with {c.hired ? 'a hired driver, and you in the bunk' : c.drivers === 1 ? 'you driving all of it' : `${c.drivers} drivers`}. {c.impossible ? <b className="neg">You cannot get there in time.</b> : c.late ? <b className="neg">You will miss part of recce.</b> : c.slack < 2 ? <b className="amb">You arrive just before recce.</b> : 'You arrive rested enough for recce.'} {c.backImpossible ? <b className="neg">You cannot be home by then.</b> : c.backTight ? <b className="neg">The drive home runs through the night.</b> : ''} {TRANSPORT[e.transport].note}. {LODGING[e.lodging].note}.</p>
+      {c.hours >= LONG && (!c.stopNo || c.stopNo.startsWith('Leave')) && <label className="check"><input type="checkbox" checked={!!e.stop && !c.stopNo} disabled={!!c.stopNo} onChange={(v) => ch({ stop: v.target.checked })} /><span>Stop at a motel on the way, {money(roomBill(x.people))} a night. <small>{c.stopNo ? `${c.stopNo}.` : e.stop ? (c.nights > 1 ? 'Both ways. You arrive rested.' : 'On the way there. Come home a day later to stop on the way back too.') : c.hired ? 'Otherwise the driver keeps going, and you sleep in the bunk.' : 'Otherwise you drive through and nap at truck stops, and arrive tired.'}</small></span></label>}
       <PassportNote g={g} e={e} />
       <div className="row sb note">
         {laid(g) ? <div><b>Nobody to ask</b><br /><small>You are between jobs, so any day will do.</small></div> : boss(g) ? <div><b>Nobody to ask</b><br /><small>Each workday away costs you about {money(dayRate(g))} in lost work, and customers notice a locked door.</small></div> : <div><b>{x.ptoDays ? days(x.ptoDays) : 'No'} PTO</b>{x.workdays > 0 && <>. {ptoWord(e)}{e.pto === 'none' || e.pto === 'denied' ? `, ${Math.round(ptoOdds(g, e) * 100)}% likely if you ask today` : ''}</>}<br /><small className={short > 0 ? 'neg' : ''}>{short > 0 ? `About ${num(short, 1)} days more than you will have by then. Those would be unpaid.` : `You will have about ${num(have, 1)} days free by then.`}</small></div>}
@@ -80,7 +82,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
         <span>Co-driver: <b>{personOf(g, e.codriver)?.name ?? 'None yet'}</b>. Crew: <b>{e.crew.length ? e.crew.map((i) => personOf(g, i)!.name).join(', ') : 'None'}</b></span>
         <button type="button" onClick={() => go('team', { plan: e.id })}>Ask people</button>
       </div>
-      {!(e.rental && e.rental.kind && x.lines.every((l) => l.key !== 'rallyfuel')) && <label className="check"><input type="checkbox" checked={!!e.shared} onChange={(v) => ch({ shared: v.target.checked })} /><span>Share a mechanic with another team, {money(K.sharedCrew)}. <small>Good hands at most services. At the others, their car comes first.</small></span></label>}
+      {!(e.rental && e.rental.kind && x.lines.every((l) => l.key !== 'rallyfuel')) && <HiredHelp g={g} e={e} on={on} />}
       <RentalPanel g={g} e={e} />
       {!e.rental && g.cars.length > 1 && <label className="f">Car<select value={e.car ?? ''} onChange={(v) => ch({ car: v.target.value })}>{g.cars.map((k) => <option key={k.id} value={k.id}>{k.year} {model(k).name}</option>)}</select></label>}
       {e.status === 'planned' ? (
@@ -105,6 +107,16 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
       {e.status !== 'active' && <dl className="tripsum"><div><dt>Whole trip</dt><dd>{money(x.total)}</dd></div><div><dt>Savings when home</dt><dd className={after.cash < 0 ? 'neg' : ''}>{money(after.cash)}</dd></div>{boss(g) || laid(g) ? null : <div><dt>Days off left</dt><dd className={after.pto < 0 ? 'neg' : ''}>{num(after.pto, 1)}</dd></div>}</dl>}
     </div>
   );
+}
+/** Nobody, half a mechanic, or a prep shop at one of three levels. */
+function HiredHelp({ g, e, on }: { g: GameState; e: Entry; on: (f: (s: GameState, y: Entry) => void) => void }) {
+  const no = careBlock(g, e), care = careOf(e), fee = careFee(g, e), now = care?.id ?? (e.shared ? 'shared' : 'none'), season = g.care?.season === e.season;
+  return <div className="tight"><label className="f">Hired help at service
+    <select value={now} onChange={(v) => on((s, y) => hire(s, y, v.target.value as 'none' | 'shared' | CareId))}>
+      <option value="none">Nobody{fee ? `, ${money(fee)} to cancel this late` : ''}</option><option value="shared">Share a mechanic with another team, {money(K.sharedCrew)}</option>
+      {CARE.map((c) => <option key={c.id} value={c.id} disabled={c.id !== now && !!no}>{shopName(g)}: {c.name.toLowerCase()}, {money(carePrice(g, e, c.id))}</option>)}
+    </select></label>
+    <small>{care ? `${care.note}${season ? ' Part of your season deal.' : ''}` : e.shared ? 'Good hands at most services. At the others, their car comes first.' : no ? `${shopName(g)}: ${no.charAt(0).toLowerCase()}${no.slice(1)}.` : 'People who do this for a living. The more you pay, the more of the car they look after.'}</small></div>;
 }
 function Media({ g, e, book }: { g: GameState; e: Entry; book: (k: MediaKind | null) => void }) {
   const m = e.media!, deals = g.sponsors.filter((s) => s.deal);

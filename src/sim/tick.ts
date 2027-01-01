@@ -8,7 +8,7 @@ import { leaveDays, processInvites, tripWorkdays } from './people';
 import { deadlines, eventOf, processPto, ptoCost, withdraw } from './plan';
 import { beginRally, closeRally } from './rally';
 import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo } from './vehicles';
-import { dropRig, finishFavor, moodLender, rigValue } from './towing';
+import { dropRig, finishCdl, finishFavor, moodLender, rigValue } from './towing';
 import { hasTool, helpToday, where } from './workshop';
 import { mediaDay } from './media';
 import { doorDay } from './works';
@@ -25,6 +25,8 @@ import { jobWeather } from './layoff';
 import { finishRust, rustYear } from './parts';
 import { trailerYear } from './trailer';
 import { storage } from './core';
+import { careDay, settleCare } from './care';
+import { processPacts, settlePacts } from './pact';
 import { hearList } from './waitlist';
 import { payLoan, payRig } from './loan';
 import { cancelRental } from './rental';
@@ -57,6 +59,7 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'comply' && c) { if (t.ref === 'body:all') finishBody(g, c); else if (t.ref === 'rust:all') finishRust(g, c); else finishFix(g, c, t.ref!); }
   if (t.kind === 'build' && c) finishBuild(g, c, t.ref!);
   if (t.kind === 'favor') finishFavor(g);
+  if (t.kind === 'cdl') finishCdl(g);
   if (t.kind === 'content') finishPost(g, t.ref as Topic);
   if (t.kind === 'fit') { gain(g, 'stamina', 1.6); g.fatigue = clamp(g.fatigue + 2); mail(g, 'Training', 'A week of early runs', `${SKILL_NAME.stamina} now ${g.skills.stamina.toFixed(0)}. Your co-driver says you have stopped panting into the intercom.`); }
   if (t.kind === 'apply') resolveApply(g, t.ref!);
@@ -97,7 +100,7 @@ function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1), fin = reps.filter((r) => r.result === 'finished');
   const best = fin.length ? fin.reduce((a, b) => (b.pos / b.of < a.pos / a.of ? b : a)) : null;
   g.seasons.push({ year: y - 1, cash: g.cash, events: reps.length, finishes: fin.length, spend: rallySpend(g, y - 1), miles: reps.reduce((s, r) => s + r.miles, 0), best: best ? `P${best.pos} of ${best.of}, ${best.name}` : '' });
-  labelNotice(g, y); rustYear(g); gearNotice(g, y); trailerYear(g, y);
+  labelNotice(g, y); rustYear(g); gearNotice(g, y); trailerYear(g, y); settlePacts(g, y); settleCare(g, y);
   if (laid(g)) g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
   else if (boss(g)) {
     g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
@@ -138,7 +141,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     if (g.lender && g.lender.mood < 65) moodLender(g, 1.5);
     post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
     if (rentNow(g)) post(g, 'Workshop', -rentNow(g), `Rent, ${where(g).name.toLowerCase()}`);
-    if (storage(g)) post(g, 'Workshop', -storage(g), 'Trailer storage lot');
+    if (storage(g)) post(g, 'Workshop', -storage(g), g.tow?.truck === 'tractor' ? 'Somewhere to park the truck' : 'Trailer storage lot');
     payLoan(g); payRig(g);
     if (g.cash < 0) post(g, 'Interest', Math.min(-1, g.cash * K.creditMonthly), 'Credit card interest');
     g.pto = Math.round((g.pto + g.job.pto / 12) * 100) / 100;
@@ -173,7 +176,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   }
   organizers(g); hearList(g); dailyRounds(g);
   if (g.passport === g.day) mail(g, 'Passport office', 'Your passport is here', 'The photo makes you look like a customs problem. You can cross the border to rally now.', 'good');
-  processInvites(g); processPto(g); runTraining(g); checkDeals(g);
+  processInvites(g); processPacts(g); if (!away) careDay(g); processPto(g); runTraining(g); checkDeals(g);
   if (g.day >= g.marketDay) refreshMarket(g);
   for (const e of g.entries) {
     const ev = eventOf(g, e), dl = deadlines(ev, e.start);

@@ -82,7 +82,7 @@ export function scrutineer(g: GameState, e: Entry, c: Car): { must: FaultId[]; n
 }
 const SITE = 1.35;
 export const siteCost = (id: FaultId) => Math.round((FAULT[id].cost * SITE) / 5) * 5;
-export const nightHours = (r: Rally) => 5 + 2.5 * r.crew.length - (r.nightUsed ?? 0);
+export const nightHours = (r: Rally) => 5 + 2.5 * (r.crew.length + (r.hands ?? 0)) - (r.nightUsed ?? 0);
 const now = (g: GameState) => ({ r: g.rally!, c: getCar(g, g.entries.find((e) => e.id === g.rally!.entry)!.car)! });
 const log = (r: Rally, t: string, tone?: 'good' | 'bad') => r.log.push({ h: 'Scrutineering', t, tone });
 export function fixAtRally(g: GameState, id: FaultId) {
@@ -91,7 +91,7 @@ export function fixAtRally(g: GameState, id: FaultId) {
   if (!f.site) refuse('That is not a service park job.');
   if (f.hours > nightHours(r)) refuse('There is not enough night left.');
   pay(g, 'Repairs', siteCost(id), `At scrutineering: ${f.name.toLowerCase()}`, { entry: r.entry, car: c.id });
-  r.nightUsed = (r.nightUsed ?? 0) + f.hours; g.fatigue = clamp(g.fatigue + f.hours * 2 / (1 + r.crew.length));
+  r.nightUsed = (r.nightUsed ?? 0) + f.hours; g.fatigue = clamp(g.fatigue + f.hours * 2 / (1 + r.crew.length + (r.hands ?? 0)));
   clean(c, id); relabel(c, id, g.day); r.mustFix = r.mustFix!.filter((x) => x !== id);
   log(r, `${f.name}: fixed in the service park.`, 'good');
 }

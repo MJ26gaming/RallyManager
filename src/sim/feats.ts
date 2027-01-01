@@ -69,6 +69,7 @@ export const FEATS: Feat[] = [
   { id: 'kit', group: 'In the garage', name: 'While You Are in There', how: 'Own a car with four upgrades', of: 4, at: (g) => Math.max(0, ...g.cars.map((c) => c.kit?.length ?? 0)) },
   { id: 'tools', group: 'In the garage', name: 'Never Lend the Good Ones', how: 'Own every shop tool', of: 5, at: (g) => g.place?.tools.length ?? 0 },
   { id: 'two', group: 'In the garage', name: 'The Other One Is for Parts', how: 'Own two cars at once', of: 2, at: (g) => g.cars.length },
+  { id: 'semi', group: 'In the garage', name: 'The Neighbors Have Questions', how: 'Own a tractor trailer', of: 1, at: (g) => yes(g.rig && g.tow?.truck === 'tractor') },
   { id: 'works', group: 'In the garage', name: 'A Parts Book With a Lock on It', how: 'Own a Rally3 or Rally2 car', of: 1, at: (g) => yes(g.cars.some((c) => c.model === 'rally3' || c.model === 'rally2')) },
 
   { id: 'cheap', group: 'Money', name: 'Gas Station Burrito', how: 'Finish a rally for under $2,000, all in', of: 1, at: (_, x) => yes(x.fin.some((r) => r.total > 0 && r.total < 2000)) },
@@ -79,6 +80,8 @@ export const FEATS: Feat[] = [
   { id: 'deals', group: 'Money', name: 'Running Out of Door', how: 'Have three sponsors at once', of: 3, at: (g) => g.sponsors.filter((s) => s.deal).length },
 
   { id: 'seat', group: 'People', name: 'Five, Left, Do Not Cut', how: 'Finish five rallies with the same co-driver', of: 5, at: (_, x) => most(x.fin.map((r) => r.codriver).filter(Boolean)) },
+  mile('regular', 'regular', 'People', 'In Pen, Not Pencil', 'Keep somebody for a whole season, and run the season you promised'),
+  { id: 'hired', group: 'People', name: 'Somebody Else Holds the Flashlight', how: 'Finish a rally with a prep shop looking after the car', of: 1, at: (_, x) => yes(x.fin.some((r) => r.hired)) },
   { id: 'crew', group: 'People', name: 'Pizza Is a Wage', how: 'Bring three crew to one rally', of: 3, at: (_, x) => Math.max(0, ...x.all.map((r) => r.crew.length)) },
   { id: 'friend', group: 'People', name: 'Take the Axle, Bring It Back', how: 'Help a rival at service, and have them remember it', of: 1, at: (g) => yes(g.rivals.some((r) => (r.pal ?? 0) >= 16)) },
   { id: 'door', group: 'People', name: 'A Friend of a Friend', how: 'Get introduced to somebody who sells works cars', of: 1, at: (g) => yes(g.doors?.length) },

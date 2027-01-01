@@ -9,6 +9,8 @@ import type { FaultId } from '../data/faults';
 import type { BrandId } from '../data/tires';
 import type { TrailerId, TruckId } from '../data/rigs';
 import type { GoalId } from '../data/scenarios';
+import type { CareId } from '../data/care';
+import type { Pact } from './pact';
 
 export type LedgerCat =
   | 'Opening balance' | 'Paycheck' | 'Living' | 'Unpaid leave' | 'Side work' | 'Bonus' | 'Household' | 'Interest' | 'Sponsor' | 'Car sale' | 'Tire sale'
@@ -69,6 +71,8 @@ export interface Entry {
   wait?: { place: number; day: number };
   /** Split the cost of a mechanic with another team. */
   shared?: boolean;
+  /** Prep shop booked for this trip, and whether they have been through the car yet. */
+  care?: CareId; ready?: boolean;
   /** Sleep in a motel partway instead of driving through. */
   stop?: boolean;
   depart: number; afterWork: boolean; back: number; transport: Transport; lodging: Lodging;
@@ -79,7 +83,7 @@ export interface Entry {
   rental?: { kind: RentalKind; who: string; price: number; paid: number; deposit: number; cap: number; car: Car };
 }
 export interface Task {
-  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply' | 'build' | 'fit' | 'content';
+  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply' | 'build' | 'fit' | 'content' | 'cdl';
   title: string; hours: number; done: number; ready: number; car?: string; comp?: CompKey; method?: Method; ref?: string;
 }
 export type Method = 'service' | 'part' | 'used' | 'new' | 'pro';
@@ -124,6 +128,8 @@ export interface EventReport {
   before: Record<CompKey, number>; after: Record<CompKey, number>; skills: Partial<Record<Skill, number>>; rep: number; award: string | null; log: string[]; pto: number;
   /** What the ledger leaves out: tires and parts used up, your hours, other people's hours, and days off, in dollars. */
   real?: { tires: number; wear: number; hours: number; mine: number; crew: number; pto: number };
+  /** The prep shop that looked after the car. */
+  hired?: CareId;
   standings: { name: string; car: string; time: number | null; you: boolean }[]; points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
 }
 
@@ -151,6 +157,10 @@ export interface Rally {
   /** Penalties a marshal decided, which can be appealed once at the finish. */
   calls?: { kind: 'start' | 'bales' | 'box' | 'speed'; where: string; s: number }[]; appeal?: { i: number; ok: boolean };
   board?: { error?: { n: number; secs: number; state: 'open' | 'fixed' | 'void' | 'lost' }; against?: { by: string; state: 'open' | 'clean' | 'guilty' | 'left' }; filed?: { who: string; ok: boolean } };
+  /** People a prep shop sent. */
+  hands?: number;
+  /** Parts in their van, counted in `spares` too. You pay for what you use. */
+  van?: Partial<Record<CompKey, number>>;
   /** What the tires at home were worth when you left. */
   shelf?: Record<string, number>;
   /** Who is parked next to you. */
@@ -228,6 +238,8 @@ export interface GameState {
   tow?: { truck: TruckId; trailer: TrailerId; cond: number; since?: number; brk?: number;
     /** Trailer tires and bearings, 0 to 100, and the last year it is registered for. */
     rub?: number; hubs?: number; plate?: number }; lender?: { name: string; who: string; mood: number };
+  /** A season deal with a prep shop, people who signed up for a season, and a license to drive a tractor trailer. */
+  care?: { level: CareId; season: number; deposit: number }; pacts?: Pact[]; cdl?: boolean;
   /** Garage hours already charged to a rally. */
   counted?: number;
   clients?: number; closed?: number; jobSince?: number; jobCool?: number;

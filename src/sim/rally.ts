@@ -30,10 +30,12 @@ import { booked, payMedia, shootRally } from './media';
 import { FAULT } from '../data/faults';
 import { yearOf, ymd } from './dates';
 import { faultsOf, gainOf, scrutineer, siteCost, teardown, weekendClass } from './tech';
+import { careCrew, careOf, readyCar, shopName } from './care';
+import { signed } from './pact';
 import { atRally, brandPace, brandPunct, brandWear, contingency } from './tires';
-import { tireScore, bestTires, buyTires, addTires, carName, model, wearRate } from './vehicles';
+import { reveal, sparePrice, tireScore, bestTires, buyTires, addTires, carName, model, wearRate } from './vehicles';
 import { hash, chance, clamp, int, norm, pick, rand, range } from './rng';
-import { benchMinutes, borrowed, ROAD, roadCrash, hasBunk, towTrouble, wearRig, wreckLoan } from './towing';
+import { benchMinutes, borrowed, needsDriver, ROAD, semi, roadCrash, hasBunk, towTrouble, wearRig, wreckLoan } from './towing';
 import { fieldFor, mainGround, recordPlayer, rivalPace } from './rivals';
 import { pointsEarned } from './champ';
 import type { Aggro, Car, Entry, EventReport, GameState, Racer, Rally, Skill, Stage, SvcTask, Surf, Tire } from './types';
@@ -120,7 +122,7 @@ export function beginRally(g: GameState, e: Entry) {
   if (bad.length) refuse(bad[0]);
   if (g.rally) refuse('A rally is already under way.');
   const ev = eventOf(g, e), c = getCar(g, e.car)!;
-  e.status = 'active';
+  readyCar(g, e); e.status = 'active';
   // Volunteers and co-drivers sometimes fail to show.
   const crew: string[] = [], lost: string[] = [];
   for (const id of e.crew) { const p = personOf(g, id); if (!p) continue; if (chance(g, (100 - p.reliable) * 0.0028)) lost.push(p.name); else crew.push(id); }
@@ -140,11 +142,12 @@ export function beginRally(g: GameState, e: Entry) {
   const theirs = rentalTires(g, e), taken = theirs ?? [...main, ...alt].map((t) => t.id).slice(0, wheelRoom(g, e));
   g.rally = {
     entry: e.id, event: ev.id, phase: 'loadout', taken, spares: theirs ? Object.fromEntries(COMPS.map((k) => [k, 2])) : e.transport === 'plated' ? Object.fromEntries(COMPS.filter((k) => g.spares[k] > 0).slice(0, 3).map((k) => [k, 1])) : { ...g.spares }, mounted: [], carried: [],
-    codriver: co ? { id: co.id, name: co.name, notes: co.skill, chem: clamp(co.rel * 0.5 + co.events * 9) } : { id: null, name: '', notes: 0, chem: 0 }, crew,
+    codriver: co ? { id: co.id, name: co.name, notes: co.skill, chem: clamp(co.rel * 0.5 + co.events * 9 + (signed(g, co.id, e.season) ? 10 : 0)) } : { id: null, name: '', notes: 0, chem: 0 }, crew,
     stages: stageList(g, e), next: 0, results: [], field: buildField(g, e), weather, forecast, roadTemp: Math.round(range(g, ev.temp[0], ev.temp[1])),
     aggro: 'normal', notesQ: 0.5, limp: {}, total: 0, penalties: 0, snag: null, svc: null, log: [], before: Object.fromEntries(COMPS.map((k) => [k, Math.round(c.comps[k].known)])) as Rally['before'],
     skillsBefore: { ...g.skills }, out: null, late: false, promo: false, ptoUsed: 0, techIssues: [], prepBonus: c.prep, shelf: shelf(g),
   };
+  const pros = careCrew(e); if (pros.length) { g.rally.hands = pros.length; say(g.rally, 'Load-out', `${shopName(g)} is sending ${pros.length === 2 ? 'two' : 'three'} people in their own van. They left before you did.`, 'good'); }
   g.rally.pit = neighbor(g, g.rally.field, ev.id);
   for (const n of lost) say(g.rally, 'Load-out', `${n} is not coming. A text at 6 a.m., no details.`, 'bad');
 }
@@ -179,7 +182,8 @@ export function driveOut(g: GameState) {
   payMedia(g, e);
   post(g, 'Event sundries', -line('other') + (booked(e)?.price ?? 0), 'Timing kit, ice, tape, paperwork', ref);
   g.fatigue = clamp(g.fatigue + chk.fatigueOut);
-  say(r, 'Travel', `${chk.miles} miles to ${ev.town}, about ${chk.hours.toFixed(0)} hours ${pulls(e.transport) ? 'with the trailer' : e.transport === 'plated' ? 'in the rally car, with earplugs' : chk.hours === 9 && chk.miles > 850 ? 'by plane' : 'in a car with working air conditioning'}. ${chk.drivers > 1 ? `${chk.drivers} people shared the driving.` : 'You drove all of it.'}`);
+  say(r, 'Travel', `${chk.miles} miles to ${ev.town}, about ${chk.hours.toFixed(0)} hours ${pulls(e.transport) ? 'with the trailer' : e.transport === 'plated' ? 'in the rally car, with earplugs' : chk.hours === 9 && chk.miles > 850 ? 'by plane' : 'in a car with working air conditioning'}. ${chk.hired ? 'The driver you hired did all of it. You slept in the trailer and heard every bridge.' : chk.drivers > 1 ? `${chk.drivers} people shared the driving.` : 'You drove all of it.'}`);
+  if (e.transport === 'owned' && semi(g)) say(r, 'Arrival', pick({ rng: hash(`${g.seed}|park|${e.id}`) }, ['Backing it into the service park took two marshals, a cone, and the patience of everybody behind you.', 'The service park was laid out for pickups. They moved a portable toilet for you.', 'People walked over to look at the trailer before anybody looked at the car.']));
   let held = false;
   if (ev.country !== country(g)) { const x = rand(g); held = x < 0.08; say(r, 'Border', held ? 'Four hours at the border. They wanted a list of every spare part with its value, and then they wanted to see every spare part.' : x < 0.3 ? 'Two hours at the border explaining what a co-driver is.' : 'Border crossing without trouble. They asked if it was fast.', held ? 'bad' : undefined); if (held) g.fatigue = clamp(g.fatigue + 5); }
   const trouble = (chk.miles / 1000) * towTrouble(g, e.transport) * strain(g, e);
@@ -203,8 +207,13 @@ export function driveOut(g: GameState) {
   r.techIssues = techCheck(g, c);
   const found = scrutineer(g, e, c); r.mustFix = found.must;
   if (found.noted.length) say(r, 'Scrutineering', `Written in the logbook, to fix before your next rally: ${found.noted.map((x) => FAULT[x].name.toLowerCase()).join('; ')}.`, 'bad');
+  if (r.hands && !theirSpares(g)) { r.prepBonus = Math.max(r.prepBonus, 0.6); reveal(g, c, 6); say(r, 'Service', `${shopName(g)} had the car on stands within ten minutes, and went over every bolt the night before the start.`, 'good'); }
+  if (careOf(e)?.id === 'works' && !theirSpares(g)) { r.van = Object.fromEntries(COMPS.map((k) => [k, 1])); for (const k of COMPS) r.spares[k] = (r.spares[k] ?? 0) + 1; }
   r.phase = 'tech';
 }
+/** What a part from the shop's van costs you. Your own go first. */
+export const vanPrice = (g: GameState, k: CompKey) => Math.round((sparePrice(g, rcar(g), k) * 1.15) / 5) * 5;
+export const fromVan = (r: Rally, k: CompKey) => (r.van?.[k] ?? 0) > 0 && (r.spares[k] ?? 0) <= r.van![k]!;
 export function techCheck(g: GameState, c: Car): string[] {
   const out: string[] = [];
   if (c.comps.chassis.cond < 40) out.push('Cracked structure around a cage mount');
@@ -215,7 +224,7 @@ export function techCheck(g: GameState, c: Car): string[] {
   return out;
 }
 export function fixTech(g: GameState) {
-  const r = g.rally!, c = rcar(g), best = Math.max(g.skills.mechanic, ...r.crew.map((id) => personOf(g, id)!.skill));
+  const r = g.rally!, c = rcar(g), best = Math.max(g.skills.mechanic, ...careCrew(entryOf(g)).map((x) => x.skill), ...r.crew.map((id) => personOf(g, id)!.skill));
   g.fatigue = clamp(g.fatigue + 8);
   if (chance(g, 0.35 + best / 140)) {
     for (const k of ['chassis', 'brakes', 'steering'] as CompKey[]) c.comps[k].cond = Math.max(c.comps[k].cond, k === 'chassis' ? 42 : 30);
@@ -630,7 +639,7 @@ function openService(g: GameState, idx: number) {
   tasks.push({ id: 'bolt', label: 'Bolt check and fluids', kind: 'bolt', min: 11, spare: false, who: null });
   tasks.push({ id: 'rest', label: 'Eat, hydrate, sit down', kind: 'rest', min: 10, spare: false, who: 'you' });
   tasks.sort((a, b) => urgency(g, b) - urgency(g, a)); // People work down the list, so the worst comes first.
-  r.svc = { idx, minutes: ev.services[idx] + benchMinutes(g, entryOf(g)), tasks, asked: [], overrun: 'leave' };
+  r.svc = { idx, minutes: ev.services[idx] + benchMinutes(g, entryOf(g)) + (careOf(entryOf(g))?.mins ?? 0), tasks, asked: [], overrun: 'leave' };
   r.phase = 'service';
   if (chance(g, 0.35)) moment(g);
 }
@@ -685,7 +694,8 @@ export function workers(g: GameState): Worker[] {
   const r = g.rally!;
   const hired = entryOf(g).rental, out = r.crew.map((id) => { const p = personOf(g, id)!; return { id, name: p.name, skill: p.skill, speed: 0.72 + p.skill / 190 + p.org / 420, knack: knack(p), calm: calm(p) } as Worker; });
   if (hired && rentalPlan(hired.kind).full) out.push({ id: 'h1', name: 'Rental mechanic', skill: 82, speed: 1.3 }, { id: 'h2', name: 'Rental apprentice', skill: 60, speed: 1.1 });
-  if (entryOf(g).shared && !(hired && rentalPlan(hired.kind).full) && sharedHere(g)) out.push({ id: 'shared', name: 'Shared mechanic', skill: 70, speed: 1.1 });
+  for (const x of careCrew(entryOf(g))) out.push(x);
+  if (entryOf(g).shared && !careOf(entryOf(g)) && !(hired && rentalPlan(hired.kind).full) && sharedHere(g)) out.push({ id: 'shared', name: 'Shared mechanic', skill: 70, speed: 1.1 });
   const by = r.svc?.mate && nextDoor(g); if (by) out.push({ id: 'pit', name: `${by.rival.name}, next door`, skill: Math.max(45, by.rival.skill), speed: 0.95 + by.rival.skill / 400 });
   out.push({ id: 'you', name: `${g.driver} (you)`, skill: g.skills.mechanic, speed: 0.62 + g.skills.mechanic / 200 });
   out.push({ id: 'co', name: r.codriver.name, skill: 30, speed: 0.62 });
@@ -718,7 +728,7 @@ export function scrounge(g: GameState, k: CompKey) {
 export const donors = (g: GameState) => { const kin = KIN[model(rcar(g)).id]; return g.rally!.field.filter((x) => fieldCar(x.car)?.[3] === kin); };
 export function scroungeOdds(g: GameState) {
   const here = donors(g), n = here.length + here.filter((x) => x.out).length * 0.5;
-  return clamp(0.12 + g.rep / 220 + 0.66 * (1 - 0.86 ** n), 0.05, 0.92);
+  return clamp(0.12 + g.rep / 220 + 0.66 * (1 - 0.86 ** n) + (careOf(entryOf(g))?.parts ?? 0), 0.05, 0.92);
 }
 export function servicePlan(g: GameState) {
   const s = g.rally!.svc!;
@@ -730,10 +740,10 @@ export function autoAssign(g: GameState) {
   const c = rcar(g), r = g.rally!;
   const score = (t: SvcTask) => (t.kind === 'fix' ? (r.limp[t.comp!] ? 200 : 0) + (100 - c.comps[t.comp!].known) + (t.spare ? 20 : 0) : t.kind === 'bolt' ? 45 : t.kind === 'check' ? 35 : 20);
   for (const t of [...s.tasks].sort((a, b) => score(b) - score(a))) {
-    if (t.kind === 'fix' && (!r.limp[t.comp!] && c.comps[t.comp!].known > 55)) continue;
+    if (t.kind === 'fix' && (!r.limp[t.comp!] && c.comps[t.comp!].known > (r.hands ? 66 : 55))) continue;
     if (t.kind === 'fix' && s.tasks.some((o) => o.comp === t.comp && o.who)) continue;
     if (t.spare && (r.spares[t.comp!] ?? 0) <= (used[t.comp!] ?? 0)) continue;
-    const opts = ws.filter((w) => (t.kind === 'rest' ? w.id === 'you' : w.id !== 'co' || t.kind === 'check')).map((w) => ({ w, end: (load[w.id] ?? 0) + taskMinutes(t, w) })).filter((x) => x.end <= s.minutes - 1).sort((a, b) => a.end - b.end);
+    const opts = ws.filter((w) => (t.kind === 'rest' ? w.id === 'you' : w.id !== 'co' || t.kind === 'check')).map((w) => ({ w, end: (load[w.id] ?? 0) + taskMinutes(t, w) })).filter((x) => x.end <= s.minutes - 1).map((x) => ({ ...x, cost: x.end - (t.kind === 'fix' ? x.w.skill * 0.12 : 0) })).sort((a, b) => a.cost - b.cost);
     if (!opts.length) continue;
     t.who = opts[0].w.id; load[opts[0].w.id] = opts[0].end; if (t.spare) used[t.comp!] = 1;
   }
@@ -753,8 +763,8 @@ export function doService(g: GameState) {
       if (t.kind === 'bolt') { r.prepBonus = Math.min(1, r.prepBonus + 0.45); done.push('Bolts and fluids checked'); }
       if (t.kind === 'fix') {
         const x = c.comps[t.comp!], ok = chance(g, clamp(0.5 + (suits(w, t) ? 0.07 : 0) + w.skill / 170 + (t.spare ? 0.12 : -0.12), 0.2, 0.97));
-        if (t.spare) { r.spares[t.comp!]!--; if (!theirSpares(g)) g.spares[t.comp!]--; }
-        if (ok) { x.cond = t.spare ? Math.max(x.cond, range(g, 66, 84)) : Math.max(x.cond + 6, range(g, 28, 46)); x.quality = t.spare ? 0.9 : Math.min(x.quality, 0.7); x.known = x.cond; x.err = 6; delete r.limp[t.comp!]; done.push(`${COMP[t.comp!].name} ${t.spare ? 'repaired' : 'patched'} by ${w.id === 'you' ? 'you' : w.name}`); }
+        if (t.spare) { const van = fromVan(r, t.comp!); r.spares[t.comp!]!--; if (van) { r.van![t.comp!]!--; post(g, 'Spares', -vanPrice(g, t.comp!), `${COMP[t.comp!].name} parts, ${shopName(g)}`, { entry: r.entry }); } else if (!theirSpares(g)) g.spares[t.comp!]--; }
+        if (ok) { x.cond = t.spare ? Math.max(x.cond, Math.min(92, range(g, 66, 84) + Math.max(0, w.skill - 60) * 0.25)) : Math.max(x.cond + 6, range(g, 28, 46)); x.quality = t.spare ? 0.9 : Math.min(x.quality, 0.7); x.known = x.cond; x.err = 6; delete r.limp[t.comp!]; done.push(`${COMP[t.comp!].name} ${t.spare ? 'repaired' : 'patched'} by ${w.id === 'you' ? 'you' : w.name}`); }
         else { x.cond = clamp(x.cond + 4); missed.push(`${COMP[t.comp!].name}: the repair did not take`); }
       }
       if (w.id === 'you' && t.kind !== 'rest') g.fatigue = clamp(g.fatigue + 2.5);
@@ -858,7 +868,7 @@ export function buildReport(g: GameState): EventReport {
   const est = estimate(g, { ...e, crew: r.crew, codriver: r.codriver.id });
   const ln = (k: string) => est.lines.filter((l) => l.key === k && l.amt > 0).reduce((s, l) => s + l.amt, 0);
   post(g, 'Rally fuel', -ln('rallyfuel') * (result === 'dns' ? 0.1 : frac), 'Rally fuel', ref);
-  if (ln('crew')) post(g, 'Crew', -ln('crew'), 'Crew pay and travel money', ref);
+  for (const l of est.lines) if (l.key === 'crew' && l.amt > 0) post(g, 'Crew', -l.amt, l.label === 'Crew' ? 'Crew pay and travel money' : l.label === 'Prep shop' ? l.detail : l.label, ref);
   const share = est.lines.find((l) => l.amt < 0);
   if (share && r.codriver.id) post(g, 'Crew', -share.amt, `${r.codriver.name}'s share of the entry`, ref);
 
@@ -897,7 +907,7 @@ export function buildReport(g: GameState): EventReport {
     result, why: r.out?.why ?? '', pos: result === 'finished' ? pos : 0, of: cls.length, overall: result === 'finished' ? overall : 0, overallOf: all.length, time: r.total + r.penalties, penalties: r.penalties,
     miles: Math.round(doneMiles * 10) / 10, milesTotal: rt.miles, stagesDone: r.results.filter((x) => x.time !== null && x.note !== 'given').length, stagesTotal: r.stages.length,
     costs: Object.entries(costs).filter((x) => x[1] !== 0).map(([cat, amt]) => ({ cat, amt })), total: 0, before: r.before, after: Object.fromEntries(COMPS.map((k) => [k, Math.round(c.comps[k].known)])) as EventReport['after'],
-    skills, rep: Math.round(rep * 10) / 10, award, log: [...r.results.flatMap((x) => [...r.log.filter((l) => l.h === `Before SS${x.n}`).map((l) => `${l.h}: ${l.t}`), `SS${x.n}: ${x.lines.join(' ')}`]), ...notices, ...lessons], pto: 0, standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
+    hired: careOf(e)?.id, skills, rep: Math.round(rep * 10) / 10, award, log: [...r.results.flatMap((x) => [...r.log.filter((l) => l.h === `Before SS${x.n}`).map((l) => `${l.h}: ${l.t}`), `SS${x.n}: ${x.lines.join(' ')}`]), ...notices, ...lessons], pto: 0, standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
   };
   c.history.push({ day: g.day, text: result === 'finished' ? `Finished ${ev.name}, P${pos} of ${cls.length} in ${CLASS_NAME[k]}.` : `${ev.name}: ${r.out!.why}.` });
   return rep_;
@@ -909,7 +919,7 @@ export function closeRally(g: GameState): EventReport {
   const gone = returnRental(g, e); if (gone) { rep.log.push(gone.text); mail(g, ev.name, 'Handing the car back', gone.text, gone.bill ? 'bad' : 'good'); }
   if (dead) { post(g, 'Towing', -Math.round(150 + chk.miles * 2.1), `Flatbed home, ${chk.miles} mi`, ref); rep.log.push('You drove it there. A flatbed drove it home.'); }
   else post(g, 'Towing', -haul.fuel / 2 * range(g, 0.95, 1.08), `${pulls(e.transport) ? 'Tow fuel' : 'Travel'} home, ${chk.miles} mi`, ref);
-  if (e.transport === 'owned') { post(g, 'Towing', -haul.rig, 'Tow rig upkeep', ref); wearRig(g, chk.miles * 2); }
+  if (e.transport === 'owned') { post(g, 'Towing', -haul.rig, needsDriver(g, 'owned') ? 'Tow rig upkeep and a hired driver' : 'Tow rig upkeep', ref); wearRig(g, chk.miles * 2); }
   g.fatigue = clamp(g.fatigue + chk.fatigueBack * (chk.backTight ? 1.5 : 1));
   if (chk.backTight && chance(g, 0.12)) { post(g, 'Towing', -420, 'Fell asleep, clipped a guardrail, bent the trailer fender', ref); rep.log.push('The overnight drive home nearly went very wrong.'); }
   const met = result(rep) ? meetPeople(g) : null;

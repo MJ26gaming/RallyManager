@@ -3,7 +3,8 @@ import { K } from '../data/constants';
 import { CARS, COMP, COMPS, type CompKey } from '../data/cars';
 import { bankOf, seller } from './purse';
 import { boss, laid, car as getCar, mail, uid } from './core';
-import { fmtDay } from './dates';
+import { fmtDay, yearOf } from './dates';
+import { signed } from './pact';
 import { eventOf, lodgingNight } from './plan';
 import { host } from './travel';
 import { chance, clamp, int, pick, range } from './rng';
@@ -14,7 +15,7 @@ import type { Choice, GameState } from './types';
 
 /** Somebody quicker who wants the person in your right seat. */
 function poach(g: GameState) {
-  const p = g.people.filter((x) => x.role === 'codriver' && x.events >= 3 && x.skill >= 50 && x.blackout <= g.day).sort((a, b) => b.events - a.events)[0], c = getCar(g); if (!p || !c) return null;
+  const p = g.people.filter((x) => x.role === 'codriver' && x.events >= 3 && x.skill >= 50 && x.blackout <= g.day && !signed(g, x.id, yearOf(g.day))).sort((a, b) => b.events - a.events)[0], c = getCar(g); if (!p || !c) return null;
   const r = g.rivals.filter((x) => x.met > 0 && !x.away && x.skill > 55 && !x.national).sort((a, b) => b.skill - a.skill)[0]; return r ? { p, r } : null;
 }
 const decide = (g: GameState, title: string, body: string, choices: Choice[]) => g.decisions.push({ id: uid(g, 'd'), day: g.day, title, body, choices });

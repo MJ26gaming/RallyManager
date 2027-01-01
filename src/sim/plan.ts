@@ -14,7 +14,9 @@ import { lineFor } from './waitlist';
 import { eventDates, fmtDay, isWorkday, yearOf } from './dates';
 import { invite, leaveDays, personOf, tripWorkdays } from './people';
 import { chance, clamp } from './rng';
-import { lender, loans, towMpg, upkeep } from './towing';
+import { DRIVER, lender, loans, needsDriver, semi, towMpg, upkeep } from './towing';
+import { careOf, carePrice, dropCare, joinCare, shopName } from './care';
+import { bringRegulars, regularRate } from './pact';
 import { booked, pitchMedia } from './media';
 import { brandPrice, usual } from './tires';
 import { model, wearRate } from './vehicles';
@@ -36,7 +38,7 @@ export const entryFee = (g: GameState, ev: RallyEvent, level: Entry['level'], st
 /** Towing hours one way, including fuel and rest stops. */
 export function towTime(g: GameState, ev: RallyEvent, t: Transport = 'owned') {
   const r = road(g.home, ev.id);
-  const h = pulls(t) ? r.hours * 1.14 : t === 'plated' ? r.hours * 1.1 : carTrip(g, ev).hours;
+  const h = pulls(t) ? r.hours * (t === 'owned' && semi(g) ? 1.2 : 1.14) : t === 'plated' ? r.hours * 1.1 : carTrip(g, ev).hours;
   const border = ev.country !== country(g) ? 0.8 : 0;
   return { miles: r.miles, hours: h + Math.floor(h / 4) * 0.4 + border };
 }
@@ -50,18 +52,19 @@ export function outboundHours(start: number, multi: boolean, depart: number, aft
   for (let d = depart; d < recce; d++) h += d === depart && afterWork ? EVENING : FULL;
   return h;
 }
-export interface TripCheck { hours: number; miles: number; have: number; slack: number; late: boolean; impossible: boolean; backHave: number; backTight: boolean; backImpossible: boolean; stopNo?: string; nights: number; drivers: number; fatigueOut: number; fatigueBack: number }
+export interface TripCheck { hours: number; miles: number; have: number; slack: number; late: boolean; impossible: boolean; backHave: number; backTight: boolean; backImpossible: boolean; stopNo?: string; nights: number; drivers: number; hired: boolean; fatigueOut: number; fatigueBack: number }
 export function checkTrip(g: GameState, e: Entry): TripCheck {
   const ev = eventOf(g, e), t = towTime(g, ev, e.transport), days = route(ev, e.level).days;
   const have = outboundHours(e.start, days > 1, e.depart, e.afterWork);
   const people = 2 + e.crew.length, easy = 4 + FULL * (e.back - e.end), leg = { hours: t.hours, slack: have - t.hours, fly: e.transport === 'car' && carTrip(g, ev).fly, people };
   const stopNo = stopBlock(e, leg), out = !!e.stop && !stopNo, home = out && stopsBack(e, leg, easy);
   const slack = leg.slack - (out ? DETOUR : 0);
-  const drivers = 1 + (e.codriver ? 1 : 0) + Math.min(2, e.crew.length);
+  // Nobody else in the team can drive a tractor trailer, and a hired driver does all of it while you sleep in the back.
+  const big = e.transport === 'owned' && semi(g), hired = needsDriver(g, e.transport), drivers = big ? 1 : 1 + (e.codriver ? 1 : 0) + Math.min(2, e.crew.length);
   const hard = 9 + 20 * (e.back - e.end);
-  const tired = (h: number, avail: number) => clamp((h * 1.5 / Math.sqrt(drivers)) * (h / Math.max(avail, 0.5) > 0.8 ? 1.5 : 1), 0, 60);
+  const tired = (h: number, avail: number) => clamp((h * 1.5 / Math.sqrt(drivers)) * (h / Math.max(avail, 0.5) > 0.8 ? 1.5 : 1) * (hired ? 0.35 : 1), 0, 60);
   return {
-    hours: t.hours, miles: t.miles, have, slack, late: slack < 0, impossible: slack < -9, backHave: easy, backTight: t.hours > easy, backImpossible: t.hours > hard, stopNo, nights: Number(out) + Number(home), drivers,
+    hours: t.hours, miles: t.miles, have, slack, late: slack < 0, impossible: slack < -9, backHave: easy, backTight: t.hours > easy, backImpossible: t.hours > hard, stopNo, nights: Number(out) + Number(home), drivers, hired,
     fatigueOut: tired(t.hours, have) * (out ? RESTED : 1), fatigueBack: tired(t.hours, easy) * (home ? RESTED : 1),
   };
 }
@@ -96,7 +99,7 @@ export function haulCost(g: GameState, ev: RallyEvent, miles: number, days: numb
   if (t === 'shared') return { fuel: Math.round((miles * 2 / 9.5) * price / 2), rig: Math.round(60 + miles * 2 * 0.1) };
   if (t === 'plated') return { fuel: Math.round((miles * 2 / K.transitMpg) * price), rig: 0 };
   const fuel = Math.round((miles * 2 / towMpg(g, t)) * price);
-  const rig = Math.round(t === 'owned' ? miles * 2 * upkeep(g) : t === 'borrowed' ? K.borrowThanks : days * K.rentPerDay + miles * 2 * K.rentPerMile);
+  const rig = Math.round(t === 'owned' ? miles * 2 * upkeep(g) + (needsDriver(g, t) ? miles * 2 * DRIVER.mile + days * DRIVER.day : 0) : t === 'borrowed' ? K.borrowThanks : days * K.rentPerDay + miles * 2 * K.rentPerMile);
   return { fuel, rig };
 }
 export function estimate(g: GameState, e: Entry): Estimate {
@@ -114,7 +117,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
   const listFee = entryFee(g, ev, e.level, e.start);
   const fee = e.paidDay >= 0 ? e.fee : listFee;
   const rallyfuel = full ? 0 : Math.round((r.miles / (m?.stageMpg ?? 7) + ev.transit / K.transitMpg) * K.rallyFuel);
-  const crewPay = crew.concat(co ? [co] : []).reduce((s, p) => s + (p.pay === 'dayrate' ? p.rate * (r.days + 1) : p.rate), 0);
+  const crewPay = crew.concat(co ? [co] : []).reduce((s, p) => s + (p.pay === 'dayrate' ? regularRate(g, p, e) * (r.days + 1) : p.rate), 0);
   const wearT = (r.miles / 100) * (ev.surface.snow > 0.5 ? 34 : ev.surface.sand > 0.5 ? 32 : 40 + ev.rough * 5) * (m?.tireWear ?? 1) * 4;
   const tiresUsed = wearT / 100;
   const tires = full ? 0 : Math.round(tiresUsed * (ev.surface.snow > 0.5 ? K.tire.winter : brandPrice(g, usual(g)) * 0.79));
@@ -123,7 +126,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
     { key: 'entry', label: 'Entry fee', amt: fee, detail: e.paidDay >= 0 ? 'Paid' : volunteered(g, ev.id) ? 'With a fifth off for volunteering' : g.day >= deadlines(ev, e.start).late ? 'Late rate' : 'Early rate' },
     ...(e.rental ? [{ key: 'rental' as const, label: 'Car rental', amt: e.rental.price, detail: `${money(e.rental.paid)} paid. ${money(e.rental.deposit)} deposit on top` }] : []),
     { key: 'fuel', label: pulls(e.transport) ? 'Towing fuel' : carTrip(g, ev).fly && e.transport !== 'plated' ? 'Flights and a hire car' : 'Fuel to get there', amt: haul.fuel, detail: pulls(e.transport) && e.transport !== 'shared' ? `${(check.miles * 2).toLocaleString()} mi at ${towMpg(g, e.transport)} mpg` : e.transport === 'shared' ? 'Your half of the diesel' : `${(check.miles * 2).toLocaleString()} mi` },
-    { key: 'rig', label: RIG_LINE[e.transport][0], amt: haul.rig, detail: e.transport === 'rented' ? `${days} days plus mileage` : RIG_LINE[e.transport][1] },
+    { key: 'rig', label: needsDriver(g, e.transport) ? 'Tow rig upkeep and a driver' : RIG_LINE[e.transport][0], amt: haul.rig, detail: needsDriver(g, e.transport) ? 'Somebody with a commercial license' : e.transport === 'rented' ? `${days} days plus mileage` : RIG_LINE[e.transport][1] },
     { key: 'lodging', label: 'Lodging', amt: lodge, detail: `${nights} night${nights === 1 ? '' : 's'}, ${people} people${surge > 1 ? `, booked late, ${Math.round((surge - 1) * 100)}% extra` : ''}` },
     { key: 'food', label: 'Food', amt: food, detail: `${people} people, ${days} days` },
     { key: 'rallyfuel', label: 'Rally fuel', amt: rallyfuel, detail: `${Math.round(r.miles)} stage, ${ev.transit} transit mi` },
@@ -134,7 +137,8 @@ export function estimate(g: GameState, e: Entry): Estimate {
     { key: 'other', label: 'Sundries', amt: K.sundries + (ev.country !== country(g) ? 45 : 0), detail: ev.country !== country(g) ? 'Timing kit, border paperwork' : 'Timing kit, tape, ice' },
   ];
   if (check.nights) lines.push({ key: 'lodging', label: 'Motel on the way', amt: roomBill(people) * check.nights, detail: check.nights > 1 ? 'One night each way' : 'One night, on the way there' });
-  if (e.shared && !full) lines.push({ key: 'crew', label: 'Shared mechanic', amt: K.sharedCrew, detail: 'Half of somebody, when their own car is not on fire' });
+  const care = careOf(e); if (care) lines.push({ key: 'crew', label: 'Prep shop', amt: carePrice(g, e, care.id), detail: `${shopName(g)}, ${care.name.toLowerCase()}` });
+  if (e.shared && !care && !full) lines.push({ key: 'crew', label: 'Shared mechanic', amt: K.sharedCrew, detail: 'Half of somebody, when their own car is not on fire' });
   const toll = tolls(g, ev, e.transport); if (toll) lines.push({ key: 'other', label: 'Tolls', amt: toll, detail: 'Both ways, estimated' });
   if (share > 0) lines.push({ key: 'crew', label: 'Co-driver contribution', amt: -Math.round(fee * share), detail: `${Math.round(share * 100)}% of entry` });
   if (shut) lines.push({ key: 'other', label: 'Shop closed', amt: shut * dayRate(g), detail: `${shut} workday${shut === 1 ? '' : 's'} of income` });
@@ -171,6 +175,7 @@ export function addPlan(g: GameState, eventId: string, season: number, level: En
   e.id = uid(g, 'e');
   g.entries.push(e);
   g.entries.sort((a, b) => a.start - b.start);
+  bringRegulars(g, e); joinCare(g, e);
   return e;
 }
 export function setLevel(g: GameState, e: Entry, level: Entry['level']) {
@@ -214,7 +219,7 @@ export function withdraw(g: GameState, e: Entry, quiet = false) {
   if (e.rental && (e.status === 'planned' || e.status === 'entered')) cancelRental(g, e);
   if (e.status === 'planned') { g.entries = g.entries.filter((x) => x !== e); return; }
   if (e.status !== 'entered') refuse('Too late to withdraw.');
-  const back = refundNow(g, e);
+  const back = refundNow(g, e); if (e.care) dropCare(g, e);
   if (back > 0) post(g, 'Refund', back, `${ev.name} withdrawal${g.day >= dl.late ? ', less penalty' : ''}`, { entry: e.id });
   for (const id of [...e.crew, e.codriver]) { const p = personOf(g, id); if (p) p.rel = clamp(p.rel - (e.depart - g.day < 10 ? 7 : 2)); }
   e.status = 'withdrawn';

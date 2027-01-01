@@ -130,6 +130,17 @@ Everything else about how events vary is an estimate: how far lengths, fees and 
 
 Damage limits, the experience asked for the AWD car, a competitor's spare car, transporters, houses, tolls, loans, Canadian passport fees and fire cancellations are estimates.
 
+## Prep shops and tractor trailers
+
+| In the game | Source |
+|---|---|
+| Two mechanics for $560 a day, a full crew for $1,480 | No rally shop was found that publishes a price for this. A circuit club charges [$1,000 a day for its technicians](https://www.monticellomotorclub.com/?p=2303) in an April 2025 newsletter, and the levels are set around that |
+| A used highway tractor for $46,000 | [Penske's used sleeper tractors](https://www.penskeusedtrucks.com/truck-types/heavy-duty-trucks/sleeper-trucks/?page=19) from 2020 to 2024 were listed at $58,750 to $112,750. The one in the game is older |
+| A used 53-foot race trailer for $72,000 | A search summary gave $69,500 for one. The listing itself could not be opened |
+| A commercial license or a hired driver | Simplified. Search summaries of federal guidance say hauling your own things for no business may not need one, that business use does, and that states differ. The page itself could not be opened. In the game the insurer insists |
+
+Fuel use, upkeep, parking, insurance, the driver's pay, the course, season discounts and deposits are estimates.
+
 ## Builds
 
 | In the game | Source |

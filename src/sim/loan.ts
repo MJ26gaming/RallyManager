@@ -1,5 +1,4 @@
-import { K } from '../data/constants';
-import { boss, laid, mail, post, refuse, rentNow } from './core';
+import { boss, coverCost, laid, mail, post, refuse, rentNow } from './core';
 import type { GameState } from './types';
 
 export const LOANS = [5000, 10000, 15000, 20000];
@@ -22,7 +21,7 @@ export function takeLoan(g: GameState, amt: number) {
 }
 /** Truck payments and the rig's own insurance. */
 export function payRig(g: GameState) {
-  if (g.cover && g.rig) post(g, 'Towing', -K.rigCover, 'Insurance for the rig and what is on it');
+  if (g.cover && g.rig) post(g, 'Towing', -coverCost(g), 'Insurance for the rig and what is on it');
   const l = g.lien; if (!l) return;
   const interest = Math.round((l.left * l.rate) / 12), due = Math.min(l.monthly, l.left + interest);
   post(g, 'Interest', -interest, 'Truck loan interest'); post(g, 'Loan', -(due - interest), 'Truck payment'); l.left -= due - interest;

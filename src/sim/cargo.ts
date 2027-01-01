@@ -1,6 +1,6 @@
 import { COMPS, type CompKey } from '../data/cars';
 import { refuse } from './core';
-import { tow, trailerOf, truckOf } from './towing';
+import { semi, tow, trailerOf, truckOf } from './towing';
 import type { Entry, GameState } from './types';
 
 /** Room and weight, counted in tires. A gearbox takes the space of three and rides where your feet should go. */
@@ -8,7 +8,7 @@ export const BULK: Record<CompKey, number> = { engine: 2, drivetrain: 3, suspens
 const TRUCK: Record<string, number> = { suv: 17, gas: 22, van: 25, diesel: 26 }, TOOLS = 4, BAG = 1;
 /** Null when somebody else does the packing. */
 export function room(g: GameState, e: Pick<Entry, 'transport'>): number | null {
-  const t = tow(g); if (e.transport === 'owned' && t) return TRUCK[truckOf(t).id] + (trailerOf(t).id === 'enclosed' ? 14 : 0);
+  const t = tow(g); if (e.transport === 'owned' && t && semi(g)) return 104; if (e.transport === 'owned' && t) return TRUCK[truckOf(t).id] + (trailerOf(t).id === 'enclosed' ? 14 : 0);
   return e.transport === 'borrowed' || e.transport === 'owned' ? 20 : e.transport === 'rented' ? 22 : e.transport === 'shared' ? 17 : e.transport === 'hauler' ? 24 : null;
 }
 export function load(g: GameState) {
