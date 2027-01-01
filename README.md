@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.28**: money you can trust. Every screen that says what a rally leaves you with now uses the same forecast, which also tells you whether you would have to borrow on the way. The steps for new players start over sensibly after a rally that did not finish, the calendar opens rallies in the right year, and on a phone you can press a day to see everything on it. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.29**: a home screen that answers three questions: what is next, what is in the way, and can you pay for it. Everything a trip still needs is one list with a button for each thing, what is sorted is one line, and standings and totals come last. On a phone the bar at the bottom never changes, and a rally that is under way has its own strip at the top. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Run it
 

@@ -7,6 +7,7 @@ import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
 import { eventsIn } from '../src/sim/editions';
 import { dayFrom } from '../src/sim/dates';
 import { addPlan, draft, estimate, oneOffs } from '../src/sim/plan';
+import { checklist, outstanding } from '../src/sim/todo';
 import { slateCost } from '../src/sim/slate';
 import { addTires, makeCar } from '../src/sim/vehicles';
 import type { EventReport, GameState } from '../src/sim/types';
@@ -53,5 +54,15 @@ describe('after a rally that did not finish', () => {
     g.reports.push({ result: 'broke', why: 'Cooling on SS4' } as EventReport); expect(fell(g)).toBe(true); const by = (x: GameState, id: string) => lessons(x).find((l) => l.id === id)!; for (const id of ['car', 'plan', 'enter', 'people', 'kit', 'go']) expect([id, by(g, id).done]).toEqual([id, false]); expect(by(g, 'car').text).toContain('Cooling on SS4');
     for (const k of Object.values(c.comps)) k.known = k.cond = 75; expect(by(g, 'car').done).toBe(true); c.hold = true; expect(by(g, 'car').text).toMatch(/logbook/); c.hold = false; addPlan(g, 'olympus', 2027, 'regional'); expect(by(g, 'plan').done).toBe(true); expect(by(g, 'enter').done).toBe(false); c.totalled = true; expect(by(g, 'car').title).toBe('Replace the shell');
     g.reports.push({ result: 'finished' } as EventReport); expect(fell(g)).toBe(false);
+  });
+});
+describe('what a trip still needs', () => {
+  it('sorts each part into done, to do and waiting, and agrees with the to do list', () => {
+    const g = start('list', 90000), e = addPlan(g, 'acre', 2027, 'regional'), at = () => Object.fromEntries(checklist(g, e).map((x) => [x.key, x.state]));
+    expect(checklist(g, addPlan(g, 'lspr', 2027, 'regional'))[0]).toMatchObject({ key: 'entry', state: 'wait' });
+    expect(at()).toEqual({ entry: 'todo', leave: 'todo', codriver: 'todo', crew: 'wait', car: 'todo', tires: 'todo' });
+    const c = makeCar(g, CAR_BY_ID.jetta, 30, 3, 3); g.cars.push(c); g.activeCar = e.car = c.id; for (const k of Object.values(c.comps)) k.known = k.cond = 80; c.hold = false; c.totalled = false; addTires(g, 6, 'gravel', 'new', 100, 0); e.codriver = g.people.find((p) => p.role === 'codriver')!.id; e.status = 'entered'; e.paidDay = 0; e.pto = 'asked';
+    expect(at()).toEqual({ entry: 'ok', leave: 'wait', codriver: 'ok', crew: 'wait', car: 'ok', tires: 'ok' });
+    c.hold = true; expect(at().car).toBe('todo'); g.day = e.depart - 10; e.pto = 'none'; e.codriver = null; const keys = outstanding(g).map((t) => t.about); expect(keys).toEqual(expect.arrayContaining([`${e.id}:leave`, `${e.id}:codriver`, `car:${c.id}`]));
   });
 });

@@ -28,8 +28,8 @@ import { Standings } from './screens/Standings';
 const GROUPED: [string, [Screen, string][]][] = [['Overview', [['dashboard', 'Dashboard'], ['calendar', 'Calendar']]], ['Competition', [['map', 'Event map'], ['rally', 'Rally weekend'], ['standings', 'Standings']]], ['Team', [['garage', 'Garage'], ['team', 'Team']]], ['Office', [['finances', 'Finances'], ['career', 'Career']]]];
 const NAV = GROUPED.flatMap((x) => x[1]);
 
-/** What fits in the bar at the bottom of a phone. The rest is under More. The rally takes over from the event map while it runs. */
-const mainFor = (live: boolean): Screen[] => ['dashboard', 'calendar', live ? 'rally' : 'map', 'garage'];
+/** What fits in the bar at the bottom of a phone. These never move. The rest is under More, and a running rally has a strip of its own. */
+const MAIN: Screen[] = ['dashboard', 'calendar', 'map', 'garage'];
 
 export function App() {
   const ui = useUi();
@@ -43,7 +43,7 @@ export function App() {
 function Play() {
   const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [lab, setLab] = useState(false), [more, setMore] = useState(false), [terms, setTerms] = useState(false);
   useEffect(() => { scrollTo(0, 0); }, [ui.screen]);
-  const todo = outstanding(g).length, racing = !!g.rally || !!departing(g), MAIN = mainFor(racing);
+  const todo = outstanding(g).length, racing = !!g.rally || !!departing(g);
   const who = ui.rival ? g.rivals.find((r) => r.id === ui.rival) : null;
   const rep = ui.report ? g.reports.find((r) => r.id === ui.report) : null;
   const d = g.decisions[0];
@@ -55,7 +55,7 @@ function Play() {
         <nav aria-label="Main">
           {GROUPED.flatMap(([head, items]) => [<span key={head} className="grp">{head}</span>, ...items.map(([id, label]) => (
             <button key={id} type="button" className={`${MAIN.includes(id) ? '' : 'extra'} ${id === 'rally' && racing ? 'live' : ''}`} aria-current={ui.screen === id ? 'page' : undefined} onClick={() => go(id)}>
-              {id === 'rally' ? <span>Rally<span className="lg"> weekend</span></span> : id === 'map' ? <span><span className="lg">Event map</span><span className="sm">Events</span></span> : label}{id === 'dashboard' && todo > 0 && <span className="count" aria-label={`${todo} outstanding`}>{todo}</span>}{id === 'rally' && racing && <span className="count">Live</span>}
+              {id === 'rally' ? <span>Rally<span className="lg"> weekend</span></span> : id === 'map' ? <span><span className="lg">Event map</span><span className="sm">Events</span></span> : id === 'dashboard' ? <span><span className="lg">Dashboard</span><span className="sm">Home</span></span> : label}{id === 'dashboard' && todo > 0 && <span className="count" aria-label={`${todo} outstanding`}>{todo}</span>}{id === 'rally' && racing && <span className="count">Live</span>}
             </button>
           ))])}
           <button type="button" className="more" aria-current={MAIN.includes(ui.screen) ? undefined : 'page'} aria-haspopup="dialog" onClick={() => setMore(true)}>More</button>
@@ -115,7 +115,7 @@ function Play() {
   );
 }
 function TopBar() {
-  const g = useGame(), c = car(g), next = nextEntry(g), dep = departing(g), ready = c ? readiness(c) : null;
+  const g = useGame(), ui = useUi(), c = car(g), next = nextEntry(g), dep = departing(g), ready = c ? readiness(c) : null;
   const atRally = g.rally && g.entries.find((e) => e.id === g.rally!.entry);
   const held = ptoHeld(g), todo = outstanding(g).length, blocked = !!g.rally || !!g.over;
   const adv = (n: number, news: boolean) => {
@@ -144,6 +144,7 @@ function TopBar() {
           </>
         )}
       </div>
+      {atRally && ui.screen !== 'rally' && <button type="button" className="under" onClick={() => go('rally')}><span>{eventOf(g, atRally).name} is under way</span><b>Back to the rally</b></button>}
     </div>
   );
 }
