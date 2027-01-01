@@ -3,6 +3,7 @@ import { LODGING } from '../../data/constants';
 import { fmtShort } from '../../sim/dates';
 import { ask, eventOf } from '../../sim/plan';
 import { personOf, uninvite, willing } from '../../sim/people';
+import { calm, calmWord, KNACK, knack } from '../../sim/knack';
 import type { Person } from '../../sim/types';
 import { act, go, set, useGame, useUi } from '../store';
 import { Bar, CardTable, Empty, money, Panel, Seg, useShort } from '../bits';
@@ -35,7 +36,7 @@ export function Team() {
           <thead><tr><th>Name</th><th>{role === 'crew' ? 'Mechanical skill' : 'Pace notes'}</th><th className="hm">Organized</th><th className="hm">Reliable</th><th className="hm">Schedule</th><th>Wants</th><th style={{ minWidth: 110 }}>Relationship</th><th>{e ? 'This trip' : ''}</th></tr></thead>
           <tbody>{short.rows.map(({ p, w }) => { const inv = e?.invites[p.id], booked = e && (e.codriver === p.id || e.crew.includes(p.id)); return (
             <tr key={p.id} className={booked ? 'you' : ''}>
-              <td style={{ minWidth: 210 }}><b>{p.name}</b><br /><small>{p.job}, {p.town}. {p.note}<span className="ph"> Organization: {word(p.org, ['chaotic', 'fair', 'tidy', 'meticulous'])}. Turns up: {word(p.reliable - 12, ['not always', 'usually', 'almost always', 'always'])}. Schedule: {word(p.flex, ['very tight', 'limited', 'flexible', 'wide open'])}.</span></small></td>
+              <td style={{ minWidth: 210 }}><b>{p.name}</b><br /><small>{p.job}, {p.town}. {p.role === 'crew' && `Good with ${KNACK[knack(p)].name.toLowerCase()}. ${calmWord(calm(p))}. `}{p.note}<span className="ph"> Organization: {word(p.org, ['chaotic', 'fair', 'tidy', 'meticulous'])}. Turns up: {word(p.reliable - 12, ['not always', 'usually', 'almost always', 'always'])}. Schedule: {word(p.flex, ['very tight', 'limited', 'flexible', 'wide open'])}.</span></small></td>
               <td><Bar plain v={p.skill} /><br /><small>{word(p.skill, ['Learning', 'Capable', 'Strong', 'Expert'])}</small></td>
               <td className="hm">{word(p.org, ['Chaotic', 'Fair', 'Tidy', 'Meticulous'])}</td><td className="hm">{word(p.reliable - 12, ['Flaky', 'Usually', 'Solid', 'Always'])}</td><td className="hm">{word(p.flex, ['Very tight', 'Limited', 'Flexible', 'Wide open'])}</td>
               <td>{payText(p)}{p.share > 0 && <><br /><small>Pays {Math.round(p.share * 100)}% of entry</small></>}</td>

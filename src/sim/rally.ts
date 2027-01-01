@@ -1,6 +1,7 @@
 import { rentalPlan } from '../data/rentals';
 import { strain } from './cargo';
 import { gearCheck } from './gear';
+import { an, calm, KNACK, knack, overrun, QUICK, type Knack } from './knack';
 import { shelf, usedUp } from './reckon';
 import { pulledOver, weakSpot } from './trailer';
 import { transitTrouble } from './transit';
@@ -293,8 +294,12 @@ const theirSpares = (g: GameState) => { const x = entryOf(g).rental; return !!x 
 export const ruts = (st: Stage) => (st.surface === 'gravel' || st.surface === 'sand' ? Math.min(2, Math.max(0, Number(st.name.slice(st.name.lastIndexOf(' ') + 1)) - 1 || 0)) : 0);
 const surfKey = (st: Stage, w: Surf): 'gravel' | 'snow' | 'tarmac' | 'sand' => (st.surface === 'snow' || w === 'snow' || w === 'ice' ? 'snow' : st.surface);
 /** Everything that decides the player's pace on a stage, as percent off a perfect run in the fastest car. */
+/** The weather on a stage. It can turn partway through a loop, when the tires are already chosen. */
+export const skyOf = (r: Rally, st: Stage): Surf => st.sky ?? r.weather[st.loop];
+/** Whether a stage asks for something the last one did not. */
+function strange(r: Rally, st: Stage) { const was = r.stages[st.n - 2]; return !!was && (skyOf(r, was) !== skyOf(r, st) || was.surface !== st.surface || was.night !== st.night); }
 export function paceFactors(g: GameState, st: Stage, aggro: Aggro): { label: string; v: number }[] {
-  const r = g.rally!, c = rcar(g), m = model(c), w = r.weather[st.loop], sk = surfKey(st, w), skSkill = sk === 'sand' ? 'gravel' : sk;
+  const r = g.rally!, c = rcar(g), m = model(c), w = skyOf(r, st), sk = surfKey(st, w), skSkill = sk === 'sand' ? 'gravel' : sk;
   const tires = r.mounted.map((id) => g.tires.find((t) => t.id === id)!).filter(Boolean);
   const tr = tires.reduce((s, t) => s + t.tread, 0) / Math.max(1, tires.length);
   const wint = tires.filter((t) => t.kind === 'winter').length / 4;
@@ -310,6 +315,7 @@ export function paceFactors(g: GameState, st: Stage, aggro: Aggro): { label: str
     { label: 'Car condition', v: cond + c.twist * 0.06 },
     { label: 'Setup', v: settingPace(r.setup ?? 'std', sk, w, eventOf(g, entryOf(g)).rough) + (40 - g.skills.setup) * 0.012 },
     ...(w === 'wet' ? [{ label: 'Wet roads', v: (45 - g.skills.wet) * 0.02 }] : []),
+    ...(strange(r, st) ? [{ label: 'New conditions', v: (45 - g.skills.adapt) * 0.03 }] : []),
     { label: 'Fatigue', v: Math.max(0, g.fatigue - 25) * 0.05 },
     { label: 'Problems', v: limp },
     { label: 'Novice restrictor', v: needsRestrictor(g, c, eventOf(g, entryOf(g))) ? NOVICE_PACE : 0 },
@@ -318,7 +324,7 @@ export function paceFactors(g: GameState, st: Stage, aggro: Aggro): { label: str
   ];
 }
 export function incidentRisk(g: GameState, st: Stage, aggro: Aggro): number {
-  const r = g.rally!, c = rcar(g), ev = eventOf(g, entryOf(g)), w = r.weather[st.loop], sk = surfKey(st, w), skSkill = sk === 'sand' ? 'gravel' : sk;
+  const r = g.rally!, c = rcar(g), ev = eventOf(g, entryOf(g)), w = skyOf(r, st), sk = surfKey(st, w), skSkill = sk === 'sand' ? 'gravel' : sk;
   const tires = r.mounted.map((id) => g.tires.find((t) => t.id === id)!).filter(Boolean);
   const bad = sk === 'snow' ? tires.filter((t) => t.kind !== 'winter').length * 0.22 : 0;
   const tr = tires.reduce((s, t) => s + t.tread, 0) / Math.max(1, tires.length);
@@ -374,7 +380,7 @@ const MECH_TXT: Record<CompKey, string[]> = {
 function damage(c: Car, k: CompKey, amt: number) { const x = c.comps[k]; x.cond = clamp(x.cond - amt, 0, 100); x.known = clamp(x.known - amt * 0.6, 5, 100); x.err = Math.min(30, x.err + amt * 0.35); }
 
 export function runStage(g: GameState, aggro: Aggro) {
-  const r = g.rally!, st = r.stages[r.next], c = rcar(g), m = model(c), ev = eventOf(g, entryOf(g)), A = AGGRO[aggro], w = r.weather[st.loop];
+  const r = g.rally!, st = r.stages[r.next], c = rcar(g), m = model(c), ev = eventOf(g, entryOf(g)), A = AGGRO[aggro], w = skyOf(r, st);
   if (r.phase !== 'stage' || r.snag) return;
   r.aggro = aggro;
   if (chance(g, 0.02)) {
@@ -409,7 +415,7 @@ export function runStage(g: GameState, aggro: Aggro) {
   // Off-road excursions.
   if (chance(g, incidentRisk(g, st, aggro))) {
     const heavy = { preserve: 0.45, conservative: 0.7, normal: 1, push: 1.25, max: 1.6 }[aggro] * (ev.speed / 55);
-    const x = rand(g) / heavy;
+    const x = (rand(g) / heavy) * (1 + (g.skills.judgment - 40) * 0.004);
     const side = pick(g, ['front left', 'front right', 'left side', 'right rear', 'nose']);
     if (x < 0.03) crash = 5; else if (x < 0.13) crash = 4; else if (x < 0.27) crash = 3; else if (x < 0.5) crash = 2; else crash = 1;
     if (sk === 'snow' && crash > 2 && chance(g, 0.45)) crash = 2;
@@ -461,7 +467,7 @@ export function runStage(g: GameState, aggro: Aggro) {
   }
   if (!lines.length) lines.push(pick(g, wobble < -1 ? ['Everything clicked. The notes and the road agreed for once.', 'Your best rhythm of the weekend.'] : wobble > 1.2 ? ['Untidy. Two or three moments you will think about on the drive home.', 'You never found a rhythm and braked early everywhere.'] : ['Clean run, no drama.', 'Tidy stage. The car feels the same as it did at the start.', 'Solid. Your co-driver said nothing except notes, which is a compliment.']));
   settleStage(g, time, lines, aggro);
-  gain(g, sk === 'snow' ? 'snow' : sk === 'tarmac' ? 'tarmac' : 'gravel', st.miles * 0.034); gain(g, 'control', st.miles * 0.023); gain(g, 'notes', st.miles * 0.024); gain(g, 'consistency', st.miles * (aggro === 'max' ? 0 : 0.018)); gain(g, 'sympathy', st.miles * 0.011); gain(g, 'stamina', st.miles * 0.014); gain(g, 'setup', st.miles * (r.setup && r.setup !== 'std' ? 0.02 : 0.012)); if (w === 'wet') gain(g, 'wet', st.miles * 0.045);
+  gain(g, sk === 'snow' ? 'snow' : sk === 'tarmac' ? 'tarmac' : 'gravel', st.miles * 0.034); gain(g, 'control', st.miles * 0.023); gain(g, 'notes', st.miles * 0.024); gain(g, 'consistency', st.miles * (aggro === 'max' ? 0 : 0.018)); gain(g, 'sympathy', st.miles * 0.011); gain(g, 'stamina', st.miles * 0.014); gain(g, 'judgment', st.miles * (aggro === 'max' ? 0.004 : 0.014)); gain(g, 'adapt', st.miles * (strange(r, st) ? 0.05 : 0.006)); gain(g, 'setup', st.miles * (r.setup && r.setup !== 'std' ? 0.02 : 0.012)); if (w === 'wet') gain(g, 'wet', st.miles * 0.045);
   g.fatigue = clamp(g.fatigue + st.miles * 0.055 * (1.25 - g.skills.stamina / 180) * (aggro === 'max' ? 1.5 : 1));
   if (snag) { r.snag = snag; r.phase = 'snag'; return; }
   advance(g);
@@ -469,7 +475,7 @@ export function runStage(g: GameState, aggro: Aggro) {
 const STOPPED = ['A car on its side blocked the road before you started. Everyone is fine.', 'The stage was stopped for a medical car. It turned out to be a sprained wrist.', 'A tree came down across the road after the first cars.'];
 /** Stopped partway: the cars still waiting all get the slowest time set before the stoppage, leaving out a freak one. */
 function scratchTime(g: GameState, st: Stage, aggro: Aggro): boolean {
-  const r = g.rally!, w = r.weather[st.loop], mult = w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1, mine = paceFactors(g, st, 'normal').reduce((s, f) => s + f.v, 0);
+  const r = g.rally!, w = skyOf(r, st), mult = w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1, mine = paceFactors(g, st, 'normal').reduce((s, f) => s + f.v, 0);
   const alive = r.field.filter((x) => !x.out).sort((a, b) => a.pace - b.pace), ahead = alive.filter((x) => x.pace < mine).length;
   if (ahead < 2) return false;
   const ran = alive.slice(0, int(g, 2, ahead)).map((x) => ({ x, t: st.base * mult * (1 + (x.pace + norm(g) * (1.8 - x.skill / 110)) / 100) })), by = ran.map((a) => a.t).sort((a, b) => b - a), given = by[0] > by[1] * 1.15 ? by[1] : by[0];
@@ -480,7 +486,7 @@ function scratchTime(g: GameState, st: Stage, aggro: Aggro): boolean {
   return true;
 }
 function settleStage(g: GameState, time: number | null, lines: string[], aggro: Aggro) {
-  const r = g.rally!, st = r.stages[r.next], w = r.weather[st.loop], cls = weekendClass(g);
+  const r = g.rally!, st = r.stages[r.next], w = skyOf(r, st), cls = weekendClass(g);
   const mult = w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1, was = classNow(g);
   for (const x of r.field) {
     if (x.out) { x.times.push(null); continue; }
@@ -523,6 +529,7 @@ function advance(g: GameState) {
 /** Everything between one stage and the next, once the car is moving. */
 function onward(g: GameState) {
   const r = g.rally!, was = r.stages[r.next - 1].loop, slip = transitTrouble(g); if (slip) { r.penalties += slip.s; say(r, `Transit to SS${r.stages[r.next].n}`, slip.t, 'bad'); }
+  turn(g);
   comeback(g, r.next);
   if (r.stages[r.next].loop !== was) openService(g, was); else r.phase = 'stage';
 }
@@ -541,6 +548,17 @@ export function snagChoices(g: GameState): SnagChoice[] {
   const fix: SnagChoice = { id: 'fix', label: 'Stop and fix it', note: `${p}% chance, 4 to 14 minutes lost${have ? ', but your spares are at service' : ''}` };
   if (s.kind === 'stuck') return [fix, { id: 'retire', label: 'Call sweep', note: 'Retire from the rally' }];
   return [{ id: 'nurse', label: 'Nurse it to service', note: 'Slower, and three times as likely to break' }, fix, { id: 'retire', label: 'Retire', note: 'Save what is left of it' }];
+}
+/** Between two stages of a loop the weather can turn, or the start can be held up. Tires are already on. */
+function turn(g: GameState) {
+  const r = g.rally!, st = r.stages[r.next], was = r.stages[r.next - 1]; if (st.loop !== was.loop) return;
+  const h = { rng: hash(`${g.seed}|sky|${r.entry}|${r.next}`) }, held = chance(h, 0.04); if (!chance(h, held ? 0.45 : 0.05) && !held) return;
+  const old = skyOf(r, st), ev = eventOf(g, entryOf(g)), other = (['dry', 'wet', 'snow', 'ice'] as Surf[]).filter((k) => k !== old && ev.weather[k] >= 0.1); let to: Surf | null = null;
+  if (other.length && (!held || chance(h, 0.45))) { let x = rand(h) * other.reduce((a, k) => a + ev.weather[k], 0); to = other[other.length - 1]; for (const k of other) { x -= ev.weather[k]; if (x < 0) { to = k; break; } } }
+  if (to) for (const s of r.stages) if (s.loop === st.loop && s.n >= st.n) s.sky = to;
+  const sky = to ? { dry: 'The road is drying out', wet: 'It has started to rain', snow: 'It is snowing now', ice: 'The road has frozen' }[to] : '';
+  if (held) { const m = int(h, 15, 50); g.fatigue = clamp(g.fatigue - 1); say(r, `Before SS${st.n}`, `The start is held for ${m} minutes ${pick(h, ['while they look for a marshal who went to look for a bathroom', 'for an ambulance that was needed somewhere else', 'because a family drove onto the stage to pick berries', 'and nobody at the line knows why'])}. ${to ? `${sky}, and you are on the tires you chose this morning.` : 'You eat a sandwich in your helmet.'}`, to ? 'bad' : undefined); }
+  else if (to) say(r, `Before SS${st.n}`, `${sky}. You have the tires you have.`, 'bad');
 }
 /** A limping car may not make it back to service. */
 const STALL = 0.11;
@@ -656,10 +674,10 @@ export function drive(g: GameState, far: 'stage' | 'loop' | 'trouble') {
     } else return;
   }
 }
-export interface Worker { id: string; name: string; skill: number; speed: number }
+export interface Worker { id: string; name: string; skill: number; speed: number; knack?: Knack; calm?: number }
 export function workers(g: GameState): Worker[] {
   const r = g.rally!;
-  const hired = entryOf(g).rental, out = r.crew.map((id) => { const p = personOf(g, id)!; return { id, name: p.name, skill: p.skill, speed: 0.72 + p.skill / 190 + p.org / 420 }; });
+  const hired = entryOf(g).rental, out = r.crew.map((id) => { const p = personOf(g, id)!; return { id, name: p.name, skill: p.skill, speed: 0.72 + p.skill / 190 + p.org / 420, knack: knack(p), calm: calm(p) } as Worker; });
   if (hired && rentalPlan(hired.kind).full) out.push({ id: 'h1', name: 'Rental mechanic', skill: 82, speed: 1.3 }, { id: 'h2', name: 'Rental apprentice', skill: 60, speed: 1.1 });
   if (entryOf(g).shared && !(hired && rentalPlan(hired.kind).full) && sharedHere(g)) out.push({ id: 'shared', name: 'Shared mechanic', skill: 70, speed: 1.1 });
   const by = r.svc?.mate && nextDoor(g); if (by) out.push({ id: 'pit', name: `${by.rival.name}, next door`, skill: Math.max(45, by.rival.skill), speed: 0.95 + by.rival.skill / 400 });
@@ -669,7 +687,9 @@ export function workers(g: GameState): Worker[] {
 }
 /** The mechanic you split with another team is at their car for about a third of the services. */
 export const sharedHere = (g: GameState) => { const r = g.rally!; return !r.svc || (hash(`${g.seed}|half|${r.entry}|${r.svc.idx}`) >>> 0) % 100 >= 35; };
-export const taskMinutes = (t: SvcTask, w: Worker) => Math.round(t.kind === 'rest' ? t.min : t.min / w.speed);
+export const taskMinutes = (t: SvcTask, w: Worker) => Math.round(t.kind === 'rest' ? t.min : (t.min / w.speed) * (suits(w, t) ? QUICK : 1));
+/** Whether a job is their kind of work. */
+export const suits = (w: Worker, t: SvcTask) => !!w.knack && !!t.comp && KNACK[w.knack].comps.includes(t.comp);
 export function assign(g: GameState, taskId: string, who: string | null) {
   const s = g.rally!.svc!, t = s.tasks.find((x) => x.id === taskId)!;
   if (who && t.comp) for (const o of s.tasks) if (o !== t && o.comp === t.comp) o.who = null;
@@ -685,7 +705,7 @@ export function scrounge(g: GameState, k: CompKey) {
     const out = here.filter((x) => x.out), from = here.length ? pick(g, out.length ? out : here) : null;
     const cost = Math.round(m.parts[k] * (from ? 0.25 : 0.4)); post(g, 'Spares', -cost, `${COMP[k].name} parts from ${from ? from.name : 'another team'}`, { entry: r.entry });
     r.spares[k] = (r.spares[k] ?? 0) + 1; if (!theirSpares(g)) g.spares[k]++;
-    say(r, 'Service', from ? `${from.name} ${from.out ? `is out, and sold you ${COMP[k].name.toLowerCase()} parts off the ${from.car}` : `runs a ${from.car} too, and had ${COMP[k].name.toLowerCase()} parts in the trailer`}.` : `Somebody had ${COMP[k].name.toLowerCase()} parts that nearly fit. Now they fit.`, 'good');
+    say(r, 'Service', from ? `${from.name} ${from.out ? `is out, and sold you ${COMP[k].name.toLowerCase()} parts off the ${from.car}` : `runs ${an(from.car)} too, and had ${COMP[k].name.toLowerCase()} parts in the trailer`}.` : `Somebody had ${COMP[k].name.toLowerCase()} parts that nearly fit. Now they fit.`, 'good');
   } else say(r, 'Service', here.length ? `${here.length === 1 ? 'The one other team with a car like yours needs' : `${here.length} teams run cars like yours, and all of them need`} their own ${COMP[k].name.toLowerCase()} parts.` : `Nobody else here has ever worked on a ${m.short}.`, 'bad');
 }
 /** Cars in this rally that share parts with yours. */
@@ -719,14 +739,14 @@ export function doService(g: GameState) {
     let t0 = 0;
     for (const t of ts) {
       if (t.spare && (r.spares[t.comp!] ?? 0) < 1) { missed.push(`${t.label}: no spares`); continue; }
-      const took = taskMinutes(t, w) * (t.kind === 'rest' ? 1 : range(g, 0.78, 1.32));
+      const took = taskMinutes(t, w) * (t.kind === 'rest' ? 1 : range(g, 0.78, overrun(w.calm ?? 60)));
       if (t0 + took > s.minutes && s.overrun === 'leave') { missed.push(`${t.label}: ran out of time`); t0 = s.minutes; continue; }
       t0 += took;
       if (t.kind === 'rest') { g.fatigue = clamp(g.fatigue - 9); done.push('You sat down for ten minutes'); }
       if (t.kind === 'check') { for (const k of COMPS) { const x = c.comps[k], e = 13 - w.skill / 12; if (x.err > e) { x.err = e; x.known = clamp(x.cond + range(g, -e, e), 5, 100); } } done.push('Car looked over'); }
       if (t.kind === 'bolt') { r.prepBonus = Math.min(1, r.prepBonus + 0.45); done.push('Bolts and fluids checked'); }
       if (t.kind === 'fix') {
-        const x = c.comps[t.comp!], ok = chance(g, clamp(0.5 + w.skill / 170 + (t.spare ? 0.12 : -0.12), 0.2, 0.97));
+        const x = c.comps[t.comp!], ok = chance(g, clamp(0.5 + (suits(w, t) ? 0.07 : 0) + w.skill / 170 + (t.spare ? 0.12 : -0.12), 0.2, 0.97));
         if (t.spare) { r.spares[t.comp!]!--; if (!theirSpares(g)) g.spares[t.comp!]--; }
         if (ok) { x.cond = t.spare ? Math.max(x.cond, range(g, 66, 84)) : Math.max(x.cond + 6, range(g, 28, 46)); x.quality = t.spare ? 0.9 : Math.min(x.quality, 0.7); x.known = x.cond; x.err = 6; delete r.limp[t.comp!]; done.push(`${COMP[t.comp!].name} ${t.spare ? 'repaired' : 'patched'} by ${w.id === 'you' ? 'you' : w.name}`); }
         else { x.cond = clamp(x.cond + 4); missed.push(`${COMP[t.comp!].name}: the repair did not take`); }
@@ -869,7 +889,7 @@ export function buildReport(g: GameState): EventReport {
     result, why: r.out?.why ?? '', pos: result === 'finished' ? pos : 0, of: cls.length, overall: result === 'finished' ? overall : 0, overallOf: all.length, time: r.total + r.penalties, penalties: r.penalties,
     miles: Math.round(doneMiles * 10) / 10, milesTotal: rt.miles, stagesDone: r.results.filter((x) => x.time !== null && x.note !== 'given').length, stagesTotal: r.stages.length,
     costs: Object.entries(costs).filter((x) => x[1] !== 0).map(([cat, amt]) => ({ cat, amt })), total: 0, before: r.before, after: Object.fromEntries(COMPS.map((k) => [k, Math.round(c.comps[k].known)])) as EventReport['after'],
-    skills, rep: Math.round(rep * 10) / 10, award, log: [...r.results.map((x) => `SS${x.n}: ${x.lines.join(' ')}`), ...notices, ...lessons], pto: 0, standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
+    skills, rep: Math.round(rep * 10) / 10, award, log: [...r.results.flatMap((x) => [...r.log.filter((l) => l.h === `Before SS${x.n}`).map((l) => `${l.h}: ${l.t}`), `SS${x.n}: ${x.lines.join(' ')}`]), ...notices, ...lessons], pto: 0, standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
   };
   c.history.push({ day: g.day, text: result === 'finished' ? `Finished ${ev.name}, P${pos} of ${cls.length} in ${CLASS_NAME[k]}.` : `${ev.name}: ${r.out!.why}.` });
   return rep_;

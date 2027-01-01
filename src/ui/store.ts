@@ -4,8 +4,8 @@ import { Refusal } from '../sim/core';
 import { saveGame } from './db';
 
 export type Screen = 'dashboard' | 'calendar' | 'map' | 'garage' | 'team' | 'finances' | 'rally' | 'standings' | 'career';
-interface Ui { game: GameState | null; screen: Screen; event: string | null; past: boolean; plan: string | null; report: string | null; toast: { text: string; bad: boolean; n: number } | null; saveError: string | null }
-let ui: Ui = { game: null, screen: 'dashboard', event: null, past: false, plan: null, report: null, toast: null, saveError: null };
+interface Ui { game: GameState | null; screen: Screen; event: string | null; past: boolean; plan: string | null; report: string | null; rival: string | null; toast: { text: string; bad: boolean; n: number } | null; saveError: string | null }
+let ui: Ui = { game: null, screen: 'dashboard', event: null, past: false, plan: null, report: null, rival: null, toast: null, saveError: null };
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -45,5 +45,5 @@ export function act<T>(f: (g: GameState) => T): T | undefined {
     throw e;
   }
 }
-export function openGame(g: GameState) { set({ game: g, screen: g.rally ? 'rally' : 'dashboard', event: null, past: false, plan: null, report: null }); persist(); }
+export function openGame(g: GameState) { set({ game: g, screen: g.rally ? 'rally' : 'dashboard', event: null, past: false, plan: null, report: null, rival: null }); persist(); }
 export async function closeGame() { await flush(); set({ game: null }); }

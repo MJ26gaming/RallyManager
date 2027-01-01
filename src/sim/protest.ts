@@ -1,6 +1,8 @@
 import type { ClassKey } from '../data/cars';
 import { car as getCar, canPay, post, refuse } from './core';
 import { chance, clamp, hash, int, pick, range } from './rng';
+import { eventOf } from './plan';
+import { note } from './rivals';
 import { expel, illegal, strictness, weekendClass } from './tech';
 import type { GameState, Racer, Rival } from './types';
 
@@ -28,7 +30,7 @@ export function word(g: GameState, x: Racer): string | null {
   const h = { rng: hash(`${g.seed}|word|${g.rally!.entry}|${x.id}`) };
   return chance(h, dirty(g, r, entry(g).season) ? 0.62 : 0.05) ? pick(h, WORD) : null;
 }
-const exclude = (g: GameState, x: Racer) => { x.out = true; x.dq = true; const r = rival(g, x.id); if (r) r.caught = entry(g).season; };
+const exclude = (g: GameState, x: Racer) => { x.out = true; x.dq = true; const r = rival(g, x.id), e = entry(g); if (r) { r.caught = e.season; note(r, e.season, `Excluded from ${eventOf(g, e).name}. The ${x.car} was not legal.`); } };
 
 /* ---------- The provisional results ---------- */
 /** Called once, when the player reaches the finish. */

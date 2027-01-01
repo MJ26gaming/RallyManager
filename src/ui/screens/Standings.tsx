@@ -11,6 +11,7 @@ import { model } from '../../sim/vehicles';
 import { calledOff } from '../../sim/editions';
 import { go, useGame } from '../store';
 import { Empty, Panel, Seg } from '../bits';
+import { Who } from '../RivalCard';
 
 const SHORT: Record<Cat, string> = { overall: 'Overall', '2wd': '2WD', L2WD: 'Limited 2WD', O2WD: 'Open 2WD', NA4WD: 'NA 4WD', L4WD: 'Limited 4WD', O4WD: 'Open 4WD', RC2: 'RC2' };
 export function Standings() {
@@ -31,7 +32,7 @@ export function Standings() {
           <Panel title={`${C.short} ${y}${C.est ? '*' : ''}`} side={<Seg label="Category" value={cat} options={C.cats.map((id) => ({ id, label: SHORT[id] }))} onChange={setPick} />}>
             {rows.length ? <div className="scroll"><table>
               <thead><tr><th>Pos</th><th>Driver</th><th className="hm">Car</th><th className="r hm">Starts</th><th className="r hm">Wins</th><th className="hm">Rounds scored</th><th className="r">Points</th></tr></thead>
-              <tbody>{show.map(({ r, i }) => <tr key={r.id} className={r.you ? 'you' : ''}><td>{i + 1}</td><td><b>{r.name}</b><br /><small>{r.home}</small></td><td className="hm">{r.you ? (c ? model(c).short : '') : r.car}</td><td className="r hm">{r.starts}</td><td className="r hm">{r.wins || ''}</td><td className="hm"><small>{r.scores.filter((s) => s.pts > 0 && (!s.away || s.counts)).map((s, k) => <span key={k} title={`${EVENTS.find((e) => e.id === s.event)!.name}: ${s.pos ? `P${s.pos}` : 'did not finish'}${s.away ? ', out of region' : ''}`} style={{ textDecoration: s.counts ? undefined : 'line-through' }}>{k ? ', ' : ''}{s.pts}{s.away ? '†' : ''}</span>)}</small></td><td className="r"><b>{r.pts}</b></td></tr>)}</tbody>
+              <tbody>{show.map(({ r, i }) => <tr key={r.id} className={r.you ? 'you' : ''}><td>{i + 1}</td><td><b><Who g={g} id={r.id} name={r.name} /></b><br /><small>{r.home}</small></td><td className="hm">{r.you ? (c ? model(c).short : '') : r.car}</td><td className="r hm">{r.starts}</td><td className="r hm">{r.wins || ''}</td><td className="hm"><small>{r.scores.filter((s) => s.pts > 0 && (!s.away || s.counts)).map((s, k) => <span key={k} title={`${EVENTS.find((e) => e.id === s.event)!.name}: ${s.pos ? `P${s.pos}` : 'did not finish'}${s.away ? ', out of region' : ''}`} style={{ textDecoration: s.counts ? undefined : 'line-through' }}>{k ? ', ' : ''}{s.pts}{s.away ? '†' : ''}</span>)}</small></td><td className="r"><b>{r.pts}</b></td></tr>)}</tbody>
             </table></div> : <Empty>No rounds have been run yet this season.</Empty>}
             <div className="row sb"><small>{C.rules} {rows.some((r) => r.scores.some((s) => s.away && s.counts)) ? '† Best round from outside the region. ' : ''}{rows.some((r) => r.scores.some((s) => !s.counts && !s.away && s.pts > 0)) ? 'Crossed-out scores are dropped. ' : ''}{C.est ? '* Scoring estimated. ' : ''}</small>{rows.length > show.length && <button type="button" className="small" onClick={() => setAll(true)}>Show all {rows.length}</button>}</div>
           </Panel>
@@ -44,7 +45,7 @@ export function Standings() {
         </div>
         <div className="stack">
           <Panel title="People you race" fold="s-foes" hint={foes.length}>
-            {foes.length ? <table><thead><tr><th>Driver</th><th className="r">Met</th><th className="r">You, them</th></tr></thead><tbody>{foes.map((r) => <tr key={r.id}><td><b>{r.name}</b><br /><small>{r.car}, {r.home}. {bankWord(r)}.{r.caught ? ` Excluded in ${r.caught}.` : ''}{r.grudge ? ' Remembers the protest.' : ''}{r.away ? r.away > 9000 ? ' Retired.' : ` Away until ${r.away}.` : ''}</small></td><td className="r">{r.met}</td><td className={`r ${r.met - r.beat > r.beat ? 'pos' : r.met - r.beat < r.beat ? 'neg' : ''}`}>{r.met - r.beat}, {r.beat}</td></tr>)}</tbody></table> : <Empty>Head-to-head records start with your first rally.</Empty>}
+            {foes.length ? <table><thead><tr><th>Driver</th><th className="r">Met</th><th className="r">You, them</th></tr></thead><tbody>{foes.map((r) => <tr key={r.id}><td><b><Who g={g} id={r.id} name={r.name} /></b><br /><small>{r.car}, {r.home}. {bankWord(r)}.{r.caught ? ` Excluded in ${r.caught}.` : ''}{r.grudge ? ' Remembers the protest.' : ''}{r.away ? r.away > 9000 ? ' Retired.' : ` Away until ${r.away}.` : ''}</small></td><td className="r">{r.met}</td><td className={`r ${r.met - r.beat > r.beat ? 'pos' : r.met - r.beat < r.beat ? 'neg' : ''}`}>{r.met - r.beat}, {r.beat}</td></tr>)}</tbody></table> : <Empty>Head-to-head records start with your first rally.</Empty>}
             {foes.length > 0 && <small>Meetings in your class where at least one of you finished.</small>}
           </Panel>
           {mine.length > 0 && <Panel title="Your tables"><table><tbody>{mine.map((m) => <tr key={m.champ + m.cat}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { setChamp(m.champ); setPick(m.cat); }}>{CHAMP_BY_ID[m.champ].short}</button><br /><small>{CAT_NAME[m.cat]}</small></td><td className="r">P{m.pos} of {m.of}</td><td className="r">{m.pts} pts</td></tr>)}</tbody></table></Panel>}

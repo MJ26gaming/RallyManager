@@ -1,6 +1,6 @@
 import { COMPS } from '../data/cars';
 import { eventOf } from './plan';
-import { AGGRO, beginRally, closeRally, doRecce, doService, drive, driveOut, fixTech, hireStandIn, incidentRisk, mechRisk, passTech, resolveSnag, retire, startProblems } from './rally';
+import { AGGRO, beginRally, closeRally, doRecce, doService, drive, driveOut, fixTech, hireStandIn, incidentRisk, mechRisk, passTech, resolveSnag, retire, skyOf, startProblems } from './rally';
 import { weekendClass } from './tech';
 import { clamp } from './rng';
 import type { Aggro, Entry, EventReport, GameState } from './types';
@@ -15,6 +15,7 @@ export function trials(g: GameState, e: Entry, aggro: Aggro, n: number): Trials 
   const no = startProblems(base, base.entries.find((x) => x.id === e.id)!); if (no.length) return no[0];
   for (let i = 0; i < n; i++) {
     const s = structuredClone(base), at = s.entries.find((x) => x.id === e.id)!; s.rng = (g.seed ^ ((i + 1) * 2654435761)) | 0;
+    at.id = `${e.id}#${i}`; // Penalties and breakdowns on the road are seeded by entry, so each run needs its own.
     const cash = s.cash;
     beginRally(s, at); if (!s.rally!.codriver.name) hireStandIn(s);
     driveOut(s);
@@ -38,7 +39,7 @@ export function trials(g: GameState, e: Entry, aggro: Aggro, n: number): Trials 
 /** Chance of an off and of a breakdown on each remaining stage, as the simulation sees it. */
 export function stageOdds(g: GameState, aggro: Aggro) {
   const r = g.rally; if (!r) return [];
-  return r.stages.slice(r.next).map((st) => ({ st, off: incidentRisk(g, st, aggro), mech: 1 - COMPS.reduce((p, k) => p * (1 - mechRisk(g, st, aggro, k)), 1), weather: r.weather[st.loop] }));
+  return r.stages.slice(r.next).map((st) => ({ st, off: incidentRisk(g, st, aggro), mech: 1 - COMPS.reduce((p, k) => p * (1 - mechRisk(g, st, aggro, k)), 1), weather: skyOf(r, st) }));
 }
 export const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 export const spread = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[clamp(Math.floor(s.length * p), 0, s.length - 1)] : 0; };

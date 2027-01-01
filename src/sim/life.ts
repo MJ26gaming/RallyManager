@@ -1,3 +1,4 @@
+import { an } from './knack';
 import { K } from '../data/constants';
 import { CARS, COMP, COMPS, type CompKey } from '../data/cars';
 import { bankOf, seller } from './purse';
@@ -199,7 +200,7 @@ const EVENTS: LifeEvent[] = [
     run: (g) => {
       const { p, r } = poach(g)!, until = g.day + int(g, 240, 330), stays = chance(g, clamp(p.rel / 115, 0.1, 0.85)), fee = 180;
       const go = { t: 'away' as const, id: p.id, until };
-      decide(g, `${r.name} called ${p.name}`, `They need somebody to read notes for the rest of the season, in a ${r.car} that is quicker than yours. ${firstName(p)} told you before answering, which says something.`, [
+      decide(g, `${r.name} called ${p.name}`, `They need somebody to read notes for the rest of the season, in ${an(r.car)} that is quicker than yours. ${firstName(p)} told you before answering, which says something.`, [
         { label: 'Tell them to take it', note: 'They will remember that. Gone for most of a year', fx: [go, { t: 'rel', id: p.id, d: 8 }, { t: 'mail', from: p.name, subject: 'Thank you', body: 'I learned to do this in your car. I will be back, and I will be insufferable.', tone: 'info' }] },
         { label: 'Ask them to stay', note: p.rel >= 70 ? 'They probably will' : p.rel >= 45 ? 'It could go either way' : 'You have not known each other long', fx: stays ? [{ t: 'rel', id: p.id, d: -2 }, { t: 'mail', from: p.name, subject: 'I said no to them', body: 'They have a coffee machine in the trailer. I hope you understand what I gave up.', tone: 'good' }] : [go, { t: 'rel', id: p.id, d: -6 }, { t: 'mail', from: p.name, subject: 'I am going to do it', body: 'It is a proper car and I would always wonder. I am sorry. Find somebody who does not get carsick.', tone: 'bad' }] },
         ...(p.share > 0 ? [{ label: 'Stop charging them for the seat', note: `They stay, and you pay the ${Math.round(p.share * 100)}% of each entry they used to`, fx: [{ t: 'share' as const, id: p.id, to: 0 }, { t: 'rel' as const, id: p.id, d: 5 }] }] : [{ label: `Buy them a proper helmet, $${fee}`, note: 'They stay', fx: [{ t: 'cash' as const, amt: -fee, cat: 'Crew' as const, memo: `Helmet for ${p.name}` }, { t: 'rel' as const, id: p.id, d: 6 }] }]),

@@ -27,9 +27,9 @@ export const DEFAULT_SETUP: Setup = {
   savings: 20000, driving: 'novice', wrench: 'intermediate', rig: true, friends: 30, difficulty: 'realistic', seed: '',
 };
 const DRIVE: Record<Level, Record<Exclude<Skill, 'mechanic'>, number>> = {
-  novice: { control: 26, gravel: 20, snow: 14, tarmac: 22, notes: 15, sympathy: 24, consistency: 26, wet: 16, stamina: 32, setup: 12 },
-  intermediate: { control: 46, gravel: 42, snow: 34, tarmac: 38, notes: 38, sympathy: 42, consistency: 44, wet: 38, stamina: 46, setup: 36 },
-  experienced: { control: 63, gravel: 61, snow: 50, tarmac: 52, notes: 58, sympathy: 58, consistency: 60, wet: 56, stamina: 58, setup: 58 },
+  novice: { control: 26, gravel: 20, snow: 14, tarmac: 22, notes: 15, sympathy: 24, consistency: 26, wet: 16, stamina: 32, setup: 12, judgment: 22, adapt: 22 },
+  intermediate: { control: 46, gravel: 42, snow: 34, tarmac: 38, notes: 38, sympathy: 42, consistency: 44, wet: 38, stamina: 46, setup: 36, judgment: 42, adapt: 40 },
+  experienced: { control: 63, gravel: 61, snow: 50, tarmac: 52, notes: 58, sympathy: 58, consistency: 60, wet: 56, stamina: 58, setup: 58, judgment: 58, adapt: 58 },
 };
 const WRENCH: Record<Level, number> = { novice: 18, intermediate: 45, experienced: 70 };
 

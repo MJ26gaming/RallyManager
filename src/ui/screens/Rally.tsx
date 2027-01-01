@@ -23,6 +23,8 @@ import { count, Bar, CardTable, Empty, money, num, Panel, Seg, Stat, days } from
 import { TireCard } from './Garage';
 import { ptoWord } from '../Trip';
 import { realTotal } from '../../sim/reckon';
+import { Who } from '../RivalCard';
+import { KNACK } from '../../sim/knack';
 import { Board } from '../Board';
 import { chicaneOdds } from '../../sim/protest';
 
@@ -104,7 +106,7 @@ function Standings({ g }: { g: GameState }) {
   return (
     <>
       <Seg label="Standings" value={all ? 'all' : 'cls'} options={[{ id: 'cls', label: 'Class' }, { id: 'all', label: 'Overall' }]} onChange={(v) => setAll(v === 'all')} />
-      {r.results.length ? <table><tbody>{show.map(({ x, i }) => <tr key={x.name + i} className={x.you ? 'you' : ''}><td>{x.time === null ? '' : i + 1}</td><td>{x.name}<br /><small>{x.car}</small></td><td className="r">{x.time === null ? x.dq ? 'Excluded' : 'Out' : i === 0 ? R.clock(x.time) : `+${R.clock(x.time - lead)}`}</td></tr>)}</tbody></table> : <Empty>{rows.length} starters in {all ? 'the rally' : 'your class'}.</Empty>}
+      {r.results.length ? <table><tbody>{show.map(({ x, i }) => <tr key={x.name + i} className={x.you ? 'you' : ''}><td>{x.time === null ? '' : i + 1}</td><td><Who g={g} id={x.id} name={x.name} /><br /><small>{x.car}</small></td><td className="r">{x.time === null ? x.dq ? 'Excluded' : 'Out' : i === 0 ? R.clock(x.time) : `+${R.clock(x.time - lead)}`}</td></tr>)}</tbody></table> : <Empty>{rows.length} starters in {all ? 'the rally' : 'your class'}.</Empty>}
       {r.penalties > 0 && <small>Includes {r.penalties} seconds of road penalties.</small>}
     </>
   );
@@ -193,10 +195,10 @@ function StageCard({ g }: { g: GameState }) {
   const r = g.rally!, x = r.results[r.results.length - 1]; if (!x) return null;
   const s = r.stages[x.n - 1], left = R.loopStages(r).filter((y) => y.n > x.n).length;
   const run = r.results.slice(r.ranFrom ?? r.results.length - 1, -1);
-  return <div className="report" aria-live="polite">{run.length > 0 && <ul className="list">{run.map((y) => <li key={y.n}><div className="row sb"><b>SS{y.n}, {r.stages[y.n - 1].name}</b>{y.time !== null && <span>{R.clock(y.time)}, P{y.pos}</span>}</div><small>{y.lines.join(' ')}</small></li>)}</ul>}<div className="row sb"><h3>SS{x.n}, {s.name}, {s.miles} miles</h3><small>{R.SURF_NAME[r.weather[s.loop]]}, {R.AGGRO[x.aggro].name.toLowerCase()}</small></div>{x.time !== null && <div className="row"><span className="big">{R.clock(x.time)}</span><span>P{x.pos} in class{x.gap > 0.05 ? `, ${R.clock(x.gap)} off the best` : ', fastest in class'}</span></div>}{x.lines.map((l, i) => <p key={i}>{l}</p>)}{r.why && <p className="note board">{r.why}</p>}{r.phase === 'stage' && left > 0 && r.stages[r.next].loop === s.loop && <small>{left} stage{left > 1 ? 's' : ''} before {s.loop === r.stages[r.stages.length - 1].loop ? 'the finish' : 'service'}.</small>}</div>;
+  return <div className="report" aria-live="polite">{run.length > 0 && <ul className="list">{run.map((y) => <li key={y.n}><div className="row sb"><b>SS{y.n}, {r.stages[y.n - 1].name}</b>{y.time !== null && <span>{R.clock(y.time)}, P{y.pos}</span>}</div><small>{y.lines.join(' ')}</small></li>)}</ul>}<div className="row sb"><h3>SS{x.n}, {s.name}, {s.miles} miles</h3><small>{R.SURF_NAME[R.skyOf(r, s)]}, {R.AGGRO[x.aggro].name.toLowerCase()}</small></div>{x.time !== null && <div className="row"><span className="big">{R.clock(x.time)}</span><span>P{x.pos} in class{x.gap > 0.05 ? `, ${R.clock(x.gap)} off the best` : ', fastest in class'}</span></div>}{x.lines.map((l, i) => <p key={i}>{l}</p>)}{r.why && <p className="note board">{r.why}</p>}{r.phase === 'stage' && left > 0 && r.stages[r.next].loop === s.loop && <small>{left} stage{left > 1 ? 's' : ''} before {s.loop === r.stages[r.stages.length - 1].loop ? 'the finish' : 'service'}.</small>}</div>;
 }
 function StageControl({ g }: { g: GameState }) {
-  const r = g.rally!, st = r.stages[r.next], fs = R.paceFactors(g, st, r.aggro), w = r.weather[st.loop];
+  const r = g.rally!, st = r.stages[r.next], fs = R.paceFactors(g, st, r.aggro), w = R.skyOf(r, st);
   return (
     <>
       <StageCard g={g} />
@@ -218,7 +220,7 @@ function NextDoor({ g }: { g: GameState }) {
   const n = nextDoor(g), s = g.rally!.svc!; if (!n) return null;
   const job = theyNeed(g), owed = owesYou(g);
   return (
-    <div className="note board row sb"><span><b>{n.rival.name}</b> is parked next to you with a {n.rival.car}. {n.racer.out ? 'They are out, and eating your chips.' : s.mate ? 'They are under your car.' : s.lent ? 'They will remember that.' : job ? `They have ${job}.` : owed ? 'They owe you one.' : 'They have it under control.'}{n.rival.grudge ? ' They have not forgotten the protest.' : ''} <small>{bankWord(n.rival)}.</small></span>
+    <div className="note board row sb"><span><b><Who g={g} id={n.rival.id} name={n.rival.name} /></b> is parked next to you with a {n.rival.car}. {n.racer.out ? 'They are out, and eating your chips.' : s.mate ? 'They are under your car.' : s.lent ? 'They will remember that.' : job ? `They have ${job}.` : owed ? 'They owe you one.' : 'They have it under control.'}{n.rival.grudge ? ' They have not forgotten the protest.' : ''} <small>{bankWord(n.rival)}.</small></span>
       <span className="row">{job && !s.lent && <button type="button" className="small" disabled={s.minutes <= LEND + 4} onClick={() => act(lendHand)}>Help them, {LEND} min</button>}{owed && !s.mate && <button type="button" className="small" onClick={() => act(callIn)}>Call in the favor</button>}</span></div>);
 }
 function Service({ g }: { g: GameState }) {
@@ -230,14 +232,14 @@ function Service({ g }: { g: GameState }) {
         <p>{r.ranFrom !== undefined && 'Your crew has suggested a plan. Change anything you like. '}People work at the same time, each down the list in order. Times are estimates and can run a third longer. {(r.lateMin ?? 0) > 0 && `You are ${r.lateMin} minutes late on this leg. `}{s.overrun === 'penalty' && `More than ${R.MAX_LATE} minutes late in a leg and you are out.`}</p>
         {s.tasks.some((t) => t.spare && !r.spares[t.comp!]) && <p><b>{R.donors(g).length ? `${R.donors(g).length} other ${R.donors(g).length === 1 ? 'team runs a car' : 'teams run cars'} that share${R.donors(g).length === 1 ? 's' : ''} parts with yours` : 'Nobody else here runs a car like yours'}</b>{R.donors(g).some((x) => x.out) ? `, and ${R.donors(g).filter((x) => x.out).length} of them ${R.donors(g).filter((x) => x.out).length === 1 ? 'is' : 'are'} already out` : ''}. Asking around for a part works about {Math.round(R.scroungeOdds(g) * 100)}% of the time.</p>}
         <NextDoor g={g} />
-        <div className="timeline">{plan.map(({ w, ts, total }) => <div key={w.id}><span>{w.name}</span><div className="tl" role="img" aria-label={`${total} of ${s.minutes} minutes`}>{ts.map((t) => <i key={t.id} className={total > s.minutes ? 'over' : ''} style={{ width: `${(R.taskMinutes(t, w) / scale) * 100}%` }} title={t.label}>{t.label}</i>)}<span style={{ position: 'absolute', left: `${(s.minutes / scale) * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--red)' }} /></div><span className={`r ${total > s.minutes ? 'neg' : ''}`}>{total} min</span></div>)}</div>
+        <div className="timeline">{plan.map(({ w, ts, total }) => <div key={w.id}><span title={w.knack && KNACK[w.knack].name}>{w.name}</span><div className="tl" role="img" aria-label={`${total} of ${s.minutes} minutes`}>{ts.map((t) => <i key={t.id} className={total > s.minutes ? 'over' : ''} style={{ width: `${(R.taskMinutes(t, w) / scale) * 100}%` }} title={t.label}>{t.label}</i>)}<span style={{ position: 'absolute', left: `${(s.minutes / scale) * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--red)' }} /></div><span className={`r ${total > s.minutes ? 'neg' : ''}`}>{total} min</span></div>)}</div>
         <div className="row"><button type="button" onClick={() => act(R.autoAssign)}>Suggest a plan</button><button type="button" className="quiet" onClick={() => act((x) => { for (const t of x.rally!.svc!.tasks) t.who = null; })}>Clear</button></div>
         {(['must', 'should', 'fine'] as const).map((lv) => { const ts = R.byNeed(g, lv), ok = lv === 'fine' ? COMPS.filter((k) => !s.tasks.some((t) => t.comp === k)) : []; return (
           <section key={lv} className={`need ${lv}`}><h3>{{ must: 'Needs doing', should: 'Worth doing if there is time', fine: 'Fine as it is' }[lv]}</h3>
             {ok.length > 0 && <p>{ok.map((k) => `${COMP[k].name} ${Math.round(c.comps[k].known)}`).join(', ')}.</p>}
             {ts.length > 0 && <CardTable><thead><tr><th>Job</th><th>Condition</th><th>Spares</th><th>Who</th></tr></thead><tbody>{ts.map((t) => { const n = t.comp ? r.spares[t.comp] ?? 0 : 0; return (
               <tr key={t.id}><td><b>{t.label}</b><br /><small>{R.need(g, t).why}. {t.min} min.</small></td><td>{t.comp && <Bar v={c.comps[t.comp].known} err={c.comps[t.comp].err} />}</td><td>{t.spare ? (n ? `${n} kit${n > 1 ? 's' : ''}` : <button type="button" className="small" disabled={s.asked.includes(t.comp as CompKey)} onClick={() => act((x) => R.scrounge(x, t.comp!))}>{s.asked.includes(t.comp as CompKey) ? 'None around' : 'Ask, 3 min'}</button>) : t.comp ? 'Not needed' : ''}</td>
-                <td><select aria-label={`Who does: ${t.label}`} value={t.who ?? ''} disabled={t.spare && !n} onChange={(x) => act((y) => R.assign(y, t.id, x.target.value || null))}><option value="">Nobody</option>{(t.kind === 'rest' ? ws.filter((w) => w.id === 'you') : ws).map((w) => <option key={w.id} value={w.id}>{w.name}, {R.taskMinutes(t, w)} min</option>)}</select></td></tr>); })}</tbody></CardTable>}
+                <td><select aria-label={`Who does: ${t.label}`} value={t.who ?? ''} disabled={t.spare && !n} onChange={(x) => act((y) => R.assign(y, t.id, x.target.value || null))}><option value="">Nobody</option>{(t.kind === 'rest' ? ws.filter((w) => w.id === 'you') : ws).map((w) => <option key={w.id} value={w.id}>{w.name}, {R.taskMinutes(t, w)} min{R.suits(w, t) ? ', their thing' : ''}</option>)}</select></td></tr>); })}</tbody></CardTable>}
             {!ts.length && !ok.length && <small>{lv === 'must' ? 'Nothing. The car can leave as it is.' : 'Nothing.'}</small>}
           </section>); })}
         <div className="row"><span>If a job runs over:</span><Seg label="If a job runs over" value={s.overrun} options={[{ id: 'leave', label: 'Leave it unfinished' }, { id: 'penalty', label: 'Finish it, 10 s a minute' }]} onChange={(v) => act((x) => { x.rally!.svc!.overrun = v; })} /></div>

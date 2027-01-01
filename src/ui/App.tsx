@@ -8,6 +8,7 @@ import { readiness } from '../sim/vehicles';
 import { car } from '../sim/core';
 import { act, closeGame, flush, go, set, toast, useGame, useUi, type Screen } from './store';
 import { exportGame } from './db';
+import { RivalView } from './RivalCard';
 import { Modal, money, num, tone, days } from './bits';
 import { Title } from './screens/Title';
 import { Dashboard, outstanding } from './screens/Dashboard';
@@ -38,6 +39,7 @@ function Play() {
   const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [lab, setLab] = useState(false), [more, setMore] = useState(false);
   useEffect(() => { scrollTo(0, 0); }, [ui.screen]);
   const todo = outstanding(g).length;
+  const who = ui.rival ? g.rivals.find((r) => r.id === ui.rival) : null;
   const rep = ui.report ? g.reports.find((r) => r.id === ui.report) : null;
   const d = g.decisions[0];
   return (
@@ -90,6 +92,7 @@ function Play() {
           <small>Difficulty: {g.settings.label}. Career seed {g.seed >>> 0}. All money is in US dollars.</small>
         </Modal>
       )}
+      {who && <Modal wide title={who.name} onClose={() => set({ rival: null })}><RivalView g={g} r={who} /></Modal>}
       {rep && <Modal wide title={`${rep.name} ${rep.season}`} onClose={() => set({ report: null })}><ReportView r={rep} /></Modal>}
       {d && !rep && !g.rally && (
         <Modal key={d.id} title={d.title}>

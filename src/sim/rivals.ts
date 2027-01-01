@@ -1,3 +1,4 @@
+import { an } from './knack';
 import { CARS, type ClassKey } from '../data/cars';
 import { CITIES, crow } from '../data/geo';
 import type { RallyEvent } from '../data/events';
@@ -81,23 +82,25 @@ export function recordPlayer(g: GameState, rep: EventReport) {
   const me = rows.findIndex((x) => x.id === YOU), by = new Map(g.rivals.map((x) => [x.id, x]));
   rows.forEach((x, i) => { const v = by.get(x.id); if (!v || x.cls !== rep.cls || (x.out && !fin)) return; v.met++; if (!x.out && (!fin || i < me)) v.beat++; });
 }
+/** Remember something that happened to them. */
+export function note(r: Rival, y: number, text: string) { const t = text.startsWith(r.name) ? text.slice(r.name.length).trim() : text; r.tale = [...(r.tale ?? []), { y, t: t.charAt(0).toUpperCase() + t.slice(1) }].slice(-12); }
 /** Winter: people sell up, come back, change cars and start out. */
 export function rivalWinter(g: GameState, season: number) {
-  const news: { met: number; text: string }[] = [], say = (r: Rival, text: string) => news.push({ met: r.met, text });
+  const news: { met: number; text: string }[] = [], say = (r: Rival, text: string) => { news.push({ met: r.met, text }); note(r, season, text); };
   let gone = 0;
   for (const r of g.rivals) {
     r.skill = clamp(r.skill + range(g, -2, 2) + (r.events > 0 ? 0.5 : 0) + (50 - r.skill) * 0.02, 12, 96);
     if (r.grudge) r.grudge--;
     if (r.away <= season) refill(r, season);
     if (r.away > season) continue;
-    if (r.away === season) { r.away = 0; say(r, `${r.name} is back after time away, in a ${r.car}.`); continue; }
+    if (r.away === season) { r.away = 0; say(r, `${r.name} is back after time away, in ${an(r.car)}.`); continue; }
     if (r.away) continue;
     const roll = rand(g), poor = !r.national && bankOf(r) < 0, quit = poor ? 0.07 : 0.025, rest = quit + (broke(r) ? 0.3 : poor ? 0.1 : 0.03);
     if (roll < quit) { r.away = 9999; gone++; say(r, `${r.name} has retired from rally.`); sellRivalCar(g, r); }
     else if (roll < rest) { r.away = season + int(g, 1, 3); gone++; say(r, `${r.name} ${poor ? 'ran out of money' : pick(g, ['has a new baby at home', 'is building a house', 'hurt their back at work', 'is changing jobs'])} and will miss ${season}.`); if (chance(g, 0.4)) sellRivalCar(g, r); }
     else if (roll < rest + 0.065 && !r.national) {
       const up = !poor && chance(g, bankOf(r) > 9000 ? 0.9 : 0.5), order: ClassKey[] = ['L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'], cls = order[clamp(order.indexOf(r.cls) + (up ? 1 : -1), 0, order.length - 1)], was = r.car;
-      r.cls = cls; r.car = carFor(g, cls, false); if (r.car !== was) say(r, `${r.name} sold the ${was} and bought a ${r.car}.`);
+      r.cls = cls; r.car = carFor(g, cls, false); if (r.car !== was) say(r, `${r.name} sold the ${was} and bought ${an(r.car)}.`);
     }
     const h = { rng: hash(`${g.seed}|seat|${r.id}|${season}`) };
     if (chance(h, 0.08)) { const d = range(h, -3, 4); r.skill = clamp(r.skill + d, 12, 96); say(r, `${r.name} has a new co-driver${d > 1.5 ? ', and is expected to find time in it' : d < -1 ? ', after the last one stopped returning calls' : ''}.`); }

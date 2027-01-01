@@ -50,7 +50,7 @@ export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | '
   /** Stages it has been hot for. */
   heat?: number }
 
-export type Skill = 'control' | 'gravel' | 'snow' | 'tarmac' | 'notes' | 'sympathy' | 'consistency' | 'mechanic' | 'wet' | 'stamina' | 'setup';
+export type Skill = 'control' | 'gravel' | 'snow' | 'tarmac' | 'notes' | 'sympathy' | 'consistency' | 'mechanic' | 'wet' | 'stamina' | 'setup' | 'judgment' | 'adapt';
 export type Pay = 'free' | 'expenses' | 'dayrate';
 export interface Person {
   id: string; name: string; role: 'crew' | 'codriver'; town: string; skill: number; org: number; reliable: number; flex: number; pay: Pay; rate: number; share: number;
@@ -102,6 +102,8 @@ export interface Rival { id: string; name: string; car: string; cls: ClassKey; s
   pal?: number;
   /** Protests between you that they remember, and the last season they were excluded. */
   grudge?: number; caught?: number;
+  /** Things that happened to them, oldest first. */
+  tale?: { y: number; t: string }[];
   /** Rally savings. Below zero is a credit card. */
   bank?: number }
 /** One finished rally: [driver id, class, did not finish] in finishing order. */
@@ -124,7 +126,9 @@ export type Aggro = 'preserve' | 'conservative' | 'normal' | 'push' | 'max';
 export type Surf = 'dry' | 'wet' | 'snow' | 'ice';
 export interface Stage { n: number; name: string; miles: number; loop: number; base: number; surface: 'gravel' | 'tarmac' | 'snow' | 'sand'; night: boolean;
   /** Somewhere to slow you down: hay bales, or a box on the dash that wants 25 mph. */
-  chicane?: 'blocks' | 'virtual' }
+  chicane?: 'blocks' | 'virtual';
+  /** Set when the weather turned before this stage. */
+  sky?: Surf }
 export interface StageResult { n: number; time: number | null; pos: number; gap: number; lines: string[]; aggro: Aggro; note?: 'missed' | 'cancelled' | 'given' }
 export interface Racer { id: string; name: string; car: string; cls: ClassKey; total: number; out: boolean; pace: number; reliab: number; skill: number; times: (number | null)[]; outAt?: number; back?: boolean; dq?: boolean }
 export interface Snag { kind: 'puncture' | 'mech' | 'stuck' | 'transit'; tried?: ('fix' | 'beg')[]; comp?: CompKey; text: string; stage: number }
