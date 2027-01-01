@@ -1,0 +1,25 @@
+import raw from './geo/cities.json';
+
+export interface City { id: string; name: string; state: string; country: 'US' | 'CA'; lat: number; lon: number; pop: number; mi: number[]; min: number[] }
+const data = raw as unknown as { dests: string[]; cities: [string, string, 'US' | 'CA', number, number, number, number[], number[]][] };
+
+export const CITIES: City[] = data.cities.map(([name, state, country, lat, lon, pop, mi, min]) => ({
+  id: `${name}|${state}`, name, state, country, lat, lon, pop, mi, min,
+}));
+const byId = new Map(CITIES.map((c) => [c.id, c]));
+const destIndex = new Map(data.dests.map((d, i) => [d, i]));
+
+export const cityOf = (id: string): City => byId.get(id) ?? byId.get('Kansas City|MO')!;
+
+/** One-way road distance and car driving time, precomputed from OpenStreetMap routing. */
+export function road(cityId: string, dest: string): { miles: number; hours: number } {
+  const c = cityOf(cityId);
+  const i = destIndex.get(dest)!;
+  return { miles: Math.max(5, c.mi[i]), hours: Math.max(0.2, c.min[i] / 60) };
+}
+/** Great-circle miles, inflated for roads. Used only for market listings and people, never for towing estimates. */
+export function crow(aLat: number, aLon: number, bLat: number, bLon: number): number {
+  const r = Math.PI / 180;
+  const h = Math.sin(((bLat - aLat) * r) / 2) ** 2 + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(((bLon - aLon) * r) / 2) ** 2;
+  return 2 * 3959 * Math.asin(Math.sqrt(h)) * 1.2;
+}

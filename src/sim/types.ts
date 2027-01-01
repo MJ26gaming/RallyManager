@@ -1,0 +1,97 @@
+import type { ClassKey, CompKey } from '../data/cars';
+import type { Lodging, Transport } from '../data/constants';
+
+export type LedgerCat =
+  | 'Opening balance' | 'Paycheck' | 'Living' | 'Unpaid leave' | 'Side work' | 'Bonus' | 'Household' | 'Interest' | 'Sponsor' | 'Car sale' | 'Tire sale'
+  | 'Car purchase' | 'Tow rig' | 'Safety & license' | 'Entry fee' | 'Refund' | 'Towing' | 'Lodging' | 'Food' | 'Rally fuel' | 'Crew'
+  | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical';
+export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; amt: number; bal: number; entry?: string; car?: string }
+
+export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
+export interface Car {
+  id: string; model: string; year: number; nick: string; comps: Record<CompKey, Comp>;
+  /** 0 is straight. Permanent misalignment left by crashes and poor repairs. */
+  twist: number; totalled: boolean; hold: boolean; prep: number; stageMiles: number; paid: number; bought: number;
+  shopUntil: number; readyDay: number; history: { day: number; text: string }[]; saleListed: { ask: number; until: number } | null;
+}
+export interface Listing { id: string; car: Car; price: number; city: string; miles: number; haul: number; blurb: string; seller: string; expires: number; inspected: boolean }
+export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | 'used' | 'award'; tread: number; status: 'ok' | 'flat' | 'dead'; bought: number; cost: number; promo: boolean }
+
+export type Skill = 'control' | 'gravel' | 'snow' | 'tarmac' | 'notes' | 'sympathy' | 'consistency' | 'mechanic';
+export type Pay = 'free' | 'expenses' | 'dayrate';
+export interface Person {
+  id: string; name: string; role: 'crew' | 'codriver'; town: string; skill: number; org: number; reliable: number; flex: number; pay: Pay; rate: number; share: number;
+  rel: number; events: number; asks: number[]; job: string; note: string; blackout: number;
+}
+export type InviteState = 'asked' | 'yes' | 'no';
+export interface Entry {
+  id: string; event: string; season: number; start: number; end: number;
+  status: 'planned' | 'entered' | 'active' | 'done' | 'withdrawn' | 'cancelled' | 'missed';
+  level: 'regional' | 'national'; car: string | null; fee: number; paidDay: number;
+  depart: number; afterWork: boolean; back: number; transport: Transport; lodging: Lodging;
+  codriver: string | null; crew: string[]; invites: Record<string, { state: InviteState; day: number; why?: string }>;
+  pto: 'none' | 'asked' | 'approved' | 'denied' | 'unpaid'; ptoAsk: number; bookedDay: number;
+}
+export interface Task {
+  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance';
+  title: string; hours: number; done: number; ready: number; car?: string; comp?: CompKey; method?: Method; ref?: string;
+}
+export type Method = 'service' | 'used' | 'new' | 'pro';
+export interface ShopJob { id: string; car: string; comp: CompKey; done: number }
+export interface Sponsor {
+  id: string; name: string; type: string; kind: 'parts' | 'labor' | 'tires' | 'cash'; wants: 'community' | 'results' | 'exposure'; pitch: string;
+  warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number } | null;
+}
+export interface Training { id: string; kind: 'rallycross' | 'test' | 'school'; school?: string; start: number; end: number; cost: number; ptoDays: number; lead: number }
+export interface Mail { id: number; day: number; from: string; subject: string; body: string; read: boolean; tone: 'info' | 'good' | 'bad' }
+export interface Choice { label: string; note?: string; fx: Fx[] }
+export type Fx =
+  | { t: 'cash'; amt: number; cat: LedgerCat; memo: string }
+  | { t: 'rel'; id: string; d: number } | { t: 'fatigue'; d: number } | { t: 'standing'; d: number } | { t: 'rep'; d: number } | { t: 'pto'; d: number }
+  | { t: 'tires'; n: number; tread: number; kind: 'gravel' | 'winter' } | { t: 'spare'; comp: CompKey; n: number }
+  | { t: 'mail'; from: string; subject: string; body: string; tone: Mail['tone'] } | { t: 'withdraw'; entry: string } | { t: 'forceleave'; entry: string }
+  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' };
+export interface Decision { id: string; day: number; title: string; body: string; choices: Choice[] }
+
+export interface Rival { id: string; name: string; car: string; cls: ClassKey; skill: number; home: string; lat: number; lon: number; reliab: number; events: number; wins: number; national: boolean }
+
+export interface EventReport {
+  id: string; entry: string; event: string; name: string; start: number; season: number; level: 'regional' | 'national'; cls: ClassKey; carName: string; car: string; codriver: string; crew: string[];
+  result: 'finished' | 'retired' | 'crashed' | 'broke' | 'dns'; why: string; pos: number; of: number; overall: number; overallOf: number; time: number; penalties: number;
+  miles: number; milesTotal: number; stagesDone: number; stagesTotal: number; costs: { cat: string; amt: number }[]; total: number;
+  before: Record<CompKey, number>; after: Record<CompKey, number>; skills: Partial<Record<Skill, number>>; rep: number; award: string | null; log: string[]; pto: number; standings: { name: string; car: string; time: number | null; you: boolean }[];
+}
+
+/* ---------- Rally weekend ---------- */
+export type Aggro = 'preserve' | 'conservative' | 'normal' | 'push' | 'max';
+export type Surf = 'dry' | 'wet' | 'snow' | 'ice';
+export interface Stage { n: number; name: string; miles: number; loop: number; base: number; surface: 'gravel' | 'tarmac' | 'snow' | 'sand'; night: boolean }
+export interface StageResult { n: number; time: number | null; pos: number; gap: number; lines: string[]; aggro: Aggro }
+export interface Racer { id: string; name: string; car: string; cls: ClassKey; total: number; out: boolean; pace: number; reliab: number; skill: number; times: (number | null)[] }
+export interface Snag { kind: 'puncture' | 'mech' | 'stuck'; comp?: CompKey; text: string; stage: number }
+export interface SvcTask { id: string; label: string; kind: 'fix' | 'check' | 'tires' | 'bolt' | 'rest'; comp?: CompKey; min: number; spare: boolean; who: string | null; swapIn?: string[] }
+export interface Rally {
+  entry: string; event: string; phase: 'loadout' | 'tech' | 'recce' | 'loop' | 'stage' | 'snag' | 'service' | 'finish' | 'report';
+  taken: string[]; spares: Partial<Record<CompKey, number>>; mounted: string[]; carried: string[];
+  codriver: { id: string | null; name: string; notes: number; chem: number }; crew: string[];
+  stages: Stage[]; next: number; results: StageResult[]; field: Racer[]; weather: Surf[]; forecast: Record<Surf, number>[]; roadTemp: number;
+  aggro: Aggro; notesQ: number; limp: Partial<Record<CompKey, number>>; total: number; penalties: number;
+  snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty' } | null;
+  log: { h: string; t: string; tone?: 'good' | 'bad' }[]; before: Record<CompKey, number>; skillsBefore: Record<Skill, number>;
+  out: null | { result: EventReport['result']; why: string }; late: boolean; promo: boolean; ptoUsed: number; techIssues: string[]; prepBonus: number;
+}
+
+export interface Settings { risk: number; cost: number; label: string }
+export interface GameState {
+  version: number; id: string; name: string; seed: number; rng: number; day: number; startDay: number; nextId: number; settings: Settings;
+  driver: string; team: string; home: string; scenario: string;
+  job: { id: string; title: string; salary: number; takeHome: number; living: number; pto: number; flex: 'Low' | 'Moderate' | 'High'; overtime: number };
+  cash: number; ledger: Txn[]; pto: number; standing: number; standingWarn: number;
+  skills: Record<Skill, number>; fatigue: number; effort: 'light' | 'steady' | 'allin'; rep: number;
+  gear: boolean; licenses: Record<string, number>; rig: boolean; borrows: number[];
+  cars: Car[]; activeCar: string | null; tires: Tire[]; spares: Record<CompKey, number>; market: Listing[]; marketDay: number;
+  people: Person[]; entries: Entry[]; tasks: Task[]; shop: ShopJob[]; sponsors: Sponsor[]; training: Training[]; trainingLog: { day: number; text: string }[];
+  promoYear: number; mail: Mail[]; decisions: Decision[]; rally: Rally | null; reports: EventReport[]; rivals: Rival[]; milestones: Record<string, number>;
+  seasons: { year: number; cash: number; events: number; finishes: number; spend: number; miles: number; best: string }[]; over: string | null;
+  lifeDay: number;
+}

@@ -1,0 +1,91 @@
+import { COMPS } from '../src/data/cars';
+import { EVENTS } from '../src/data/events';
+import { yearOf } from '../src/sim/dates';
+import { newGame, DEFAULT_SETUP, type Setup } from '../src/sim/newgame';
+import { addPlan, ask, askPto, changeTrip, deadlines, draft, estimate, eventOf, live, register, withdraw } from '../src/sim/plan';
+import { willing } from '../src/sim/people';
+import * as R from '../src/sim/rally';
+import { advanceTime, departing, goHome, resolveDecision, startWeekend } from '../src/sim/tick';
+import { addTask, bestTires, buyCar, buyTires, orderRepair, quotes, reshell } from '../src/sim/vehicles';
+import type { Aggro, Entry, GameState } from '../src/sim/types';
+
+export interface Policy { car: string; aggro: Aggro; maxEvents: number; maintain: number; reserve: number; series?: string }
+export const SENSIBLE: Policy = { car: 'jetta', aggro: 'normal', maxEvents: 6, maintain: 55, reserve: 1500 };
+const attempt = <T,>(f: () => T): T | null => { try { return f(); } catch { return null; } };
+
+export function playRally(g: GameState, e: Entry, aggro: Aggro) {
+  startWeekend(g, e);
+  const r = () => g.rally!;
+  if (!r().codriver.name) R.hireStandIn(g);
+  R.driveOut(g);
+  if (r().techIssues.length) R.fixTech(g);
+  if (r().phase === 'tech') R.passTech(g);
+  if (r().phase === 'recce') R.doRecce(g, r().late ? 'once' : 'twice');
+  for (let i = 0; i < 200 && r().phase !== 'finish'; i++) {
+    const p = r().phase;
+    if (p === 'loop') { if (!attempt(() => (R.startLoop(g), true))) { R.buyAtEvent(g, 'used'); R.presetTires(g, 'best'); } }
+    else if (p === 'stage') R.runStage(g, aggro);
+    else if (p === 'snag') R.resolveSnag(g, r().snag!.kind === 'puncture' ? 'press' : r().snag!.kind === 'stuck' ? 'fix' : 'nurse');
+    else if (p === 'service') { R.autoAssign(g); R.doService(g); }
+  }
+  return goHome(g);
+}
+function choose(g: GameState, p: Policy) {
+  const yr = yearOf(g.day), mine = g.entries.filter((e) => e.season === yr && live(e));
+  if (mine.length >= 2 || g.reports.filter((r) => r.season === yr).length + mine.length >= p.maxEvents) return;
+  const opts = EVENTS.filter((e) => !p.series || e.series === p.series).map((ev) => {
+    const d = draft(g, ev.id, yr), dl = deadlines(ev, d.start);
+    if (g.day > dl.close - 6 || d.depart < g.day + 32 || mine.some((m) => Math.abs(m.start - d.start) < 24) || ev.surface.snow > 0.5) return null;
+    const est = estimate(g, d);
+    return { ev, d, est, score: est.total / ev.regional.miles + est.ptoDays * 6 + (d.start - g.day) * 0.06 };
+  }).filter((x) => x !== null).sort((a, b) => a.score - b.score);
+  const held = mine.reduce((s, m) => s + estimate(g, m).cash + estimate(g, m).ptoDays * 0, 0);
+  for (const o of opts.slice(0, 4)) {
+    const months = Math.max(0, (o.d.depart - g.day) / 30.4);
+    if (g.cash + months * (g.job.takeHome - g.job.living) - held - o.est.total < p.reserve) continue;
+    if (g.pto + (months * g.job.pto) / 12 - mine.reduce((s, m) => s + estimate(g, m).ptoDays, 0) < o.est.ptoDays) continue;
+    attempt(() => addPlan(g, o.ev.id, yr, 'regional'));
+    return;
+  }
+}
+export function step(g: GameState, p: Policy) {
+  while (g.decisions.length) {
+    const d = g.decisions[0];
+    const i = d.title === 'The bank has called' ? 0 : d.choices.length > 1 && d.choices[0].fx.some((f) => f.t === 'cash' && f.amt < -600) && g.cash < 2500 ? 1 : 0;
+    resolveDecision(g, d.id, i);
+  }
+  if (g.over) return;
+  const c = g.cars.find((x) => x.id === g.activeCar);
+  if (!c) {
+    const l = g.market.filter((x) => x.car.model === p.car).sort((a, b) => b.car.comps.chassis.known - a.car.comps.chassis.known)[0];
+    if (l && g.cash > l.price + l.haul + 2500) { buyCar(g, l.id); attempt(() => addTask(g, 'inspect')); }
+  } else {
+    if (c.totalled && !g.tasks.some((t) => t.kind === 'reshell') && g.cash > 4500) attempt(() => reshell(g, c.id));
+    const next = g.entries.find((e) => e.status === 'entered');
+    if (!c.totalled && (!next || next.depart - g.day > 24)) for (const k of COMPS) if (c.comps[k].known < (c.hold && k === 'chassis' ? 62 : p.maintain) && g.cash > 2200) {
+      const q = quotes(g, c, k).filter((x) => !x.disabled);
+      const pick = q.find((x) => x.method === (c.comps[k].known > p.maintain - 14 ? 'service' : g.cash > 6000 ? 'new' : 'used')) ?? q.find((x) => x.method === 'used');
+      if (pick) attempt(() => orderRepair(g, c.id, k, pick.method));
+    }
+    if (bestTires(g, 'gravel', 9).filter((t) => t.tread > 38).length < 6 && g.cash > 1500) { buyTires(g, 'new', 2); buyTires(g, 'used', 2); }
+    if (next && next.depart - g.day < 20 && next.depart - g.day > 5 && !c.prep) attempt(() => addTask(g, 'prep'));
+    choose(g, p);
+  }
+  for (const e of g.entries.filter(live)) {
+    if (e.status === 'planned') { if (c && c.readyDay <= g.day + 20 && g.day >= deadlines(eventOf(e), e.start).open) attempt(() => register(g, e, true)); }
+    if (e.pto === 'none') attempt(() => askPto(g, e));
+    if (e.status === 'entered') {
+      if (e.lodging !== 'motel') changeTrip(g, e, { lodging: 'motel' });
+      if (!e.codriver && !Object.entries(e.invites).some(([id, i]) => i.state === 'asked' && g.people.find((x) => x.id === id)!.role === 'codriver')) { const o = g.people.filter((x) => x.role === 'codriver' && !e.invites[x.id]).sort((a, b) => willing(g, b, e).p - willing(g, a, e).p)[0]; if (o) attempt(() => ask(g, e, o.id)); }
+      if (e.crew.length < 2 && Object.values(e.invites).filter((i) => i.state === 'asked').length < 3) { const o = g.people.filter((x) => x.role === 'crew' && x.pay !== 'dayrate' && !e.invites[x.id]).sort((a, b) => willing(g, b, e).p - willing(g, a, e).p)[0]; if (o) attempt(() => ask(g, e, o.id)); }
+    }
+  }
+  const dep = departing(g);
+  if (dep) { if (R.startProblems(g, dep).length || g.cash < -3000) withdraw(g, dep); else { playRally(g, dep, p.aggro); return; } }
+  advanceTime(g, 3, false);
+}
+export function career(setup: Partial<Setup>, policy: Partial<Policy>, years = 1): GameState {
+  const g = newGame({ ...DEFAULT_SETUP, seed: 'a', ...setup }), p = { ...SENSIBLE, ...policy };
+  for (let i = 0; i < 3000 && yearOf(g.day) < 2027 + years && !g.over; i++) step(g, p);
+  return g;
+}

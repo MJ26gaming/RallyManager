@@ -1,0 +1,59 @@
+import { JOBS, K } from '../data/constants';
+import { COMPS } from '../data/cars';
+import { CITIES } from '../data/geo';
+import { FIRST, LAST } from '../data/names';
+import { mail, post } from './core';
+import { ymd } from './dates';
+import { seedSponsors } from './career';
+import { seedPeople } from './people';
+import { refreshMarket } from './vehicles';
+import { seedRivals } from './rally';
+import { hash, pick } from './rng';
+import type { GameState, Skill } from './types';
+
+export type Level = 'novice' | 'intermediate' | 'experienced';
+export interface Setup {
+  driver: string; team: string; home: string; job: string; salary: number; takeHome: number; living: number; pto: number; flex: 'Low' | 'Moderate' | 'High';
+  savings: number; driving: Level; wrench: Level; rig: boolean; friends: number; difficulty: 'relaxed' | 'realistic' | 'brutal'; seed: string;
+}
+export const DIFFICULTY = {
+  relaxed: { label: 'Relaxed', risk: 0.7, cost: 0.7, note: 'Fewer accidents, kinder bills' },
+  realistic: { label: 'Realistic', risk: 1, cost: 1, note: 'The balance the game is built around' },
+  brutal: { label: 'Brutal', risk: 1.35, cost: 1.35, note: 'The trees are closer' },
+};
+export const DEFAULT_SETUP: Setup = {
+  driver: 'Alex Marlow', team: 'Second Gear Rally', home: 'Kansas City|MO', job: 'engineer', salary: 75000, takeHome: 4700, living: 3500, pto: 15, flex: 'Moderate',
+  savings: 20000, driving: 'novice', wrench: 'intermediate', rig: true, friends: 30, difficulty: 'realistic', seed: '',
+};
+const DRIVE: Record<Level, Record<Exclude<Skill, 'mechanic'>, number>> = {
+  novice: { control: 26, gravel: 20, snow: 14, tarmac: 22, notes: 15, sympathy: 24, consistency: 26 },
+  intermediate: { control: 46, gravel: 42, snow: 34, tarmac: 38, notes: 38, sympathy: 42, consistency: 44 },
+  experienced: { control: 63, gravel: 61, snow: 50, tarmac: 52, notes: 58, sympathy: 58, consistency: 60 },
+};
+const WRENCH: Record<Level, number> = { novice: 18, intermediate: 45, experienced: 70 };
+export const SAVE_VERSION = 1;
+
+export function newGame(s: Setup): GameState {
+  const seed = hash(s.seed || `${Date.now()}-${s.driver}`);
+  const job = JOBS.find((j) => j.id === s.job) ?? JOBS[0];
+  const d = DIFFICULTY[s.difficulty];
+  const g: GameState = {
+    version: SAVE_VERSION, id: `c${(seed >>> 0).toString(36)}`, name: s.team, seed, rng: seed, day: 0, startDay: 0, nextId: 1, settings: { risk: d.risk, cost: d.cost, label: d.label },
+    driver: s.driver.trim() || 'Driver', team: s.team.trim() || 'Privateer', home: s.home, scenario: s.driving,
+    job: { id: job.id, title: job.title, salary: s.salary, takeHome: s.takeHome, living: s.living, pto: s.pto, flex: s.flex, overtime: job.overtime },
+    cash: 0, ledger: [], pto: Math.round(s.pto * 0.2 * 2) / 2, standing: 70, standingWarn: 0,
+    skills: { ...DRIVE[s.driving], mechanic: WRENCH[s.wrench] }, fatigue: 12, effort: 'steady', rep: s.driving === 'novice' ? 4 : s.driving === 'intermediate' ? 14 : 28,
+    gear: s.driving !== 'novice', licenses: {}, rig: s.rig, borrows: [], cars: [], activeCar: null, tires: [], spares: Object.fromEntries(COMPS.map((k) => [k, 0])) as GameState['spares'],
+    market: [], marketDay: 0, people: [], entries: [], tasks: [], shop: [], sponsors: [], training: [], trainingLog: [], promoYear: 0, mail: [], decisions: [], rally: null, reports: [], rivals: [],
+    milestones: {}, seasons: [], over: null, lifeDay: 38,
+  };
+  post(g, 'Opening balance', s.savings, 'Savings');
+  seedPeople(g, s.friends);
+  const used = new Set<string>();
+  seedRivals(g, CITIES.filter((c) => c.pop > 40000), () => { let n = ''; do n = `${pick(g, FIRST)} ${pick(g, LAST)}`; while (used.has(n)); used.add(n); return n; });
+  seedSponsors(g);
+  refreshMarket(g);
+  mail(g, 'You', 'The plan', `$${s.savings.toLocaleString()} saved, ${s.pto} days of PTO a year, and no good reason to do this. Find a car, pick a rally you can reach, find someone to read the notes, and get home before work on Monday. Keep some money back for tires, a helmet and the thing that will break first.`, 'good');
+  void K; void ymd;
+  return g;
+}

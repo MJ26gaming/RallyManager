@@ -1,0 +1,121 @@
+import { useState } from 'react';
+import { K } from '../../data/constants';
+import { CAR_BY_ID, CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
+import { atHome, car, disposable } from '../../sim/core';
+import { fmtShort, yearOf } from '../../sim/dates';
+import { buyCar, buyRig, buySpare, buyTires, carName, carValue, failChance, inspectListing, listForSale, model, orderRepair, patchTire, proInspect, quickOffer, quotes, readiness, reshell, sellNow, sellRig, sellTire, sparePrice, symptom, tirePrice, tireResale, wearRate } from '../../sim/vehicles';
+import type { Listing, Tire } from '../../sim/types';
+import { act, toast, useGame } from '../store';
+import { Bar, condWord, Empty, money, num, Panel, Seg, Stat } from '../bits';
+import { CarDiagram } from '../CarDiagram';
+import { WorkList } from '../WorkList';
+
+type Tab = 'car' | 'tires' | 'market';
+export function Garage() {
+  const g = useGame(), [tab, setTab] = useState<Tab>(g.cars.length ? 'car' : 'market');
+  return (
+    <>
+      <div className="head"><div><h1>Garage</h1><p>Condition is what you can see. Hatching on a bar shows how unsure you are.</p></div>
+        <Seg label="Garage section" value={tab} options={[{ id: 'car', label: 'Car' }, { id: 'tires', label: `Tires and spares, ${g.tires.filter((t) => t.status === 'ok').length}` }, { id: 'market', label: `Cars for sale, ${g.market.length}` }]} onChange={setTab} /></div>
+      {tab === 'car' ? <CarTab toMarket={() => setTab('market')} /> : tab === 'tires' ? <TireTab /> : <Market onBuy={() => setTab('car')} />}
+    </>
+  );
+}
+function CarTab({ toMarket }: { toMarket: () => void }) {
+  const g = useGame(), c = car(g), [k, setK] = useState<CompKey>('suspension'), [sell, setSell] = useState(false);
+  if (!c) return <Panel title="The garage is empty"><Empty>There are cars for sale at every budget. Keep money back for a helmet, tires and the first repair.</Empty><div><button type="button" className="go" onClick={toMarket}>See cars for sale</button></div></Panel>;
+  const m = model(c), x = c.comps[k], shop = c.shopUntil > g.day, coming = c.readyDay > g.day, queued = g.tasks.find((t) => t.car === c.id && t.comp === k), atShop = g.shop.some((s) => s.car === c.id && s.comp === k);
+  return (
+    <>
+      {g.cars.length > 1 && <Seg label="Car" value={c.id} options={g.cars.map((y) => ({ id: y.id, label: carName(y) }))} onChange={(id) => act((s) => { atHome(s); s.activeCar = id; })} />}
+      <div className="cols c32">
+        <div className="stack">
+          <Panel title={carName(c)} side={<small>{CLASS_NAME[m.cls]}, {m.drive}, {m.engine}</small>}>
+            {coming && <p className="note board">On its way. It arrives {fmtShort(c.readyDay)}.</p>}{shop && <p className="note board">At the rally shop until {fmtShort(c.shopUntil)}.</p>}
+            {c.totalled ? <div className="note bad row sb"><span>The shell is written off. The running gear can move into a new one.</span><button type="button" disabled={g.tasks.some((t) => t.kind === 'reshell')} onClick={() => act((s) => reshell(s, c.id))}>Buy a caged shell, {money(m.shell)}</button></div> : c.hold && <p className="note bad">The logbook is on hold. Bring the chassis to 60 and it will be reinspected.</p>}
+            <CarDiagram car={c} sel={k} onPick={setK} />
+            <div className="stats"><Stat label="Readiness" value={`${readiness(c)}%`} /><Stat label="Straightness" value={c.twist < 5 ? 'Straight' : c.twist < 15 ? 'Slightly off' : c.twist < 30 ? 'Bent' : 'Badly bent'} bad={c.twist >= 15} note={c.twist >= 5 ? `Costs ${(c.twist * 0.06).toFixed(1)}% pace, ${Math.round(c.twist * 1.2)}% more tire wear` : undefined} /><Stat label="Stage miles with you" value={num(c.stageMiles)} /><Stat label="Worth about" value={money(carValue(c))} /></div>
+          </Panel>
+          <Panel title="Systems" side={<div className="row"><button type="button" className="small" disabled={coming} onClick={() => act((s) => proInspect(s))}>Shop inspection, {money(K.proInspection)}</button></div>}>
+            <div>{COMPS.map((y) => { const z = c.comps[y]; return <button key={y} type="button" className="comp" aria-pressed={y === k} onClick={() => setK(y)}><span>{COMP[y].name}</span><Bar v={z.known} err={z.err} /><span className="r">{condWord(z.known)}</span><small>{symptom(y, z.known)}. {Math.round(failChance(c, y) * 100)}% chance of trouble per 100 stage miles.</small></button>; })}</div>
+          </Panel>
+        </div>
+        <div className="stack">
+          <Panel title={COMP[k].name} side={<span className="soft">About {Math.round(x.known)}{x.err > 3 && `, ± ${Math.round(x.err)}`}</span>}>
+            <p>{symptom(k, x.known)}. Loses about {num(wearRate(c, k), 0)} points per 100 stage miles{x.quality < 0.9 ? ', more than it should because of earlier repairs' : ''}.</p>
+            {queued ? <p className="note">{queued.title} is on the work list.</p> : atShop ? <p className="note">The rally shop is working on it.</p> : (
+              <ul className="list">{quotes(g, c, k).map((q) => (
+                <li key={q.method} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{q.label}</b><br /><small>{q.result}. {q.hours ? `${q.hours} hours of your time` : 'No work for you'}{q.days ? `, ${q.hours ? 'parts in' : 'back in'} about ${q.days} days` : ''}{q.disabled && !c.totalled ? `. ${q.disabled}` : ''}</small></div><button type="button" disabled={!!q.disabled || coming} onClick={() => act((s) => { orderRepair(s, c.id, k, q.method); return true; }) && toast(q.method === 'pro' ? 'Booked in at the rally shop' : 'Added to the work list')}>{money(q.cost)}</button></li>))}</ul>
+            )}
+          </Panel>
+          <WorkList />
+          <Panel title="History"><ul className="list" style={{ maxHeight: 210, overflowY: 'auto' }} tabIndex={0} aria-label="Car history">{[...c.history].reverse().map((h, i) => <li key={i}>{h.text} <small>{fmtShort(h.day)}, {yearOf(h.day)}</small></li>)}</ul></Panel>
+          <Panel title="Sell this car">
+            <p>A dealer would give you {money(quickOffer(c))} today. Advertising it takes two to six weeks and usually brings more.</p>
+            <div className="row"><button type="button" onClick={() => act((s) => listForSale(s, c.id))}>{c.saleListed ? `Listed at ${money(c.saleListed.ask)}. Take it down` : 'Advertise it'}</button>{sell ? <><button type="button" className="danger" onClick={() => { act((s) => sellNow(s, c.id)); setSell(false); }}>Yes, sell for {money(quickOffer(c))}</button><button type="button" className="quiet" onClick={() => setSell(false)}>Keep it</button></> : <button type="button" className="quiet" onClick={() => setSell(true)}>Sell today</button>}</div>
+          </Panel>
+        </div>
+      </div>
+    </>
+  );
+}
+export function TireCard({ t, cls = '', onClick, children }: { t: Tire; cls?: string; onClick?: () => void; children?: React.ReactNode }) {
+  const body = <><strong>{t.status === 'ok' ? `${Math.round(t.tread)}%` : t.status === 'flat' ? 'Flat' : 'Scrap'}</strong><span>{t.kind === 'winter' ? 'Winter' : 'Gravel'}</span><small>{t.origin === 'new' ? 'Bought new' : t.origin === 'award' ? 'Contingency' : 'Bought used'}{t.promo ? ', eligible' : ''}</small></>;
+  const c = `tire ${cls} ${t.status === 'dead' ? 'dead' : ''}`;
+  return onClick ? <button type="button" className={c} onClick={onClick} aria-pressed={cls === 'on'}>{body}{children}</button> : <div className={c}>{body}{children}</div>;
+}
+function TireTab() {
+  const g = useGame(), c = car(g), ts = [...g.tires].sort((a, b) => a.kind.localeCompare(b.kind) || Number(a.status !== 'ok') - Number(b.status !== 'ok') || b.tread - a.tread);
+  const buy = (k: 'new' | 'used' | 'winter', n: number) => act((s) => { buyTires(s, k, n); return true; }) && toast(`Bought ${n} tire${n > 1 ? 's' : ''}`);
+  return (
+    <div className="cols c32">
+      <Panel title="Tires" side={<small>{ts.filter((t) => t.kind === 'gravel' && t.status === 'ok').length} gravel, {ts.filter((t) => t.kind === 'winter' && t.status === 'ok').length} winter usable</small>}>
+        {ts.length ? <div className="tires">{ts.map((t) => <TireCard key={t.id} t={t}><div className="row">{t.status === 'flat' && <button type="button" className="small" onClick={() => act((s) => patchTire(s, t.id))}>Repair, $25</button>}<button type="button" className="small" onClick={() => act((s) => sellTire(s, t.id))}>{tireResale(t) ? `Sell, ${money(tireResale(t))}` : 'Discard'}</button></div></TireCard>)}</div> : <Empty>No tires. You need four to start and two more to finish with any confidence.</Empty>}
+      </Panel>
+      <div className="stack">
+        <Panel title="Buy tires">
+          <table><tbody>{([['new', 'New gravel', 'Full tread, counts for contingency'], ['used', 'Used gravel', 'Takeoffs, 38 to 68% tread'], ['winter', 'Winter', 'Needed for snow and ice']] as const).map(([k, n, d]) => <tr key={k}><td><b>{n}</b><br /><small>{d}</small></td><td className="r">{money(tirePrice(g, k))}</td><td><div className="row" style={{ justifyContent: 'end' }}><button type="button" className="small" aria-label={`Buy 1 ${n}`} onClick={() => buy(k, 1)}>1</button><button type="button" className="small" aria-label={`Buy 2 ${n}`} onClick={() => buy(k, 2)}>2</button><button type="button" className="small" aria-label={`Buy 4 ${n}`} onClick={() => buy(k, 4)}>4</button></div></td></tr>)}</tbody></table>
+          <p><b>Tire contingency.</b> {g.promoYear === yearOf(g.day) ? `Registered for ${g.promoYear}.` : 'Register when you enter an ARA event.'} A class podium with five starters, finishing on four new gravel tires bought at full price in the last 180 days, earns three, two or one free tires.</p>
+          <small>Modelled on the Hoosier program published for 2025 ARA national events. The game also allows regional entries.</small>
+        </Panel>
+        <Panel title="Spares for the service van">
+          <table><tbody>{COMPS.map((k) => <tr key={k}><td>{COMP[k].spare}<br /><small>For {COMP[k].name.toLowerCase()}</small></td><td className="r"><b>{g.spares[k]}</b></td><td className="r"><button type="button" className="small" aria-label={`Buy ${COMP[k].spare}`} disabled={!c} onClick={() => act((s) => buySpare(s, k))}>{money(sparePrice(g, c, k))}</button></td></tr>)}</tbody></table>
+          <small>{c ? `Priced for the ${model(c).short}. Spares come to every event.` : 'Buy a car first.'}</small>
+        </Panel>
+        <Panel title="Tow rig">
+          <p>{g.rig ? 'You own a pickup and an open trailer.' : `Without your own rig you rent at about ${money(K.rentPerDay)} a day, or borrow up to ${K.borrowsPerYear} times a year.`}</p>
+          <div><button type="button" onClick={() => act((s) => (g.rig ? sellRig(s) : buyRig(s)))}>{g.rig ? `Sell it for ${money(K.rigResale)}` : `Buy a used pickup and trailer, ${money(K.rigPrice)}`}</button></div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+function Market({ onBuy }: { onBuy: () => void }) {
+  const g = useGame(), [id, setId] = useState(g.market[0]?.id), l: Listing | undefined = g.market.find((x) => x.id === id) ?? g.market[0];
+  if (!l) return <Panel><Empty>No cars listed. Check again in two weeks.</Empty></Panel>;
+  const m = CAR_BY_ID[l.car.model], left = g.cash - l.price - l.haul, wear = COMPS.reduce((s, k) => s + (wearRate(l.car, k) / 100) * m.parts[k], 0), tires = 0.65 * m.tireWear * 4 * 170, fuel = (100 / m.stageMpg) * K.rallyFuel;
+  return (
+    <div className="cols c32">
+      <Panel title="Cars for sale" side={<small>New listings every two weeks</small>}>
+        <div className="scroll"><table><thead><tr><th>Car</th><th>Class</th><th>Overall look</th><th className="r">Distance</th><th className="r">Price</th></tr></thead><tbody>{g.market.map((x) => <tr key={x.id} className={x.id === l.id ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => setId(x.id)}>{carName(x.car)}</button></td><td>{CLASS_NAME[CAR_BY_ID[x.car.model].cls]}</td><td><Bar v={readiness(x.car)} err={x.inspected ? 0 : 12} /></td><td className="r">{num(x.miles)} mi</td><td className="r">{money(x.price)}</td></tr>)}</tbody></table></div>
+      </Panel>
+      <div className="stack">
+        <Panel title={carName(l.car)} side={<b>{money(l.price)}</b>}>
+          <CarDiagram car={l.car} onPick={() => {}} />
+          <p>{m.blurb}</p><p className="soft">"{l.blurb}" {l.seller} {l.city}.</p>
+          <table><tbody>
+            <tr><td>Class</td><td className="r">{CLASS_NAME[m.cls]}, {m.drive}</td></tr>
+            <tr><td>Off the pace of a top car</td><td className="r">{m.pace.gravel}% gravel, {m.pace.snow}% snow</td></tr>
+            <tr><td>Running cost per 100 stage miles</td><td className="r">{money(wear + tires + fuel)}</td></tr>
+            <tr><td><small>Parts, tires, fuel</small></td><td className="r"><small>{money(wear)}, {money(tires)}, {money(fuel)}</small></td></tr>
+            <tr><td>Bring it home</td><td className="r">{money(l.haul)}, {num(l.miles)} mi</td></tr>
+            <tr><td>Listing ends</td><td className="r">{fmtShort(l.expires)}</td></tr>
+            <tr><td>Cash left after buying</td><td className={`r ${left < 3000 ? 'neg' : ''}`}>{money(left)}</td></tr>
+          </tbody></table>
+          {left < 4000 && <p className="note bad">A first event usually needs $4,000 or more, including your helmet and license. At {money(disposable(g))} a month that takes a while to save.</p>}
+          <div className="row"><button type="button" className="go" onClick={() => { if (act((s) => { buyCar(s, l.id); return true; })) { toast('It is yours'); onBuy(); } }}>Buy for {money(l.price + l.haul)}</button><button type="button" disabled={l.inspected} onClick={() => act((s) => inspectListing(s, l.id))}>{l.inspected ? 'Inspected' : 'Have it inspected, $220'}</button></div>
+        </Panel>
+      </div>
+    </div>
+  );
+}

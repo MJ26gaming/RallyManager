@@ -1,0 +1,70 @@
+import { useMemo, useState } from 'react';
+import { K } from '../../data/constants';
+import { disposable } from '../../sim/core';
+import { dayFrom, fmtFull, fmtShort, MONTHS, yearOf, ymd } from '../../sim/dates';
+import { careerStats, forecast, type Forecast } from '../../sim/forecast';
+import { estimate, eventOf, live } from '../../sim/plan';
+import { RALLY_CATS } from '../../sim/tick';
+import { go, useGame } from '../store';
+import { Empty, money, num, Panel, Seg, signed, Stat } from '../bits';
+
+export function Finances() {
+  const g = useGame(), y = yearOf(g.day), [span, setSpan] = useState<'year' | 'next'>(ymd(g.day).m >= 9 ? 'next' : 'year'), [cat, setCat] = useState('all'), [page, setPage] = useState(1);
+  const until = dayFrom(span === 'year' ? y : y + 1, 11, 31), f = useMemo(() => forecast(g, until), [g, until]), ye = useMemo(() => forecast(g), [g]), st = careerStats(g);
+  const plans = g.entries.filter((e) => live(e) && e.status !== 'active' && e.start <= until), cats = [...new Set(g.ledger.map((t) => t.cat))].sort();
+  const rows = g.ledger.filter((t) => cat === 'all' || t.cat === cat).reverse(), sum = g.ledger.reduce((s, t) => s + t.amt, 0);
+  const spend = Object.entries(g.ledger.filter((t) => yearOf(t.day) === y && RALLY_CATS.includes(t.cat)).reduce<Record<string, number>>((a, t) => ({ ...a, [t.cat]: (a[t.cat] ?? 0) - t.amt }), {})).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]), top = spend[0]?.[1] ?? 1;
+  return (
+    <>
+      <div className="head"><div><h1>Finances</h1><p>Every dollar in and out is in the ledger below.</p></div></div>
+      <Panel>
+        <div className="stats">
+          <Stat label="Savings" value={money(g.cash)} bad={g.cash < 0} note={g.cash < 0 ? `On credit at ${(K.creditMonthly * 1200).toFixed(0)}% a year` : `Plus ${money(K.creditLimit)} credit line`} />
+          <Stat label="Left each month" value={money(disposable(g))} note={`${money(g.job.takeHome)} in, ${money(g.job.living)} out`} />
+          <Stat label={`Savings, Dec 31, ${y}`} value={money(ye.end)} bad={ye.end < 0} note="Projected from your plan" /><Stat label="Committed" value={money(ye.committed)} note="Trips you have entered" />
+          <Stat label="PTO available" value={num(g.pto, 1)} note={`${num(ye.ptoEnd, 1)} left at year end`} bad={ye.ptoLow < 0} /><Stat label={`Rally spending, ${y}`} value={money(st.year)} note="Net of refunds and sales" />
+          <Stat label="Cost per stage mile" value={st.miles ? money(st.perMile) : 'No miles yet'} note={st.miles ? `${money(st.eventPerMile)} counting event costs only` : undefined} /><Stat label="Repairs and spares" value={money(st.repairs)} note="Career total" /><Stat label="Entered, finished" value={`${st.entered}, ${st.finished}`} />
+        </div>
+      </Panel>
+      <Panel title="Savings forecast" side={<Seg label="Forecast length" value={span} options={[{ id: 'year', label: `To end of ${y}` }, { id: 'next', label: `To end of ${y + 1}` }]} onChange={setSpan} />}>
+        <Chart f={f} />
+        {f.low.cash < 0 ? <p className="note bad">This plan runs {money(-f.low.cash)} into credit around {fmtShort(f.low.day)}. Drop a trip, pick cheaper lodging or wait.</p> : <p>Lowest point: {money(f.low.cash)} around {fmtShort(f.low.day)}. {f.ptoLow < 0 && <b className="neg">You run out of PTO. {num(-f.ptoLow, 1)} days would be unpaid.</b>} This leaves out crashes, household surprises and anything you have not planned.</p>}
+      </Panel>
+      <div className="cols c11">
+        <Panel title="Season plan" side={<button type="button" className="small" onClick={() => go('map')}>Add a rally</button>}>
+          {plans.length ? <div className="scroll"><table><thead><tr><th>Date</th><th>Trip</th><th className="r">PTO</th><th className="r">Still to spend</th><th className="r">Cash after</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e), after = [...f.points].reverse().find((p) => p.day <= Math.min(until, e.back + 10))?.cash ?? g.cash; return <tr key={e.id}><td className="nowrap">{fmtShort(e.start)}</td><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => go('calendar', { plan: e.id })}>{eventOf(e).name}</button><small> {e.status === 'entered' ? 'Entered' : 'Planned'}</small></td><td className="r">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td><td className={`r ${after < 0 ? 'neg' : ''}`}>{money(after)}</td></tr>; })}</tbody><tfoot><tr><td colSpan={2}>{plans.length} trip{plans.length > 1 ? 's' : ''}</td><td className="r">{num(plans.reduce((s, e) => s + estimate(g, e).ptoDays, 0), 1)}</td><td className="r">{money(plans.reduce((s, e) => s + estimate(g, e).cash, 0))}</td><td /></tr></tfoot></table></div> : <Empty>Add rallies to your plan to see whether the season is affordable. Planning costs nothing.</Empty>}
+        </Panel>
+        <Panel title={`Where rally money went in ${y}`}>
+          {spend.length ? <table><tbody>{spend.map(([k, v]) => <tr key={k} title={`${k}: ${money(v)}`}><td className="nowrap">{k}</td><td style={{ width: '55%' }}><span style={{ display: 'block', height: 12, width: `${Math.max(1, (v / top) * 100)}%`, background: 'var(--pine2)', borderRadius: '0 3px 3px 0' }} /></td><td className="r">{money(v)}</td></tr>)}</tbody></table> : <Empty>Nothing spent yet this year.</Empty>}
+        </Panel>
+      </div>
+      <Panel title="Ledger" side={<select aria-label="Category" style={{ width: 'auto' }} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="all">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>}>
+        <div className="scroll"><table><thead><tr><th>Date</th><th>Category</th><th>Details</th><th className="r">Amount</th><th className="r">Balance</th></tr></thead><tbody>{rows.slice(0, page * 25).map((t) => <tr key={t.id}><td className="nowrap">{fmtShort(t.day)}, {yearOf(t.day)}</td><td>{t.cat}</td><td>{t.memo}</td><td className={`r ${t.amt > 0 ? 'pos' : ''}`}>{signed(t.amt)}</td><td className="r">{money(t.bal)}</td></tr>)}</tbody></table></div>
+        <div className="row sb"><small>{rows.length} transactions totalling {signed(rows.reduce((s, t) => s + t.amt, 0))}. The full ledger adds up to {money(sum)}, {sum === g.cash ? 'matching your savings' : 'which does not match your savings'}.</small>{rows.length > page * 25 && <button type="button" className="small" onClick={() => setPage(page + 1)}>Show more</button>}</div>
+      </Panel>
+    </>
+  );
+}
+/** Step line of projected savings. One series, so no legend. */
+function Chart({ f }: { f: Forecast }) {
+  const [hover, setHover] = useState<number | null>(null), W = 1000, H = 250, L = 62, R = 70, T = 14, B = 26;
+  const a = f.points[0].day, z = Math.max(a + 1, f.points[f.points.length - 1].day), vals = f.points.map((p) => p.cash), rawMin = Math.min(0, ...vals), rawMax = Math.max(1000, ...vals);
+  const step = [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000, 100000, 250000].find((s) => (rawMax - rawMin) / s <= 5) ?? 500000, min = Math.floor(rawMin / step) * step, max = Math.ceil(rawMax / step) * step;
+  const x = (d: number) => L + ((d - a) / (z - a)) * (W - L - R), y = (v: number) => T + ((max - v) / (max - min)) * (H - T - B);
+  let d = `M${x(a)} ${y(vals[0])}`; f.points.slice(1).forEach((p) => { d += `H${x(p.day)}V${y(p.cash)}`; });
+  const ticks = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + i * step), months: number[] = []; for (let q = a + 1; q <= z; q++) if (ymd(q).d === 1) months.push(q);
+  const every = Math.max(1, Math.ceil(months.length / 12)), at = hover === null ? null : [...f.points].reverse().find((p) => p.day <= hover) ?? f.points[0], near = hover === null ? [] : f.flows.filter((q) => q.kind !== 'income' && Math.abs(q.day - hover) <= 4), end = f.points[f.points.length - 1];
+  return (
+    <div style={{ position: 'relative' }} className="scroll">
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: 560, display: 'block' }} role="img" aria-label={`Projected savings from ${money(vals[0])} today to ${money(end.cash)}. The season plan table lists each trip.`} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W; setHover(Math.round(Math.min(z, Math.max(a, a + ((px - L) / (W - L - R)) * (z - a))))); }} onPointerLeave={() => setHover(null)}>
+        {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#17211c' : '#d7ddd7'} strokeWidth={1} /><text x={L - 8} y={y(t) + 4} fontSize="13" textAnchor="end" fill="#536058">{money(t)}</text></g>)}
+        {months.filter((_, i) => i % every === 0).map((q) => <text key={q} x={x(q)} y={H - 6} fontSize="13" fill="#536058">{MONTHS[ymd(q).m].slice(0, 3)}</text>)}
+        <path d={d} fill="none" stroke="#1f5f8b" strokeWidth="2.5" strokeLinejoin="round" />
+        {f.flows.filter((q) => q.kind === 'event').map((q, i) => { const p = [...f.points].reverse().find((v) => v.day <= q.day)!; return <circle key={i} cx={x(q.day)} cy={y(p.cash)} r={4.5} fill="#1f5f8b" stroke="#f9faf7" strokeWidth={2} />; })}
+        <text x={W - R + 8} y={y(end.cash) + 5} fontSize="15" fontWeight="600" fill="#17211c">{money(end.cash)}</text>
+        {hover !== null && at && <g pointerEvents="none"><line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#536058" /><circle cx={x(hover)} cy={y(at.cash)} r={5} fill="#1f5f8b" stroke="#fff" strokeWidth={2} /></g>}
+      </svg>
+      {hover !== null && at && <div className="note" style={{ position: 'absolute', top: 6, left: `${Math.min(70, Math.max(7, (x(hover) / W) * 100 + 1))}%`, pointerEvents: 'none', background: '#fff' }}><b>{money(at.cash)}</b> <small>{fmtFull(hover)}</small>{near.map((q, i) => <div key={i}><small>{q.label}, {money(q.amt)}</small></div>)}</div>}
+    </div>
+  );
+}

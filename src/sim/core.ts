@@ -1,0 +1,37 @@
+import { K, COST_INDEX } from '../data/constants';
+import { cityOf } from '../data/geo';
+import type { Car, GameState, LedgerCat, Mail } from './types';
+
+export const uid = (g: GameState, p: string) => `${p}${g.nextId++}`;
+
+/** The only function that may change cash. Every movement becomes a ledger line. */
+export function post(g: GameState, cat: LedgerCat, amt: number, memo: string, ref: { entry?: string; car?: string } = {}) {
+  const a = Math.round(amt);
+  if (a === 0) return;
+  g.cash += a;
+  g.ledger.push({ id: g.nextId++, day: g.day, cat, memo, amt: a, bal: g.cash, ...ref });
+}
+export function mail(g: GameState, from: string, subject: string, body: string, tone: Mail['tone'] = 'info') {
+  g.mail.unshift({ id: g.nextId++, day: g.day, from, subject, body, read: false, tone });
+  if (g.mail.length > 160) g.mail.length = 160;
+}
+export const country = (g: GameState) => cityOf(g.home).country;
+export const costIndex = (g: GameState) => COST_INDEX[cityOf(g.home).state] ?? 1;
+export const spendable = (g: GameState) => g.cash + K.creditLimit;
+export const canPay = (g: GameState, amt: number) => spendable(g) >= amt;
+export const car = (g: GameState, id = g.activeCar): Car | undefined => g.cars.find((c) => c.id === id);
+export const disposable = (g: GameState) => g.job.takeHome - g.job.living;
+export class Refusal extends Error {}
+export const refuse = (msg: string): never => { throw new Refusal(msg); };
+/** Garage work and car deals wait until the team is home. */
+export const atHome = (g: GameState) => { if (g.rally) refuse('You are at the rally. The garage can wait until you are home.'); };
+export function pay(g: GameState, cat: LedgerCat, amt: number, memo: string, ref: { entry?: string; car?: string } = {}) {
+  if (!canPay(g, amt)) refuse(`That costs more than your savings and ${K.creditLimit.toLocaleString()} credit line can cover.`);
+  post(g, cat, -amt, memo, ref);
+}
+/** Convert an amount in an event's own currency to US dollars. */
+export const toUsd = (amt: number, c: 'US' | 'CA') => (c === 'CA' ? Math.round(amt / K.cadPerUsd) : amt);
+export const dealFactor = (g: GameState, kind: 'parts' | 'labor' | 'tires') => {
+  const d = g.sponsors.filter((s) => s.kind === kind && s.deal && s.deal.until >= g.day).map((s) => s.deal!.value);
+  return 1 - (d.length ? Math.max(...d) / 100 : 0);
+};

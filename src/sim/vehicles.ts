@@ -1,0 +1,263 @@
+import { CARS, CAR_BY_ID, COMP, COMPS, type CarModel, type CompKey } from '../data/cars';
+import { CITIES, cityOf, crow } from '../data/geo';
+import { K } from '../data/constants';
+import { atHome, car as getCar, dealFactor, mail, pay, post, refuse, uid } from './core';
+import { fmtDay } from './dates';
+import { chance, clamp, int, pick, range } from './rng';
+import type { Car, Comp, GameState, Listing, Method, Tire } from './types';
+
+export const model = (c: Car): CarModel => CAR_BY_ID[c.model];
+export const carName = (c: Car) => `${c.year} ${model(c).name}`;
+
+function comp(g: GameState, cond: number, err: number): Comp {
+  return { cond: clamp(cond, 4, 100), known: clamp(cond + range(g, -err, err), 5, 100), err, quality: 1, miles: 0 };
+}
+export function makeCar(g: GameState, m: CarModel, level: number, spread = 16, err = 18): Car {
+  const comps = Object.fromEntries(COMPS.map((k) => [k, comp(g, level + range(g, -spread, spread) - ((m.weak[k] ?? 1) - 1) * 20, err)])) as Car['comps'];
+  const twist = Math.max(0, Math.round(range(g, -12, 26 - level / 5)));
+  return { id: uid(g, 'car'), model: m.id, year: int(g, m.years[0], m.years[1]), nick: '', comps, twist, totalled: false, hold: false, prep: 0, stageMiles: 0, paid: 0, bought: g.day, shopUntil: 0, readyDay: g.day, history: [], saleListed: null };
+}
+/** Value on the open market, using true condition. */
+export function carValue(c: Car): number {
+  const m = model(c);
+  const avg = COMPS.reduce((s, k) => s + c.comps[k].cond * m.parts[k], 0) / COMPS.reduce((s, k) => s + m.parts[k], 0);
+  if (c.totalled) return Math.round((m.price * 0.16) / 50) * 50;
+  const v = m.price * (0.42 + (avg / 100) * 0.78) * (1 - c.twist * 0.006) * (c.hold ? 0.6 : 1);
+  return Math.round(v / 50) * 50;
+}
+
+const SELLERS = ['is moving across the country', 'bought a newer car', 'is out of rally for a while', 'has a baby due', 'lost the garage', 'is thinning the herd', 'wants to go road racing'];
+export function newListing(g: GameState, m: CarModel): Listing {
+  const level = range(g, 48, 86);
+  const c = makeCar(g, m, level);
+  const home = cityOf(g.home);
+  let place = pick(g, CITIES);
+  for (let i = 0; i < 6; i++) { const p = pick(g, CITIES); if (crow(home.lat, home.lon, p.lat, p.lon) < crow(home.lat, home.lon, place.lat, place.lon)) place = p; if (chance(g, 0.25)) break; }
+  const miles = Math.round(crow(home.lat, home.lon, place.lat, place.lon));
+  const price = Math.round((carValue(c) * range(g, 0.9, 1.16)) / 100) * 100;
+  const how = level > 74 ? 'Fresh and sorted. Drive it to scrutineering.' : level > 60 ? 'Ran its last event without drama. Needs the usual.' : 'Honest project-grade car. Priced to go.';
+  const twistNote = c.twist > 14 ? ' Has had "a small off", straightened.' : '';
+  c.history.push({ day: g.day, text: `Logbook shows ${int(g, 3, 24)} events before you.` });
+  if (c.twist > 14) c.history.push({ day: g.day, text: 'Previous front-end crash repair noted in the logbook.' });
+  return { id: uid(g, 'ad'), car: c, price, city: `${place.name}, ${place.state}`, miles, haul: Math.round(120 + miles * 0.62), blurb: how + twistNote, seller: `Seller ${pick(g, SELLERS)}.`, expires: g.day + int(g, 18, 55), inspected: false };
+}
+export function refreshMarket(g: GameState) {
+  g.market = g.market.filter((l) => l.expires > g.day);
+  for (const m of CARS) if (!g.market.some((l) => l.car.model === m.id)) g.market.push(newListing(g, m));
+  while (g.market.length < 9) g.market.push(newListing(g, pick(g, CARS)));
+  g.market.sort((a, b) => a.price - b.price);
+  g.marketDay = g.day + 14;
+}
+export function inspectListing(g: GameState, id: string) {
+  const l = g.market.find((x) => x.id === id) ?? refuse('That car has been sold.');
+  if (l.inspected) refuse('You already have a report on this one.');
+  pay(g, 'Car purchase', 220, `Pre-purchase inspection, ${carName(l.car)}`);
+  for (const k of COMPS) { const c = l.car.comps[k]; c.err = 4; c.known = clamp(c.cond + range(g, -4, 4)); }
+  l.inspected = true;
+}
+export function buyCar(g: GameState, id: string) {
+  atHome(g);
+  const l = g.market.find((x) => x.id === id) ?? refuse('That car has been sold.');
+  if (g.cars.length >= 3) refuse('You have no room for a fourth car.');
+  pay(g, 'Car purchase', l.price, `${carName(l.car)} from ${l.city}`, { car: l.car.id });
+  post(g, 'Car purchase', -l.haul, `Fetching the ${model(l.car).short}, ${l.miles} miles away`, { car: l.car.id });
+  l.car.paid = l.price; l.car.bought = g.day;
+  l.car.readyDay = g.day + Math.max(2, Math.ceil(l.miles / 450) + 1);
+  l.car.history.push({ day: g.day, text: `Bought for $${l.price.toLocaleString()} in ${l.city}.` });
+  addTires(g, int(g, 4, 6), 'gravel', 'used', null, 0);
+  mail(g, l.seller.replace('Seller ', 'The seller, who ').replace(/\.$/, ''), 'It is yours', `The ${model(l.car).short} should be in your driveway around ${fmtDay(l.car.readyDay)}. I threw in the worn tires that were in the garage.`, 'good');
+  g.cars.push(l.car); g.activeCar = l.car.id;
+  g.market = g.market.filter((x) => x.id !== id);
+  g.milestones.firstCar ??= g.day;
+}
+export const quickOffer = (c: Car) => Math.round((carValue(c) * 0.8) / 50) * 50;
+export function removeCar(g: GameState, id: string) {
+  g.cars = g.cars.filter((c) => c.id !== id);
+  g.tasks = g.tasks.filter((t) => t.car !== id);
+  g.shop = g.shop.filter((s) => s.car !== id);
+  for (const e of g.entries) if (e.car === id) e.car = null;
+  if (g.activeCar === id) g.activeCar = g.cars[0]?.id ?? null;
+}
+export function sellNow(g: GameState, id: string) {
+  atHome(g);
+  const c = getCar(g, id) ?? refuse('No such car.');
+  if (c.shopUntil > g.day) refuse('It is in pieces at the shop. Wait until it comes back.');
+  post(g, 'Car sale', quickOffer(c), `Quick sale, ${carName(c)}`, { car: id });
+  removeCar(g, id);
+}
+export function listForSale(g: GameState, id: string) {
+  atHome(g);
+  const c = getCar(g, id) ?? refuse('No such car.');
+  c.saleListed = c.saleListed ? null : { ask: Math.round((carValue(c) * 1.02) / 50) * 50, until: g.day + int(g, 12, 45) };
+}
+
+/* ---------- Workshop ---------- */
+export const inShop = (g: GameState, c: Car) => c.shopUntil > g.day;
+export interface Quote { method: Method; label: string; cost: number; hours: number; days: number; result: string; disabled?: string }
+export function quotes(g: GameState, c: Car, k: CompKey): Quote[] {
+  const m = model(c), info = COMP[k], base = m.parts[k] * dealFactor(g, 'parts');
+  const slow = 1.45 - g.skills.mechanic / 140;
+  const ch = k === 'chassis';
+  const cap = Math.round(70 + g.skills.mechanic * 0.14 - (1 - Math.min(1, c.comps[k].quality)) * 60);
+  const dead = c.totalled && ch ? 'The shell is finished. It needs a new one.' : undefined;
+  const r50 = (x: number) => Math.max(10, Math.round(x / 5) * 5);
+  const top = Math.round(82 + g.skills.mechanic * 0.15);
+  return [
+    { method: 'service', label: ch ? 'Straighten and weld at home' : 'Service and adjust', cost: r50(base * (ch ? 0.16 : 0.13)), hours: Math.round(info.hours * 0.35 * slow * 2) / 2, days: 0, result: `Up to +16, no higher than ${cap}`, disabled: dead ?? (c.comps[k].known >= cap - 1 ? 'Servicing will not improve it further' : undefined) },
+    { method: 'used', label: ch ? 'Graft in cut sections' : 'Fit used parts', cost: r50(base * 0.42), hours: Math.round(info.hours * slow * 2) / 2, days: Math.round((m.partsDays[0] + m.partsDays[1]) / 2) + 2, result: '55 to 84, luck of the draw', disabled: dead },
+    { method: 'new', label: ch ? 'New sections and seam weld' : 'Fit new parts', cost: r50(base), hours: Math.round(info.hours * slow * 2) / 2, days: m.partsDays[1], result: `About ${top - 6} to ${Math.min(100, top + 4)}`, disabled: dead },
+    { method: 'pro', label: ch ? 'Frame rack and certified welding' : 'Rally shop rebuild', cost: r50(base * 1.1 + info.hours * 0.8 * K.shopRate * dealFactor(g, 'labor')), hours: 0, days: Math.round(7 + info.hours * 0.55), result: ch ? '93 to 99, straightened' : '93 to 99', disabled: dead },
+  ];
+}
+export function orderRepair(g: GameState, carId: string, k: CompKey, method: Method) {
+  atHome(g);
+  const c = getCar(g, carId) ?? refuse('No such car.');
+  const q = quotes(g, c, k).find((x) => x.method === method)!;
+  if (q.disabled) refuse(q.disabled);
+  if (g.tasks.some((t) => t.car === carId && t.comp === k) || g.shop.some((s) => s.car === carId && s.comp === k)) refuse('That job is already under way.');
+  pay(g, 'Repairs', q.cost, `${COMP[k].name}: ${q.label.toLowerCase()}`, { car: carId });
+  if (method === 'pro') {
+    const done = Math.max(g.day, c.readyDay) + q.days;
+    g.shop.push({ id: uid(g, 'shop'), car: carId, comp: k, done });
+    c.shopUntil = Math.max(c.shopUntil, done);
+  } else {
+    const days = method === 'service' ? 0 : int(g, model(c).partsDays[0], model(c).partsDays[1]) + (method === 'used' ? 1 : 0);
+    g.tasks.push({ id: uid(g, 'task'), kind: 'repair', title: `${COMP[k].name}: ${q.label.toLowerCase()}`, hours: q.hours, done: 0, ready: Math.max(g.day, c.readyDay) + days, car: carId, comp: k, method });
+  }
+}
+export function finishRepair(g: GameState, c: Car, k: CompKey, method: Method) {
+  const x = c.comps[k], mech = g.skills.mechanic, was = Math.round(x.known);
+  x.miles = method === 'service' ? x.miles : 0;
+  if (method === 'pro') { x.cond = range(g, 93, 99); x.quality = 1.06; x.known = x.cond; x.err = 2; }
+  else {
+    const botch = method !== 'service' && chance(g, clamp((58 - mech) / 230, 0.015, 0.25));
+    if (method === 'service') { const cap = 70 + mech * 0.14 - (1 - Math.min(1, x.quality)) * 60; x.cond = Math.max(x.cond, Math.min(cap, x.cond + range(g, 9, 16))); x.quality -= 0.035; }
+    if (method === 'used') { x.cond = range(g, 55, 84); x.quality = range(g, 0.82, 0.96); }
+    if (method === 'new') { x.cond = Math.min(100, range(g, 76, 86) + mech * 0.15); x.quality = range(g, 0.9, 1.04); }
+    x.err = method === 'service' ? 7 : 5; x.known = x.cond;
+    if (botch) { x.cond -= range(g, 14, 26); x.quality -= 0.12; }
+    g.skills.mechanic = clamp(mech + (method === 'service' ? 0.25 : 0.7) * (1 - mech / 100) * 1.6);
+  }
+  x.known = clamp(x.known, 5, 100);
+  if (k === 'chassis') {
+    const before = c.twist;
+    if (method === 'pro') c.twist = Math.min(c.twist, int(g, 0, 4));
+    else if (method === 'service') c.twist = Math.round(c.twist + range(g, -4, 8 - mech / 14));
+    else c.twist = Math.round(c.twist * (1 - clamp(mech / 130, 0.1, 0.7)));
+    c.twist = clamp(c.twist, 0, 60);
+    if (c.hold && x.cond >= 60) {
+      c.hold = false;
+      post(g, 'Safety & license', -150, 'Logbook reinspection after structural repair', { car: c.id });
+      mail(g, 'Technical inspector', 'Structural inspection passed', `The ${model(c).short} is cleared to compete again. ${c.twist > 12 ? 'I noted that it is not straight. Expect it to eat tires.' : 'Nice welds.'}`, 'good');
+    } else if (c.hold) mail(g, 'Technical inspector', 'Structural inspection failed', `The repaired shell still is not sound enough. The chassis has to reach 60 before I will sign the logbook.`, 'bad');
+    if (method !== 'pro' && c.twist > before) mail(g, 'Alignment rack', 'It is not quite square', 'The welds are holding, but the measurements moved the wrong way. Tire wear and handling will suffer.', 'bad');
+  }
+  c.history.push({ day: g.day, text: `${COMP[k].name} ${method === 'pro' ? 'rebuilt by a rally shop' : method === 'service' ? 'serviced' : `replaced with ${method} parts`}, ${was} to ${Math.round(x.known)}.` });
+}
+export function addTask(g: GameState, kind: 'inspect' | 'prep' | 'practice' | 'side') {
+  atHome(g);
+  const c = getCar(g);
+  const needsCar = kind === 'inspect' || kind === 'prep';
+  if (needsCar && !c) refuse('You need a car first.');
+  if (g.tasks.some((t) => t.kind === kind)) refuse('That is already on the list.');
+  const def = {
+    inspect: { title: `Full inspection, ${c && model(c).short}`, hours: 4 },
+    prep: { title: `Nut-and-bolt preparation, ${c && model(c).short}`, hours: 9 },
+    practice: { title: 'Pace note and simulator practice', hours: 6 },
+    side: { title: 'Side work for cash', hours: 8 },
+  }[kind];
+  g.tasks.push({ id: uid(g, 'task'), kind, ...def, done: 0, ready: Math.max(g.day, needsCar ? c!.readyDay : g.day), car: needsCar ? c!.id : undefined });
+}
+export function proInspect(g: GameState) {
+  atHome(g);
+  const c = getCar(g) ?? refuse('You need a car first.');
+  if (c.readyDay > g.day) refuse('The car has not arrived yet.');
+  pay(g, 'Repairs', K.proInspection, `Rally shop inspection, ${model(c).short}`, { car: c.id });
+  reveal(g, c, 2);
+}
+export function reveal(g: GameState, c: Car, err: number) {
+  for (const k of COMPS) { const x = c.comps[k]; if (x.err >= err) { x.err = err; x.known = clamp(x.cond + range(g, -err, err)); } }
+}
+export function reshell(g: GameState, id: string) {
+  atHome(g);
+  const c = getCar(g, id) ?? refuse('No such car.');
+  if (g.tasks.some((t) => t.kind === 'reshell')) refuse('You are already building a shell.');
+  pay(g, 'Repairs', model(c).shell, `Caged replacement shell, ${model(c).short}`, { car: id });
+  g.tasks.push({ id: uid(g, 'task'), kind: 'reshell', title: `Move everything into the new shell`, hours: Math.round(130 - g.skills.mechanic * 0.5), done: 0, ready: g.day + int(g, 14, 28), car: id });
+}
+
+/* ---------- Tires and spares ---------- */
+export type TireDeal = 'new' | 'used' | 'winter';
+export const tirePrice = (g: GameState, k: TireDeal) => Math.round(K.tire[k] * (k === 'used' ? 1 : dealFactor(g, 'tires')));
+export function addTires(g: GameState, n: number, kind: Tire['kind'], origin: Tire['origin'], tread: number | null, cost: number, promo = false): Tire[] {
+  const out: Tire[] = [];
+  for (let i = 0; i < n; i++) out.push({ id: uid(g, 't'), kind, origin, tread: Math.round(tread ?? range(g, ...K.tire.takeoffTread)), status: 'ok', bought: g.day, cost, promo });
+  g.tires.push(...out);
+  return out;
+}
+export function buyTires(g: GameState, k: TireDeal, n: number, markup = 1) {
+  if (markup === 1) atHome(g);
+  const p = Math.round(tirePrice(g, k) * markup);
+  pay(g, 'Tires', p * n, `${n} ${k === 'new' ? 'new gravel' : k === 'used' ? 'used gravel' : 'winter'} tire${n > 1 ? 's' : ''}`);
+  // A sponsor discount voids the contingency invoice, as in the real programs.
+  addTires(g, n, k === 'winter' ? 'winter' : 'gravel', k === 'used' ? 'used' : 'new', k === 'used' ? null : 100, p, k === 'new' && dealFactor(g, 'tires') === 1);
+}
+export const tireResale = (t: Tire) => (t.status === 'dead' || t.origin === 'award' ? 0 : Math.round((t.tread / 100) * (t.tread > 95 ? 120 : 65)));
+export function sellTire(g: GameState, id: string) {
+  atHome(g);
+  const t = g.tires.find((x) => x.id === id) ?? refuse('No such tire.');
+  const v = tireResale(t);
+  if (v > 0) post(g, 'Tire sale', v, `Sold a ${t.tread}% ${t.kind} tire`);
+  g.tires = g.tires.filter((x) => x.id !== id);
+}
+export function patchTire(g: GameState, id: string) {
+  atHome(g);
+  const t = g.tires.find((x) => x.id === id) ?? refuse('No such tire.');
+  pay(g, 'Tires', 25, 'Tire repair');
+  if (chance(g, 0.75)) t.status = 'ok'; else { t.status = 'dead'; mail(g, 'Tire shop', 'That one is done', 'The puncture is in the sidewall. We threw it on the pile.', 'bad'); }
+}
+export const sparePrice = (g: GameState, c: Car | undefined, k: CompKey) => Math.round((c ? model(c).parts[k] : 800) * (k === 'chassis' ? 0.06 : k === 'engine' ? 0.14 : 0.36) * dealFactor(g, 'parts') / 5) * 5;
+export function buySpare(g: GameState, k: CompKey) {
+  atHome(g);
+  pay(g, 'Spares', sparePrice(g, getCar(g), k), `Spares: ${COMP[k].spare.toLowerCase()}`);
+  g.spares[k]++;
+}
+export function buyRig(g: GameState) {
+  atHome(g);
+  if (g.rig) refuse('You already own a truck and trailer.');
+  pay(g, 'Tow rig', K.rigPrice, 'Used pickup and open trailer'); g.rig = true;
+}
+export function sellRig(g: GameState) {
+  atHome(g);
+  if (!g.rig) refuse('You do not own a rig.');
+  post(g, 'Tow rig', K.rigResale, 'Sold the pickup and trailer'); g.rig = false;
+  for (const e of g.entries) if (['planned', 'entered'].includes(e.status) && e.transport === 'owned') e.transport = 'rented';
+}
+
+/** Chance that a component causes trouble in the next 100 stage miles at normal pace. */
+export function failChance(c: Car, k: CompKey, cond = c.comps[k].known, rough = 5, aggr = 1): number {
+  const m = model(c);
+  const h = COMP[k].hazard * 2.5 * m.frail * (m.weak[k] ?? 1) * (0.35 + Math.exp((55 - cond) / 13)) * (0.5 + rough * 0.1) * aggr * (1 - c.prep * 0.3);
+  return 1 - Math.exp(-h);
+}
+export function wearRate(c: Car, k: CompKey, e: { rough: number; hot?: number; sand?: number } = { rough: 5 }): number {
+  const m = model(c);
+  const rough = ['suspension', 'steering', 'chassis'].includes(k) ? 0.4 + e.rough * 0.12 : 0.75 + e.rough * 0.05;
+  const heat = k === 'engine' || k === 'cooling' ? 1 + (e.sand ?? 0) * 0.6 + (e.hot ?? 0) * 0.5 : 1;
+  return COMP[k].wear * m.frail * (m.weak[k] ?? 1) * rough * heat / clamp(c.comps[k].quality, 0.5, 1.1) * (k === 'steering' || k === 'suspension' ? 1 + c.twist * 0.008 : 1);
+}
+/** Mean known condition weighted by how much each system matters, 0 to 100. */
+export function readiness(c: Car): number {
+  if (c.totalled || c.hold) return 0;
+  const v = COMPS.map((k) => c.comps[k].known);
+  return Math.round(0.55 * (v.reduce((a, b) => a + b, 0) / v.length) + 0.45 * Math.min(...v));
+}
+export function symptom(k: CompKey, known: number): string {
+  if (known < 35) return COMP[k].low;
+  if (known < 58) return COMP[k].worn;
+  if (known < 78) return 'Used, but behaving';
+  return 'No complaints';
+}
+export function bestTires(g: GameState, kind: 'gravel' | 'winter', n: number, from = g.tires): Tire[] {
+  return from.filter((t) => t.kind === kind && t.status === 'ok' && t.tread > 5).sort((a, b) => b.tread - a.tread).slice(0, n);
+}
