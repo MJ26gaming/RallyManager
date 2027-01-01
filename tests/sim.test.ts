@@ -354,7 +354,7 @@ describe('scenarios and older saves', () => {
     let done = 0, started = 0;
     for (const seed of 'abcdefghijklmnopqrstuvwx') {
       if (done && started > 8 && seed > 'f') break;
-      const g = career({ ...sc.setup, scenario: id, seed }, { car: sc.car!.model, reserve: 300, maxEvents: 6 }, id === 'title' ? 5 : 4);
+      const g = career({ ...sc.setup, scenario: id, seed }, { car: sc.car!.model, build: sc.car!.street ? sc.car!.model : undefined, reserve: 300, maxEvents: 6 }, id === 'title' ? 5 : 4);
       started += g.reports.length; done += Number(g.goal!.done !== null);
       expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash);
     }
@@ -391,8 +391,9 @@ describe('driving several stages at once', () => {
     expect(finished).toBeGreaterThan(0); expect(stopped).toBeGreaterThan(0);
   });
   it('sorts service jobs by need', () => {
-    const g = ready('svc'), r = g.rally!, c = g.cars[0];
-    for (let i = 0; i < 20 && r.phase !== 'service' && r.phase !== 'finish'; i++) { if (r.phase === 'snag') R.resolveSnag(g, R.snagChoices(g)[0].id); else R.drive(g, 'loop'); }
+    // Not every weekend gets as far as service, so look for one that does.
+    const toService = (seed: string) => { const g = ready(seed), r = g.rally!; for (let i = 0; i < 20 && r.phase !== 'service' && r.phase !== 'finish'; i++) { if (r.phase === 'snag') R.resolveSnag(g, R.snagChoices(g)[0].id); else R.drive(g, 'loop'); } return g; };
+    const g = ['svc', 'svc2', 'svc3', 'svc4', 'svc5'].map(toService).find((x) => x.rally!.phase === 'service')!, r = g.rally!, c = g.cars[0];
     expect(r.phase).toBe('service'); g.fatigue = 0; r.limp = { brakes: 2 }; c.comps.engine.known = 40; c.comps.cooling.known = 65;
     r.svc!.tasks = (['engine', 'cooling', 'brakes'] as const).map((k) => ({ id: `fix-${k}`, label: k, kind: 'fix' as const, comp: k, min: 10, spare: true, who: null })).concat([{ id: 'rest', label: 'rest', kind: 'rest', min: 10, spare: false, who: null }] as never);
     expect(R.byNeed(g, 'must').map((t) => t.comp)).toEqual(['brakes', 'engine']); expect(R.byNeed(g, 'should').map((t) => t.comp)).toEqual(['cooling']); expect(R.byNeed(g, 'fine').map((t) => t.id)).toEqual(['rest']);
@@ -401,7 +402,7 @@ describe('driving several stages at once', () => {
 
 describe('coming back, running late and working a rally', () => {
   const two = (seed: string) => {
-    const g = newGame({ ...DEFAULT_SETUP, seed, savings: 90000 }); buyCar(g, g.market.find((l) => l.car.model === 'jetta')!.id); g.cars[0].faults = []; for (const k of COMPS) { g.cars[0].comps[k].cond = g.cars[0].comps[k].known = 85; } buyTires(g, 'new', 8);
+    const g = newGame({ ...DEFAULT_SETUP, seed, savings: 90000 }); buyCar(g, g.market.find((l) => l.car.model === 'jetta')!.id); g.cars[0].faults = []; g.cars[0].readyDay = 0; for (const k of COMPS) { g.cars[0].comps[k].cond = g.cars[0].comps[k].known = 85; } buyTires(g, 'new', 8);
     const ev = EVENTS.find((e) => e.regional.days === 2)!, e = addPlan(g, ev.id, 2027, 'regional'); e.status = 'entered'; g.day = e.depart; startWeekend(g, e); const r = g.rally!; if (!r.codriver.name) R.hireStandIn(g); r.phase = 'loop'; R.presetTires(g, 'best'); R.startLoop(g); return g;
   };
   it('scores missed stages as class best plus 10 minutes, then 7', () => {

@@ -1,3 +1,4 @@
+import { spirit } from './build';
 import { fieldCar, KIN } from '../data/entries';
 import { CLASS_NAME, COMP, COMPS, type ClassKey, type CompKey } from '../data/cars';
 import { K } from '../data/constants';
@@ -39,9 +40,11 @@ export function startProblems(g: GameState, e: Entry): string[] {
   if (!c) return ['You have no car for this entry.'];
   if (c.readyDay > g.day) out.push('The car has not been delivered yet.');
   if (c.shopUntil > g.day) out.push('The car is still at the shop.');
+  if (c.project?.length) out.push('The car is not finished. It is still a street car.');
   if (c.totalled) out.push('The shell is written off.');
   if (c.hold) out.push('The logbook is on hold until the chassis is repaired and inspected.');
   if (g.tasks.some((t) => t.car === c.id && t.kind === 'repair' && t.done > 0 && t.method !== 'service')) out.push('The car is in pieces with a repair half finished.');
+  if (!c.project?.length && g.tasks.some((t) => t.car === c.id && t.kind === 'build' && t.done > 0)) out.push('The car is in pieces with an upgrade half finished.');
   if (g.tasks.some((t) => t.car === c.id && t.kind === 'reshell')) out.push('The car is between shells.');
   if (g.tires.filter((t) => t.status === 'ok' && t.tread > 5).length < 4) out.push('You need at least four usable tires.');
   if (checkTrip(g, e).impossible) out.push(`You cannot reach ${ev.town} in time from here.`);
@@ -270,6 +273,7 @@ export function paceFactors(g: GameState, st: Stage, aggro: Aggro): { label: str
     { label: 'Pace notes', v: (1 - r.notesQ) * 4.2 },
     { label: 'Tires', v: tire },
     { label: 'Car condition', v: cond + c.twist * 0.06 },
+    { label: 'Setup', v: settingPace(r.setup ?? 'std', sk, w, eventOf(entryOf(g)).rough) },
     { label: 'Fatigue', v: Math.max(0, g.fatigue - 25) * 0.05 },
     { label: 'Problems', v: limp },
     { label: 'Novice restrictor', v: needsRestrictor(g, c, eventOf(entryOf(g))) ? NOVICE_PACE : 0 },
@@ -290,8 +294,29 @@ export function incidentRisk(g: GameState, st: Stage, aggro: Aggro): number {
 export function mechRisk(g: GameState, st: Stage, aggro: Aggro, k: CompKey): number {
   const c = rcar(g), m = model(c), ev = eventOf(entryOf(g)), r = g.rally!;
   const heat = (k === 'cooling' || k === 'engine') ? 1 + Math.max(0, r.roadTemp - 72) * 0.02 + (st.surface === 'sand' ? 0.45 : 0) : 1;
-  const h = COMP[k].hazard * 2.5 * m.frail * (m.weak[k] ?? 1) * (0.35 + Math.exp((55 - c.comps[k].cond) / 13)) * (0.5 + ev.rough * 0.1) * AGGRO[aggro].wear * heat * (1 - r.prepBonus * 0.3) * (1.15 - g.skills.sympathy / 330) * (r.limp[k] ? 3 : 1);
+  const h = COMP[k].hazard * 2.5 * m.frail * (m.weak[k] ?? 1) * (0.35 + Math.exp((55 - c.comps[k].cond) / 13)) * (0.5 + ev.rough * 0.1) * AGGRO[aggro].wear * heat * (1 - r.prepBonus * 0.3) * (1.15 - g.skills.sympathy / 330) * (r.limp[k] ? 3 : 1) * setWear(r, k);
   return 1 - Math.exp((-h * st.miles) / 100);
+}
+/* ---------- Setup ---------- */
+export type Setting = 'soft' | 'std' | 'stiff';
+/** Estimates. Soft protects the car and finds grip, stiff is quicker where the road is smooth. */
+export const SETTING: Record<Setting, { name: string; note: string; wear: number; punct: number }> = {
+  soft: { name: 'Soft and tall', note: 'Kind to the car on rough roads', wear: 0.87, punct: 0.88 },
+  std: { name: 'Standard', note: 'Where the last owner left it', wear: 1, punct: 1 },
+  stiff: { name: 'Stiff and low', note: 'Sharp on smooth roads, hard on everything', wear: 1.16, punct: 1.15 },
+};
+/** Percent lost on this surface. Negative is quicker. */
+export function settingPace(s: Setting, sk: Surf | string, w: Surf, rough: number): number {
+  if (s === 'std') return 0;
+  const grip = sk === 'snow' ? 0.5 : w === 'wet' ? 0.3 : 0, road = sk === 'tarmac' ? -0.7 : sk === 'snow' ? 0 : (rough - 4.5) * 0.28;
+  return s === 'stiff' ? road + grip : -road * 0.9 - grip * 0.8 + 0.25;
+}
+const LEGS: CompKey[] = ['suspension', 'steering', 'chassis'];
+const setWear = (r: Rally, k: CompKey) => (LEGS.includes(k) ? SETTING[r.setup ?? 'std'].wear : 1);
+/** What a setting does to this loop: percent off the pace, averaged over its miles and the forecast. */
+export function settingFor(g: GameState, s: Setting): number {
+  const r = g.rally!, ev = eventOf(entryOf(g)), st = loopStages(r).filter((x) => x.n > r.next), miles = st.reduce((a, x) => a + x.miles, 0) || 1;
+  return st.reduce((a, x) => a + (Object.entries(r.forecast[x.loop]) as [Surf, number][]).reduce((b, [w, p]) => b + (p / 100) * settingPace(s, surfKey(x, w), w, ev.rough), 0) * x.miles, 0) / miles;
 }
 /** Percent off the pace with the small restrictor fitted. An estimate. */
 const NOVICE_PACE = 2.2;
@@ -332,7 +357,7 @@ export function runStage(g: GameState, aggro: Aggro) {
   // Wear on the car and tires.
   const symp = 1.12 - g.skills.sympathy / 420;
   for (const k of COMPS) {
-    const x = c.comps[k], d = (wearRate(c, k, { rough: ev.rough, sand: st.surface === 'sand' ? 1 : 0, hot: Math.max(0, r.roadTemp - 75) / 30 }) * st.miles / 100) * A.wear * symp * range(g, 0.7, 1.35);
+    const x = c.comps[k], d = (wearRate(c, k, { rough: ev.rough, sand: st.surface === 'sand' ? 1 : 0, hot: Math.max(0, r.roadTemp - 75) / 30 }) * st.miles / 100) * A.wear * symp * setWear(r, k) * range(g, 0.7, 1.35);
     x.cond = clamp(x.cond - d); x.known = clamp(x.known - d * range(g, 0.7, 1.1), 5, 100); x.err = Math.min(22, x.err + d * 0.32); x.miles += st.miles;
   }
   c.stageMiles += st.miles;
@@ -368,7 +393,7 @@ export function runStage(g: GameState, aggro: Aggro) {
 
   // Punctures.
   const treadMin = Math.min(...mounted.map((t) => t.tread));
-  const pun = 1 - Math.exp(-(st.miles / 100) * brandPunct(mounted) * (sk === 'snow' ? 0.035 : 0.15) * (ev.rough / 5) ** 1.3 * (treadMin < 15 ? 3 : treadMin < 35 ? 1.7 : 1) * Math.sqrt(A.risk));
+  const pun = 1 - Math.exp(-(st.miles / 100) * brandPunct(mounted) * SETTING[r.setup ?? 'std'].punct * (sk === 'snow' ? 0.035 : 0.15) * (ev.rough / 5) ** 1.3 * (treadMin < 15 ? 3 : treadMin < 35 ? 1.7 : 1) * Math.sqrt(A.risk));
   let snag: Rally['snag'] = null;
   if (chance(g, pun)) {
     const t = [...mounted].sort((a, b) => a.tread - b.tread)[chance(g, 0.6) ? 0 : 1];
@@ -703,6 +728,7 @@ export function buildReport(g: GameState): EventReport {
 
   // Reputation, sponsors, relationships.
   let rep = result === 'finished' ? 2.2 + (pos <= 3 && cls.length >= 4 ? 4 - pos : 0) + (e.level === 'national' ? 1.5 : 0) : result === 'dns' ? -0.5 : result === 'dq' ? 0 : 0.6;
+  if (result === 'finished') rep += (model(c).fan ?? 0) * 0.6 + (c.built ? 0.3 : 0);
   rep *= 1 - g.rep / 130; g.rep = clamp(g.rep + rep);
   for (const s of g.sponsors) if (s.deal) s.deal.events++;
   for (const id of [...r.crew, r.codriver.id]) {
@@ -721,6 +747,7 @@ export function buildReport(g: GameState): EventReport {
   const skills: EventReport['skills'] = {};
   for (const k of Object.keys(g.skills) as Skill[]) { const d = g.skills[k] - r.skillsBefore[k]; if (Math.abs(d) > 0.05) skills[k] = Math.round(d * 10) / 10; }
   if (result === 'finished') { g.milestones.finish ??= g.day; if (pos <= 3 && cls.length >= 4) g.milestones.podium ??= g.day; if (pos === 1 && cls.length >= 4) g.milestones.win ??= g.day; if (e.level === 'national') g.milestones.national ??= g.day; if (ev.country !== country(g)) g.milestones.abroad ??= g.day; }
+  if (result === 'finished') spirit(g, c, ev.name);
   const rep_: EventReport = {
     id: uid(g, 'rep'), entry: e.id, event: ev.id, name: ev.name, start: e.start, season: e.season, level: e.level, cls: k, carName: carName(c), car: c.id, codriver: r.codriver.name, crew: r.crew.map((id) => personOf(g, id)!.name),
     result, why: r.out?.why ?? '', pos: result === 'finished' ? pos : 0, of: cls.length, overall: result === 'finished' ? overall : 0, overallOf: all.length, time: r.total + r.penalties, penalties: r.penalties,

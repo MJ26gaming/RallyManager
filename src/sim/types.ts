@@ -1,3 +1,4 @@
+import type { StepId, UpId } from '../data/builds';
 import type { ClassKey, CompKey } from '../data/cars';
 import type { Lodging, Transport } from '../data/constants';
 import type { Cat, ChampId } from '../data/championships';
@@ -11,11 +12,19 @@ import type { GoalId } from '../data/scenarios';
 export type LedgerCat =
   | 'Opening balance' | 'Paycheck' | 'Living' | 'Unpaid leave' | 'Side work' | 'Bonus' | 'Household' | 'Interest' | 'Sponsor' | 'Car sale' | 'Tire sale'
   | 'Car purchase' | 'Tow rig' | 'Safety & license' | 'Entry fee' | 'Refund' | 'Towing' | 'Lodging' | 'Food' | 'Rally fuel' | 'Crew'
-  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical' | 'Media' | 'Workshop';
+  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical' | 'Media' | 'Workshop' | 'Build';
 export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; amt: number; bal: number; entry?: string; car?: string }
 
 export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
 export interface Car {
+  /** Build steps still to do. While any are left it is a street car. */
+  project?: StepId[];
+  /** You turned it into a rally car yourself. */
+  built?: boolean;
+  /** Rattle can color. */
+  paint?: string;
+  /** Legal upgrades fitted, and the engine swap if there is one. */
+  kit?: UpId[]; swap?: string;
   /** Light pod for night stages. */
   lights?: boolean;
   /** Owns the small restrictor for restricted drivers. */
@@ -49,7 +58,7 @@ export interface Entry {
   media?: { offers: { kind: MediaKind; who: string; price: number; pitch: string }[]; book: MediaKind | null };
 }
 export interface Task {
-  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply';
+  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply' | 'build';
   title: string; hours: number; done: number; ready: number; car?: string; comp?: CompKey; method?: Method; ref?: string;
 }
 export type Method = 'service' | 'used' | 'new' | 'pro';
@@ -103,6 +112,8 @@ export interface Rally {
   out: null | { result: EventReport['result']; why: string }; late: boolean; promo: boolean; ptoUsed: number; techIssues: string[]; mustFix?: FaultId[]; nightUsed?: number; pleaded?: boolean; cls?: ClassKey; prepBonus: number;
   /** Where the last run of stages began, and why it stopped. */
   ranFrom?: number; why?: string;
+  /** Springs and dampers for this loop. */
+  setup?: 'soft' | 'std' | 'stiff';
   /** Minutes late on this leg, and whether an overnight return has been tried. */
   lateMin?: number; rejoined?: boolean; broke?: CompKey;
 }
@@ -116,6 +127,8 @@ export interface GameState {
   skills: Record<Skill, number>; fatigue: number; effort: 'light' | 'steady' | 'allin'; rep: number;
   gear: boolean; licenses: Record<string, number>; rig: boolean; borrows: number[];
   cars: Car[]; activeCar: string | null; tires: Tire[]; spares: Record<CompKey, number>; market: Listing[]; marketDay: number;
+  /** Street cars worth building. */
+  finds?: Listing[];
   people: Person[]; entries: Entry[]; tasks: Task[]; shop: ShopJob[]; sponsors: Sponsor[]; training: Training[]; trainingLog: { day: number; text: string }[];
   promoYear: number; mail: Mail[]; decisions: Decision[]; rally: Rally | null; reports: EventReport[]; rivals: Rival[]; milestones: Record<string, number>;
   seasons: { year: number; cash: number; events: number; finishes: number; spend: number; miles: number; best: string }[]; over: string | null;

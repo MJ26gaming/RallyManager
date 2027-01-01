@@ -1,6 +1,8 @@
 import { CARS, CAR_BY_ID, COMP, COMPS, type CarModel, type CompKey } from '../data/cars';
 import { CITIES, cityOf, crow } from '../data/geo';
 import { COMMON, KIN } from '../data/entries';
+import { DONOR, STEPS, SWAP_BY_ID, swapFor, UP, UPS, type Upgrade } from '../data/builds';
+import type { FaultId } from '../data/faults';
 import { K } from '../data/constants';
 import { brand, type BrandId } from '../data/tires';
 import { brandOf, brandPrice } from './tires';
@@ -11,7 +13,24 @@ import { expose, usedFaults } from './tech';
 import { chance, clamp, hash, int, pick, range } from './rng';
 import type { Car, Comp, GameState, Listing, Method, Tire } from './types';
 
-export const model = (c: Car): CarModel => CAR_BY_ID[c.model];
+type Pace = CarModel['pace'];
+/** What a part is worth on this car. A quick car has less left to find. */
+export const paceGain = (base: CarModel, p: Partial<Pace>): Partial<Pace> => Object.fromEntries((Object.keys(p) as (keyof Pace)[]).map((k) => [k, p[k]! < 0 ? Math.round(p[k]! * clamp(base.pace[k] / 14, 0.45, 1.1) * 10) / 10 : p[k]!]));
+const made = new Map<string, CarModel>();
+/** The car as it stands, with its swap and upgrades. */
+export function model(c: Pick<Car, 'model' | 'swap' | 'kit'>): CarModel {
+  const base = CAR_BY_ID[c.model]; if (!c.swap && !c.kit?.length) return base;
+  const key = `${c.model}|${c.swap ?? ''}|${(c.kit ?? []).join()}`, old = made.get(key); if (old) return old;
+  const m: CarModel = { ...base, pace: { ...base.pace }, weak: { ...base.weak }, parts: { ...base.parts } };
+  const mix = (raw: Partial<Pace>, weak: CarModel['weak'] = {}) => { const pace = paceGain(base, raw); for (const k of Object.keys(pace) as (keyof CarModel['pace'])[]) m.pace[k] = Math.round((m.pace[k] + pace[k]!) * 10) / 10; for (const k of Object.keys(weak) as CompKey[]) m.weak[k] = (m.weak[k] ?? 1) * weak[k]!; };
+  const s = c.swap ? SWAP_BY_ID[c.swap] : undefined;
+  if (s) { mix(s.pace, s.weak); m.cls = s.cls[m.cls] ?? m.cls; m.engine = s.engine; m.short = s.short(base); m.frail *= s.frail; m.stageMpg *= s.mpg; m.tireWear *= s.tire; m.parts.engine = s.part; m.fan = (m.fan ?? 0) + s.fan; m.price += s.cost * 0.5; }
+  for (const id of c.kit ?? []) { mix(UP[id].pace, UP[id].weak); m.price += upPrice(base, UP[id]) * 0.5; }
+  made.set(key, m); return m;
+}
+const CHEAP: Partial<Record<CompKey, number>> = { suspension: 900, drivetrain: 650, engine: 1100, brakes: 260, cooling: 220 };
+/** List price of an upgrade for this car. */
+export const upPrice = (base: CarModel, u: Upgrade) => Math.round((u.cost * clamp(Math.sqrt(base.parts[u.scale] / CHEAP[u.scale]!), 0.8, 2.2)) / 10) * 10;
 export const carName = (c: Car) => `${c.year} ${model(c).name}`;
 
 function comp(g: GameState, cond: number, err: number): Comp {
@@ -27,7 +46,9 @@ export function carValue(c: Car): number {
   const m = model(c);
   const avg = COMPS.reduce((s, k) => s + c.comps[k].cond * m.parts[k], 0) / COMPS.reduce((s, k) => s + m.parts[k], 0);
   if (c.totalled) return Math.round((m.price * 0.16) / 50) * 50;
-  const v = m.price * (0.42 + (avg / 100) * 0.78) * (1 - c.twist * 0.006) * (c.hold ? 0.6 : 1);
+  if (c.project?.length) { const d = DONOR[c.model].price; return Math.round((d * 0.85 + (m.price - d) * 0.5 * (1 - c.project.length / STEPS.length)) / 50) * 50; }
+  // Nobody trusts a home-built car until it has finished something.
+  const v = m.price * (c.built && c.stageMiles < 100 ? 0.85 : 1) * (0.42 + (avg / 100) * 0.78) * (1 - c.twist * 0.006) * (c.hold ? 0.6 : 1);
   return Math.round(v / 50) * 50;
 }
 
@@ -40,22 +61,54 @@ export function newListing(g: GameState, m: CarModel): Listing {
   for (let i = 0; i < 6; i++) { const p = pick(g, CITIES); if (crow(home.lat, home.lon, p.lat, p.lon) < crow(home.lat, home.lon, place.lat, place.lon)) place = p; if (chance(g, 0.25)) break; }
   const miles = Math.round(crow(home.lat, home.lon, place.lat, place.lon));
   c.faults = usedFaults(g, c, level); if (chance(g, level > 74 ? 0.85 : 0.5)) c.cert = yearOf(g.day);
+  for (const u of UPS) if (u.fits(m) && chance(g, level > 74 ? 0.16 : 0.07)) (c.kit ??= []).push(u.id);
+  const sw = swapFor(m.id); if (sw && chance(g, m.odd ? 0.18 : 0.05)) c.swap = sw.id;
   const price = Math.round((carValue(c) * range(g, 0.9, 1.16) * (c.cert ? 1 : 0.94)) / 100) * 100;
   const how = level > 74 ? 'Fresh and sorted. Drive it to scrutineering.' : level > 60 ? 'Ran its last event without drama. Needs the usual.' : 'Honest project-grade car. Priced to go.';
   const twistNote = c.twist > 14 ? ' Has had "a small off", straightened.' : '';
   c.history.push({ day: g.day, text: `Logbook shows ${int(g, 3, 24)} events before you.` });
   if (c.twist > 14) c.history.push({ day: g.day, text: 'Previous front-end crash repair noted in the logbook.' });
-  return { id: uid(g, 'ad'), car: c, price, city: `${place.name}, ${place.state}`, miles, haul: Math.round(120 + miles * 0.62), blurb: how + twistNote, seller: `Seller ${pick(g, SELLERS)}.`, expires: g.day + int(g, 18, 55), inspected: false };
+  return { id: uid(g, 'ad'), car: c, price, city: `${place.name}, ${place.state}`, miles, haul: Math.round(120 + miles * 0.62), blurb: how + twistNote + (c.swap ? ` ${SWAP_BY_ID[c.swap].name}, and yes, it is loud.` : ''), seller: `Seller ${pick(g, SELLERS)}.`, expires: g.day + int(g, 18, 55), inspected: false };
 }
 export function refreshMarket(g: GameState) {
   g.market = g.market.filter((l) => l.expires > g.day);
-  for (const m of CARS) if (!m.rare && !g.market.some((l) => l.car.model === m.id)) g.market.push(newListing(g, m));
-  while (g.market.length < 12) { const rare = chance(g, 0.3); g.market.push(newListing(g, pick(g, CARS.filter((m) => !!m.rare === rare)))); }
+  refreshFinds(g);
+  for (const m of CARS) if (!m.rare && !m.odd && !g.market.some((l) => l.car.model === m.id)) g.market.push(newListing(g, m));
+  while (g.market.length < 12) { const rare = chance(g, 0.3); g.market.push(newListing(g, pick(g, CARS.filter((m) => !!(m.rare || m.odd) === rare)))); }
   g.market.sort((a, b) => a.price - b.price);
   g.marketDay = g.day + 14;
 }
+/** Street cars: police auctions, estate sales and things behind barns. */
+export function refreshFinds(g: GameState) {
+  g.finds = (g.finds ?? []).filter((l) => l.expires > g.day);
+  const home = cityOf(g.home), odd = CARS.filter((m) => m.odd), plain = CARS.filter((m) => DONOR[m.id] && !m.odd);
+  const near = CITIES.map((p) => ({ p, d: crow(home.lat, home.lon, p.lat, p.lon) })).sort((a, b) => a.d - b.d).slice(0, 14);
+  for (let i = 0; i < 20 && g.finds.filter((l) => l.car.project?.length === STEPS.length).length < 6; i++) {
+    const m = pick(g, g.finds.filter((l) => CAR_BY_ID[l.car.model].odd).length < 4 ? odd : plain); if (g.finds.some((l) => l.car.model === m.id && l.car.project?.length === STEPS.length)) continue;
+    const c = makeCar(g, m, range(g, 42, 70)), d = DONOR[m.id]; c.twist = 0; c.project = STEPS.map((s) => s.id);
+    c.history.push({ day: g.day, text: 'A street car, with a plate and a cup holder.' });
+    const at = pick(g, near), miles = Math.max(6, Math.round(at.d));
+    g.finds.push({ id: uid(g, 'find'), car: c, price: Math.round((d.price * range(g, 0.75, 1.25)) / 50) * 50, city: `${at.p.name}, ${at.p.state}`, miles, haul: Math.round(60 + miles * 0.5), blurb: pick(g, d.from), seller: 'Street car, sold as it sits.', expires: g.day + int(g, 20, 60), inspected: false });
+  }
+  // One car somebody gave up on, and one that somebody hit a tree with.
+  const at = () => { const p = pick(g, near), miles = Math.max(6, Math.round(p.d)); return { city: `${p.p.name}, ${p.p.state}`, miles, haul: Math.round(60 + miles * 0.5) }; };
+  if (!g.finds.some((l) => l.car.project && l.car.project.length < STEPS.length)) {
+    const m = pick(g, CARS.filter((x) => DONOR[x.id])), c = makeCar(g, m, range(g, 45, 75)), n = int(g, 2, 4); c.twist = int(g, 0, 8);
+    c.project = STEPS.slice(n).map((s) => s.id); c.comps.chassis.cond = Math.max(c.comps.chassis.cond, 64);
+    c.faults = ([['cage', 0.35], ['firewall', 0.4], ['brace', 0.3], ...(n > 2 ? [['belts', 0.5], ['ext', 0.5]] : [])] as [FaultId, number][]).filter(([, p]) => chance(g, p)).map(([id]) => ({ id, known: false }));
+    const d = DONOR[m.id].price;
+    g.finds.push({ id: uid(g, 'find'), car: c, price: Math.round((d * 0.7 + (m.price - d) * 0.14 * n) * range(g, 0.85, 1.15) / 50) * 50, ...at(), blurb: pick(g, ['90% done, 90% to go.', 'Lost interest. Lost the bolts too, but they are in a coffee can.', 'I know what I have. I also know what my spouse said.', 'Started in 2019. Life happened.']), seller: 'Unfinished project.', expires: g.day + int(g, 25, 70), inspected: false });
+  }
+  if (!g.finds.some((l) => l.car.totalled)) {
+    const m = pick(g, CARS.filter((x) => !x.rare)), c = makeCar(g, m, range(g, 50, 82)); c.totalled = true; c.hold = true; c.twist = 60; c.comps.chassis.cond = 3; c.comps.chassis.known = 5; c.comps.chassis.err = 0;
+    const whole = m.price * (0.42 + 0.66 * 0.78);
+    g.finds.push({ id: uid(g, 'find'), car: c, price: Math.round(Math.max(m.price * 0.14, whole * 0.85 - m.shell - 1900) * range(g, 0.9, 1.15) / 50) * 50, ...at(), blurb: pick(g, ['Everything behind the windshield is perfect.', 'The tree is fine.', 'Both of us walked away. I am not walking back.', 'Ran great until the last quarter second.']), seller: 'Crashed rally car. The shell is finished, the running gear is not.', expires: g.day + int(g, 20, 60), inspected: false });
+  }
+  g.finds.sort((a, b) => a.price - b.price);
+}
+const advert = (g: GameState, id: string) => [...g.market, ...(g.finds ?? [])].find((x) => x.id === id) ?? refuse('That car has been sold.');
 export function inspectListing(g: GameState, id: string) {
-  const l = g.market.find((x) => x.id === id) ?? refuse('That car has been sold.');
+  const l = advert(g, id);
   if (l.inspected) refuse('You already have a report on this one.');
   pay(g, 'Car purchase', 220, `Pre-purchase inspection, ${carName(l.car)}`);
   for (const k of COMPS) { const c = l.car.comps[k]; c.err = 4; c.known = clamp(c.cond + range(g, -4, 4)); }
@@ -63,17 +116,19 @@ export function inspectListing(g: GameState, id: string) {
 }
 export function buyCar(g: GameState, id: string) {
   atHome(g);
-  const l = g.market.find((x) => x.id === id) ?? refuse('That car has been sold.');
+  const l = advert(g, id);
   if (g.cars.length >= where(g).cars) refuse(`There is only room for ${where(g).cars === 1 ? 'one car' : `${where(g).cars} cars`} where you work.`);
   pay(g, 'Car purchase', l.price, `${carName(l.car)} from ${l.city}`, { car: l.car.id });
   post(g, 'Car purchase', -l.haul, `Fetching the ${model(l.car).short}, ${l.miles} miles away`, { car: l.car.id });
   l.car.paid = l.price; l.car.bought = g.day;
   l.car.readyDay = g.day + Math.max(2, Math.ceil(l.miles / 450) + 1);
   l.car.history.push({ day: g.day, text: `Bought for $${l.price.toLocaleString()} in ${l.city}.` });
-  addTires(g, int(g, 4, 6), 'gravel', 'used', null, 0);
-  mail(g, l.seller.replace('Seller ', 'The seller, who ').replace(/\.$/, ''), 'It is yours', `The ${model(l.car).short} should be in your driveway around ${fmtDay(l.car.readyDay)}. I threw in the worn tires that were in the garage.`, 'good');
+  if (!l.car.project && !l.car.totalled) addTires(g, int(g, 4, 6), 'gravel', 'used', null, 0);
+  if (l.car.totalled) mail(g, 'The seller', 'Bring a big trailer', `The ${model(l.car).short} should be in your driveway around ${fmtDay(l.car.readyDay)}. The glass is mostly in the footwells.`, 'good');
+  else if (l.car.project) mail(g, 'The seller', 'No refunds', `The ${model(l.car).short} should be in your driveway around ${fmtDay(l.car.readyDay)}. You are going to do what with it?`, 'good');
+  else mail(g, l.seller.replace('Seller ', 'The seller, who ').replace(/\.$/, ''), 'It is yours', `The ${model(l.car).short} should be in your driveway around ${fmtDay(l.car.readyDay)}. I threw in the worn tires that were in the garage.`, 'good');
   g.cars.push(l.car); g.activeCar = l.car.id;
-  g.market = g.market.filter((x) => x.id !== id);
+  g.market = g.market.filter((x) => x.id !== id); g.finds = g.finds?.filter((x) => x.id !== id);
   g.milestones.firstCar ??= g.day;
 }
 export const quickOffer = (c: Car) => Math.round((carValue(c) * 0.8) / 50) * 50;
@@ -256,7 +311,7 @@ export function wearRate(c: Car, k: CompKey, e: { rough: number; hot?: number; s
 }
 /** Mean known condition weighted by how much each system matters, 0 to 100. */
 export function readiness(c: Car): number {
-  if (c.totalled || c.hold) return 0;
+  if (c.totalled || c.hold || c.project?.length) return 0;
   const v = COMPS.map((k) => c.comps[k].known);
   return Math.round(0.55 * (v.reduce((a, b) => a + b, 0) / v.length) + 0.45 * Math.min(...v));
 }

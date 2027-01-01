@@ -91,4 +91,18 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | Checking the light bar before night stages | [Frog Racing](https://sites.google.com/site/lefrogracing/tech/rally-service-crew) |
 | Hot brakes, failed scrutineering and finishing just ahead of sweep on a first rally | [DirtFish](https://dirtfish.com/?p=32099) |
 
+## Builds
+
+| In the game | Source |
+|---|---|
+| Limited cars may take an engine from the same model range, free cams, any gearbox and a limited-slip diff. Anything further runs in Open | RTR 4.4.15, 4.4.17, 4.6.10 and 4.6.11 |
+| Naturally Aspirated 4WD is an open class, so a bigger engine without a turbo stays in it | RTR 4.1 and 4.3 |
+| Mustangs, Neons, a Camaro, a Geo Metro, a Colorado pickup, 240SXs, Volvo 940s and a V8 Chevrolet Sonic in the field | The same 2026 results as the entry lists. The Crown Victoria and the Outback were not in them |
+| A V8 in a small hatchback is a real thing people rally | [LSX Magazine](https://www.lsxmag.com/?p=1052215), [Car Throttle](https://carthrottle.com/news/ls-v8-chevrolet-sonic-brilliant-rally-madness?page=0) |
+| A 1988 Mustang among the unusual cars at a national rally | [DirtFish](https://dirtfish.com/rally/ara/the-unique-cars-that-turned-up-for-aras-show-me-rally/) |
+| A first build costs roughly $10,000 to $20,000 | [Flow Racers](https://flowracers.com/blog/cost-to-build-a-rally-car/), [NASA Rally Sport](https://nasarallysport.com/main/node/791) |
+| A cage costs $2,500 to $4,000 in one guide. The game charges $4,600 from a shop and $1,450 in tube if you weld it | [OK.com](https://us.ok.com/ask/is-it-cheaper-to-build-or-buy-a-race-car/), a weak source seen only as a search summary |
+
+Build hours, upgrade gains, swap prices, auction prices and spirit awards are estimates or invented.
+
 The lateness count is simplified: it covers service, and roadside repairs beyond ten minutes.

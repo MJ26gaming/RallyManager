@@ -146,6 +146,10 @@ function Recce({ g }: { g: GameState }) {
     </Panel>
   );
 }
+function setWords(g: GameState) {
+  const k = g.rally!.setup ?? 'std', p = R.settingFor(g, k), w = Math.round((R.SETTING[k].wear - 1) * 100); if (k === 'std') return 'No gain and no loss.';
+  return `${Math.abs(p).toFixed(1)}% ${p < 0 ? 'quicker' : 'slower'} on these stages, if the forecast holds, with ${Math.abs(w)}% ${w < 0 ? 'less' : 'more'} suspension and axle wear and ${w < 0 ? 'fewer' : 'more'} punctures.`;
+}
 function LoopSetup({ g }: { g: GameState }) {
   const r = g.rally!, loop = R.loopOf(r), st = R.loopStages(r), pool = R.takenTires(g).filter((t) => t.status === 'ok').sort((a, b) => a.kind.localeCompare(b.kind) || b.tread - a.tread), miles = st.reduce((s, x) => s + x.miles, 0), winter = eventOf(R.entryOf(g)).surface.snow > 0.5;
   return (
@@ -155,6 +159,8 @@ function LoopSetup({ g }: { g: GameState }) {
       <div className="tires">{pool.map((t) => { const on = r.mounted.includes(t.id), sp = r.carried.includes(t.id); return <div key={t.id} className="tight"><TireCard t={t} cls={on ? 'on' : sp ? 'spare' : ''} onClick={() => act((s) => R.mountTire(s, t.id))}><span>{on ? 'On the car' : sp ? 'Spare' : 'In the van'}</span></TireCard>{!on && <button type="button" className="small" onClick={() => act((s) => R.carryTire(s, t.id))}>{sp ? 'Leave behind' : 'Carry as spare'}</button>}</div>; })}</div>
       <div className="row sb"><span>{r.mounted.length} fitted, {r.carried.length} of 2 spares. {winter && r.mounted.some((id) => g.tires.find((t) => t.id === id)?.kind !== 'winter') && <b className="neg">Gravel tires on snow are dangerous.</b>}</span><span className="row"><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, 'used'))}>Buy used, {money(K.tire.used * 1.12)}</button><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, winter ? 'winter' : 'new'))}>Buy {winter ? 'winter' : `new ${brand(atRally(g)).name}`}, {money(tirePrice(g, winter ? 'winter' : 'new', atRally(g)) * 1.12)}</button></span></div>
       {!winter && <small>{matched(g, r.mounted) ? `Four matching ${brand(matched(g, r.mounted)!.id).name} tires${matched(g, r.mounted)!.ok ? ', all with invoices' : ', but not all with a usable invoice'}.` : 'Mixed tires. No maker pays contingency on those.'}</small>}
+      <div className="row sb"><h3>Springs and dampers</h3><Seg label="Setup" value={r.setup ?? 'std'} options={(Object.keys(R.SETTING) as R.Setting[]).map((id) => ({ id, label: R.SETTING[id].name }))} onChange={(v) => act((s) => { s.rally!.setup = v; })} /></div>
+      <small>{R.SETTING[r.setup ?? 'std'].note}. {setWords(g)}</small>
       <h3>Plan for this loop</h3><AggroPick g={g} />
       <Go g={g} off={r.mounted.length !== 4} />
     </Panel></>

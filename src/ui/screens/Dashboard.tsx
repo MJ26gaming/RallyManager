@@ -20,6 +20,7 @@ export function outstanding(g: GameState): Todo[] {
   const out: Todo[] = [], c = car(g);
   if (!c) out.push({ text: 'Buy a rally car', to: 'garage' });
   else if (c.totalled) out.push({ text: 'The shell is written off. Replace it or sell it', to: 'garage', urgent: true });
+  else if (c.project?.length) { if (!g.tasks.some((t) => t.kind === 'build' && t.car === c.id)) out.push({ text: 'Start the next step of your build', to: 'garage' }); }
   else if (c.hold) out.push({ text: 'Repair the chassis so the logbook can be signed', to: 'garage', urgent: true });
   for (const e of g.entries.filter((x) => x.status === 'planned' || x.status === 'entered')) {
     const ev = eventOf(e), dl = deadlines(ev, e.start), left = e.depart - g.day;
@@ -30,7 +31,7 @@ export function outstanding(g: GameState): Todo[] {
     }
   }
   const next = g.entries.find((e) => e.status === 'entered');
-  if (next && c && !c.totalled) {
+  if (next && c && !c.totalled && !c.project?.length) {
     const kind = eventOf(next).surface.snow > 0.5 ? 'winter' : 'gravel', n = bestTires(g, kind, 8).filter((t) => t.tread > 30).length;
     if (n < 6) out.push({ text: `Only ${n} good ${kind} tires for ${eventOf(next).name}`, to: 'garage', urgent: n < 4 });
     const weak = COMPS.filter((k) => c.comps[k].known < 40);

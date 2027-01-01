@@ -146,3 +146,5 @@ dialog { border: 0; border-radius: 8px; padding: 0; width: min(620px, calc(100vw
   .month .wd { padding: 4px 2px; text-align: center; font-size: 12px; } .day { min-height: 54px; padding: 3px; font-size: 12px; overflow: hidden; } .day .tag:not(.due) { font-size: 0; height: 13px; padding: 0; } .day .tag.due { font-size: 0; height: 8px; background: var(--red); border-radius: 4px; width: 8px; }
 }
 @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .25s; } }
+@media (max-width: 360px) { .top dl div { padding-inline: 5px; gap: 4px; } }
+.swatch { width: 40px; height: 40px; padding: 0; border: 1px solid var(--line2); } .swatch[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 1px; opacity: 1; }

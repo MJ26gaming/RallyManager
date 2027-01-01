@@ -51,6 +51,10 @@ export interface CarModel {
   partsDays: [number, number];
   /** Only listed for sale now and then. */
   rare?: boolean;
+  /** Nobody sells these finished very often. You find a street one and build it. */
+  odd?: boolean;
+  /** How much a crowd likes to see it. */
+  fan?: number;
   blurb: string;
 }
 
@@ -126,6 +130,54 @@ export const CARS: CarModel[] = [
     pace: { gravel: 7.2, tarmac: 5, snow: 8.5, sand: 9 }, frail: 0.9, weak: { engine: 1.3, drivetrain: 1.15 },
     parts: { engine: 21000, drivetrain: 11500, suspension: 9800, brakes: 2600, cooling: 1400, steering: 2100, chassis: 9000 }, shell: 24000, stageMpg: 5.5, tireWear: 1.35, partsDays: [8, 21], rare: true,
     blurb: 'A factory-built race car with a parts catalogue and a payment plan. Embarrasses turbo Subarus driven badly.',
+  },
+  {
+    id: 'crownvic', name: 'Ford Crown Victoria Police Interceptor', short: 'Crown Vic', years: [2003, 2011], cls: 'L2WD', drive: 'RWD', engine: '4.6L V8', price: 9000, odd: true, fan: 1.5,
+    pace: { gravel: 15.6, tarmac: 15.8, snow: 19, sand: 15.4 }, frail: 0.78, weak: { brakes: 1.35, suspension: 1.1, engine: 0.75 },
+    parts: { engine: 1200, drivetrain: 750, suspension: 950, brakes: 380, cooling: 260, steering: 330, chassis: 1500 }, shell: 2600, stageMpg: 5.2, tireWear: 1.3, partsDays: [1, 4],
+    blurb: 'Two tons, a full frame and a V8 that was built to idle for a decade. It slides like a parade float and never breaks. Spectators wave. Some of them slow down.',
+  },
+  {
+    id: 'mustang', name: 'Ford Mustang 5.0', short: 'Mustang', years: [1987, 1993], cls: 'O2WD', drive: 'RWD', engine: '5.0L V8', price: 12500, odd: true, fan: 1,
+    pace: { gravel: 13.1, tarmac: 11.8, snow: 19, sand: 13.2 }, frail: 0.97, weak: { chassis: 1.35, drivetrain: 1.1, engine: 0.85 },
+    parts: { engine: 1700, drivetrain: 950, suspension: 1250, brakes: 360, cooling: 280, steering: 360, chassis: 1700 }, shell: 3600, stageMpg: 5.6, tireWear: 1.28, partsDays: [1, 5],
+    blurb: 'A live axle, a loud V8 and a shell with the stiffness of a lawn chair. Every small town has somebody with the part you need.',
+  },
+  {
+    id: 'neon', name: 'Dodge Neon', short: 'Neon', years: [1995, 1999], cls: 'L2WD', drive: 'FWD', engine: '2.0L twin cam', price: 6800, odd: true, fan: 0.7,
+    pace: { gravel: 15.2, tarmac: 14.2, snow: 13.8, sand: 16.6 }, frail: 1.02, weak: { engine: 1.25, steering: 1.1 },
+    parts: { engine: 900, drivetrain: 600, suspension: 850, brakes: 250, cooling: 210, steering: 300, chassis: 1300 }, shell: 2200, stageMpg: 8.3, tireWear: 0.9, partsDays: [2, 7],
+    blurb: 'Quicker than anyone remembers and cheaper than anyone believes. Carry a head gasket. Carry two.',
+  },
+  {
+    id: 'metro', name: 'Geo Metro', short: 'Metro', years: [1992, 1997], cls: 'L2WD', drive: 'FWD', engine: '1.0L three cylinder', price: 5200, odd: true, fan: 1.6,
+    pace: { gravel: 20.5, tarmac: 20, snow: 15.6, sand: 22.5 }, frail: 0.8, weak: { suspension: 1.2, chassis: 1.15, engine: 0.9 },
+    parts: { engine: 550, drivetrain: 420, suspension: 650, brakes: 180, cooling: 150, steering: 220, chassis: 1000 }, shell: 1700, stageMpg: 15, tireWear: 0.55, partsDays: [4, 12],
+    blurb: 'Fifty-five horsepower when new, which it is not. A set of tires lasts all year. You will be last, and everyone will know your name.',
+  },
+  {
+    id: 'colorado', name: 'Chevrolet Colorado pickup', short: 'Colorado', years: [2004, 2011], cls: 'O2WD', drive: 'RWD', engine: '2.9L four cylinder', price: 9500, odd: true, fan: 1.2,
+    pace: { gravel: 16.4, tarmac: 17.2, snow: 19.8, sand: 15.6 }, frail: 0.79, weak: { suspension: 0.85, chassis: 0.8, drivetrain: 0.95 },
+    parts: { engine: 1400, drivetrain: 800, suspension: 950, brakes: 330, cooling: 250, steering: 360, chassis: 1500 }, shell: 3000, stageMpg: 6.8, tireWear: 1.05, partsDays: [1, 5],
+    blurb: 'A pickup truck with a roll cage. Nothing over the back wheels, so it is always a little sideways. Carries its own spares, and yours.',
+  },
+  {
+    id: 's240', name: 'Nissan 240SX', short: '240SX', years: [1989, 1994], cls: 'L2WD', drive: 'RWD', engine: '2.4L twin cam', price: 12000, odd: true, fan: 0.6,
+    pace: { gravel: 14.4, tarmac: 12.2, snow: 18.4, sand: 16 }, frail: 0.94, weak: { engine: 0.9, chassis: 1.2 },
+    parts: { engine: 1500, drivetrain: 1050, suspension: 1250, brakes: 340, cooling: 260, steering: 380, chassis: 1700 }, shell: 4000, stageMpg: 7.4, tireWear: 1.1, partsDays: [3, 9],
+    blurb: 'Balanced, simple, and nearly extinct, because everyone who had one already hit a curb with it.',
+  },
+  {
+    id: 'v940', name: 'Volvo 940 Turbo wagon', short: 'Volvo 940', years: [1991, 1995], cls: 'O2WD', drive: 'RWD', engine: '2.3L turbo B230', price: 8200, odd: true, fan: 1.3,
+    pace: { gravel: 14.9, tarmac: 14.4, snow: 18.3, sand: 15.8 }, frail: 0.86, weak: { brakes: 1.2, engine: 1.05 },
+    parts: { engine: 1500, drivetrain: 850, suspension: 1150, brakes: 330, cooling: 280, steering: 340, chassis: 1400 }, shell: 2400, stageMpg: 6.4, tireWear: 1.08, partsDays: [3, 9],
+    blurb: 'A rear-drive turbo wagon. Four spare tires fit inside with the seats folded, and so did somebody\'s childhood.',
+  },
+  {
+    id: 'outback', name: 'Subaru Legacy Outback wagon', short: 'Outback', years: [1996, 1999], cls: 'NA4WD', drive: 'AWD', engine: '2.5L EJ25', price: 9800, odd: true, fan: 0.9,
+    pace: { gravel: 12.6, tarmac: 15, snow: 8, sand: 12.4 }, frail: 0.98, weak: { engine: 1.25, suspension: 0.95 },
+    parts: { engine: 2100, drivetrain: 1350, suspension: 1500, brakes: 420, cooling: 340, steering: 540, chassis: 1800 }, shell: 2900, stageMpg: 6.9, tireWear: 1.1, partsDays: [2, 6],
+    blurb: 'The cheapest way into all-wheel drive, and half the service park owns the parts. The roof rack is not structural.',
   },
 ];
 export const CAR_BY_ID: Record<string, CarModel> = Object.fromEntries(CARS.map((c) => [c.id, c]));

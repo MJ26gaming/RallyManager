@@ -116,7 +116,7 @@ function TopBar() {
         <div className="lo"><dt>Left each month</dt><dd className={disposable(g) < 0 ? 'neg' : ''}>{money(disposable(g))}</dd></div>
         {boss(g) ? <div><dt>A day off costs</dt><dd>{money(dayRate(g))}</dd></div> : <div><dt>PTO{held ? ', after booked' : ''}</dt><dd>{num(g.pto, 1)}{held ? ` → ${num(g.pto - held, 1)}` : ''}</dd></div>}
         <div className="lo next"><dt>Next event</dt><dd>{g.rally ? eventOf(g.entries.find((e) => e.id === g.rally!.entry)!).name : next ? `${eventOf(next).name}, ${next.depart > g.day ? `${next.depart - g.day}d` : 'now'}` : 'None planned'}</dd></div>
-        <div><dt>Car</dt><dd className={ready === null ? '' : { ok: 'pos', warn: 'amb', bad: 'neg' }[tone(ready)]}>{ready === null ? 'None' : ready === 0 ? 'Not fit' : `${ready}% ready`}</dd></div>
+        <div><dt>Car</dt><dd className={ready === null ? '' : { ok: 'pos', warn: 'amb', bad: 'neg' }[tone(ready)]}>{ready === null ? 'None' : ready === 0 ? (car(g)?.project?.length ? 'In build' : 'Not fit') : `${ready}% ready`}</dd></div>
         <div className="lo"><dt>To do</dt><dd>{todo || 'Clear'}</dd></div>
       </dl>
       <div className="adv">

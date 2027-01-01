@@ -7,6 +7,7 @@ const { careerStats } = await s.ssrLoadModule('/src/sim/forecast.ts');
 const cases = [
   ['KC jetta', {}, {}], ['KC civic', {}, { car: 'civic' }], ['KC impreza', {}, { car: 'impreza' }], ['KC wrx', { savings: 28000 }, { car: 'wrx' }], ['KC jetta max', {}, { aggro: 'max' }], ['KC jetta conserv', {}, { aggro: 'conservative' }], ['KC jetta neglect', {}, { maintain: 0 }],
   ['Corvallis jetta', { home: 'Corvallis|OR' }, {}], ['Burlington jetta', { home: 'Burlington|VT' }, {}], ['Calgary focus', { home: 'Calgary|AB' }, { car: 'focus' }], ['KC tech jetta', { job: 'tech', salary: 55000, takeHome: 3650, living: 2700, pto: 10, flex: 'Low', wrench: 'experienced' }, {}],
+  ['build crownvic', {}, { build: 'crownvic' }], ['build metro', {}, { build: 'metro' }], ['build neon', {}, { build: 'neon' }], ['build outback', {}, { build: 'outback' }], ['build volvo kit', {}, { build: 'volvo', kit: true }], ['build v940 V8', {}, { build: 'v940', swap: true }],
 ];
 const only = process.argv[4];
 const rows = [];

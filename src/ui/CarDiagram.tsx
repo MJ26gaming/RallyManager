@@ -4,7 +4,7 @@ import type { Car } from '../sim/types';
 import { tone } from './bits';
 
 /** Side profiles drawn on a 600 by 220 field, nose to the left, wheels centred at x=142 and x=452. */
-const SHAPE: Record<string, { body: string; glass: string[]; paint: string }> = {
+const SHAPE: Record<string, { body: string; glass: string[]; paint: string; extra?: { d: string; fill: string }[]; ends?: [number, number]; cage?: number }> = {
   jetta: { paint: '#d9dfe4', body: 'M44 158 L42 122 Q43 114 52 112 L176 102 L228 56 Q232 52 240 52 L372 52 Q380 52 384 57 L424 98 L548 102 Q556 103 557 111 L560 158 Z', glass: ['M192 101 L234 63 L296 62 L296 100 Z', 'M306 62 L370 62 L406 99 L306 100 Z'] },
   focus: { paint: '#2f6da3', body: 'M40 160 Q34 130 52 120 Q104 102 180 100 L244 52 Q258 44 290 43 L420 47 Q470 52 500 84 L530 104 Q552 116 552 140 L550 160 Z', glass: ['M200 99 L252 58 Q266 53 306 53 L306 97 Z', 'M317 53 L412 57 Q440 62 462 92 L317 97 Z'] },
   civic: { paint: '#b93a2a', body: 'M38 160 Q32 134 50 126 Q108 106 190 103 L254 56 Q266 48 296 47 L404 48 Q452 52 498 92 L540 104 Q552 112 552 136 L550 160 Z', glass: ['M208 102 L262 62 Q272 57 310 57 L310 100 Z', 'M321 57 L398 58 Q424 62 456 95 L321 100 Z'] },
@@ -17,12 +17,20 @@ const SHAPE: Record<string, { body: string; glass: string[]; paint: string }> = 
   evo: { paint: '#d7dbd9', body: 'M36 160 L32 128 Q34 117 52 114 Q110 101 182 97 L240 50 Q252 42 284 42 L374 44 Q394 47 438 88 L540 93 Q558 96 558 118 L560 160 Z M104 102 L120 90 L152 89 L160 98 Z M512 93 L518 54 L578 50 L578 60 L532 64 L530 93 Z', glass: ['M198 96 L248 55 Q258 51 300 51 L300 94 Z', 'M310 51 L370 53 Q388 58 418 90 L310 94 Z'] },
   sti: { paint: '#2456b8', body: 'M38 160 Q28 126 54 116 Q108 99 182 95 L242 48 Q256 40 290 40 L384 43 Q408 47 448 86 L538 92 Q560 96 560 118 L562 160 Z M100 102 L116 88 L156 86 L164 97 Z M516 92 L524 54 L580 50 L580 61 L538 65 L536 92 Z', glass: ['M200 94 L250 53 Q260 49 302 49 L302 92 Z', 'M312 49 L378 52 Q398 57 428 88 L312 92 Z'] },
   rally4: { paint: '#f0efe8', body: 'M40 160 Q30 126 56 114 Q106 97 168 94 L240 46 Q256 37 292 36 L430 41 Q478 48 502 80 L528 96 Q552 110 552 138 L550 160 Z M470 50 L528 44 L530 54 L486 62 Z', glass: ['M190 93 L250 52 Q264 46 306 46 L306 91 Z', 'M317 46 L420 51 Q450 58 466 86 L317 91 Z'] },
+  crownvic: { paint: '#e9e9e4', ends: [22, 572], body: 'M22 158 L20 120 Q22 110 34 109 L190 102 L236 62 Q242 57 254 57 L372 57 Q384 57 392 64 L428 101 L572 106 Q582 107 583 118 L584 158 Z', glass: ['M206 101 L244 67 L300 66 L300 100 Z', 'M310 66 L374 66 L412 100 L310 100 Z'], extra: [{ d: 'M186 103 L300 101 L300 158 L186 158 Z', fill: '#20262a' }, { d: 'M10 112 L20 112 L20 160 L10 160 Z', fill: '#4b545a' }, { d: 'M196 92 q-4 -12 6 -13 q9 1 7 11 Z', fill: '#d4d7d2' }] },
+  mustang: { paint: '#8e1f24', body: 'M30 158 L28 124 Q30 114 44 112 L214 103 L262 62 Q268 56 282 56 L372 57 Q396 60 430 90 L536 97 Q554 99 556 112 L558 158 Z M508 96 L514 84 L566 82 L568 90 L528 92 Z', glass: ['M230 102 L270 67 Q276 64 322 64 L322 100 Z', 'M332 64 L372 65 Q392 68 416 92 L332 99 Z'], extra: [{ d: 'M84 110 L96 98 L160 95 L176 105 Z', fill: '#20262a' }] },
+  neon: { paint: '#5a3f8f', body: 'M40 160 Q28 132 48 120 Q92 102 166 98 L226 54 Q246 40 292 40 L350 42 Q398 48 448 94 L530 102 Q552 106 554 126 L554 160 Z', glass: ['M184 97 L236 59 Q252 50 300 50 L300 95 Z', 'M310 50 L348 51 Q384 56 426 93 L310 95 Z'] },
+  metro: { paint: '#33a7a0', ends: [84, 499], body: 'M78 160 Q66 130 86 120 Q118 106 176 102 L232 52 Q248 40 288 38 L414 42 Q450 46 470 78 L496 102 Q510 112 510 136 L508 160 Z', glass: ['M194 101 L242 58 Q256 49 304 48 L304 98 Z', 'M315 48 L404 51 Q434 55 448 84 L315 98 Z'] },
+  colorado: { paint: '#c8741f', ends: [37, 555], cage: -24, body: 'M36 158 L34 116 Q36 106 50 104 L176 98 L218 46 Q224 40 236 40 L322 40 Q334 40 337 50 L344 102 L566 102 L568 158 Z', glass: ['M192 97 L228 50 L276 49 L276 96 Z', 'M285 49 L322 49 L328 96 L285 96 Z'], extra: [{ d: 'M372 102 a26 26 0 0 1 52 0 Z', fill: '#20262a' }, { d: 'M352 102 L352 64 L360 64 L360 102 Z M352 64 L400 102 L390 102 L352 74 Z', fill: '#4b545a' }] },
+  s240: { paint: '#3c6e57', body: 'M34 160 Q24 132 44 124 Q112 110 204 104 L258 60 Q270 52 302 52 L360 53 Q398 58 472 94 L542 101 Q558 104 558 122 L558 160 Z', glass: ['M220 103 L266 65 Q276 60 316 60 L316 100 Z', 'M326 60 L358 61 Q394 67 444 92 L326 100 Z'] },
+  v940: { paint: '#6d7f8c', body: 'M34 158 L34 114 Q35 106 44 105 L180 100 L226 50 Q230 46 240 46 L528 47 Q540 48 543 58 L562 104 L564 158 Z', glass: ['M196 99 L234 57 L296 56 L296 98 Z', 'M306 56 L402 56 L402 98 L306 98 Z', 'M412 56 L518 57 L534 98 L412 98 Z'] },
+  outback: { paint: '#2e5f45', body: 'M38 160 Q32 130 50 120 Q104 104 180 100 L238 54 Q248 46 282 46 L516 48 Q532 50 540 66 L556 102 L558 160 Z M262 46 L268 36 L500 38 L506 48 Z', glass: ['M198 99 L246 60 Q256 55 300 55 L300 97 Z', 'M310 55 L406 56 L406 97 L310 97 Z', 'M416 56 L508 58 L526 96 L416 97 Z'], extra: [{ d: 'M40 138 L558 138 L558 158 L40 158 Z', fill: '#b9ad8c' }] },
 };
 const SPOT: Record<CompKey, [number, number]> = { cooling: [74, 134], engine: [150, 112], steering: [142, 166], chassis: [300, 128], drivetrain: [236, 172], suspension: [452, 116], brakes: [452, 166] };
 const FILL = { ok: '#256b41', warn: '#f2c200', bad: '#b02a18' } as const;
 
 export function CarDiagram({ car, sel, onPick }: { car: Car; sel?: CompKey; onPick: (k: CompKey) => void }) {
-  const s = SHAPE[model(car).id], light = ['#efefea', '#d9dfe4', '#d7dbd9', '#f0efe8', '#c9a93b'].includes(s.paint);
+  const base = SHAPE[model(car).id], s = { ...base, paint: car.paint ?? base.paint }, light = ['#efefea', '#d9dfe4', '#d7dbd9', '#f0efe8', '#c9a93b', '#e9e9e4', '#d98aa6'].includes(s.paint);
   const wheel = (x: number) => <g key={x}><circle cx={x} cy={162} r={35} fill="#e6eae5" /><circle cx={x} cy={166} r={31} fill="#20262a" /><circle cx={x} cy={166} r={19} fill="#d4d7d2" />{[0, 72, 144, 216, 288].map((a) => <rect key={a} x={x - 2.5} y={149} width={5} height={17} fill="#8b938d" transform={`rotate(${a} ${x} 166)`} />)}</g>;
   return (
     <svg className="carsvg" viewBox="0 0 600 220" role="group" aria-label={`${model(car).name} condition diagram`}>
@@ -30,13 +38,14 @@ export function CarDiagram({ car, sel, onPick }: { car: Car; sel?: CompKey; onPi
       <g transform={car.twist > 14 ? `rotate(${Math.min(2.2, car.twist / 20)} 300 160)` : undefined}>
         <path d={s.body} fill={s.paint} stroke="#17211c" strokeWidth="3" strokeLinejoin="round" />
         {s.glass.map((d) => <path key={d} d={d} fill="#31424a" stroke="#17211c" strokeWidth="2" strokeLinejoin="round" />)}
-        <path d="M252 96 L290 58 M352 58 L330 96 M290 58 L352 58" stroke="#c9d3d6" strokeWidth="3" fill="none" />
+        {s.extra?.map((x) => <path key={x.d} d={x.d} fill={x.fill} stroke="#17211c" strokeWidth="2" strokeLinejoin="round" />)}
+        {!car.project?.includes('cage') && <path d="M252 96 L290 58 M352 58 L330 96 M290 58 L352 58" transform={s.cage ? `translate(${s.cage} 0)` : undefined} stroke="#c9d3d6" strokeWidth="3" fill="none" />}
         <path d="M301 52 V156 M206 104 V150 Q206 156 214 156" stroke="#17211c" strokeWidth="1.5" fill="none" opacity=".55" />
-        <rect x="216" y="108" width="72" height="42" rx="3" fill="#fff" stroke="#17211c" /><text x="252" y="137" textAnchor="middle" fontSize="27" fontWeight="600" fontFamily="Barlow Condensed">{((car.year * 7 + car.id.length * 31) % 89) + 10}</text>
+        {!car.project?.length && <><rect x="216" y="108" width="72" height="42" rx="3" fill="#fff" stroke="#17211c" /><text x="252" y="137" textAnchor="middle" fontSize="27" fontWeight="600" fontFamily="Barlow Condensed">{((car.year * 7 + car.id.length * 31) % 89) + 10}</text></>}
         <rect x="300" y="38" width="34" height="9" rx="2" fill={s.paint} stroke="#17211c" strokeWidth="2" />
-        <rect x="42" y="124" width="16" height="13" rx="3" fill={light ? '#fff' : '#fff6d5'} stroke="#17211c" strokeWidth="2" /><rect x="545" y="116" width="11" height="17" rx="2" fill="#b02a18" stroke="#17211c" strokeWidth="2" />
+        <rect x={s.ends?.[0] ?? 42} y="124" width="16" height="13" rx="3" fill={light ? '#fff' : '#fff6d5'} stroke="#17211c" strokeWidth="2" /><rect x={s.ends?.[1] ?? 545} y="116" width="11" height="17" rx="2" fill="#b02a18" stroke="#17211c" strokeWidth="2" />
         {wheel(142)}{wheel(452)}
-        <rect x="177" y="158" width="8" height="32" fill="#b02a18" /><rect x="487" y="158" width="8" height="32" fill="#b02a18" />
+        {!car.project?.length && <><rect x="177" y="158" width="8" height="32" fill="#b02a18" /><rect x="487" y="158" width="8" height="32" fill="#b02a18" /></>}
         {(car.totalled || car.comps.chassis.known < 45) && <path d="M60 122 l18 14 l-8 10 l20 12 M392 60 l10 16 l-12 8 l16 18" stroke="#b02a18" strokeWidth="3" fill="none" />}
       </g>
       {COMPS.map((k) => { const [x, y] = SPOT[k], v = car.comps[k].known, t = tone(v); return (

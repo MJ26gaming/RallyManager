@@ -7,6 +7,8 @@ import { willing } from '../src/sim/people';
 import * as R from '../src/sim/rally';
 import { advanceTime, departing, goHome, resolveDecision, startWeekend } from '../src/sim/tick';
 import { addTask, bestTires, buyCar, buyTires, orderRepair, quotes, reshell } from '../src/sim/vehicles';
+import { STEPS } from '../src/data/builds';
+import { fitUpgrade, orderSwap, startStep, upsFor } from '../src/sim/build';
 import { boss } from '../src/sim/core';
 import { openShop, SHOP } from '../src/sim/work';
 import type { FaultId } from '../src/data/faults';
@@ -16,8 +18,15 @@ import { joinWheel } from '../src/sim/tires';
 import type { BrandId } from '../src/data/tires';
 import type { Aggro, Entry, GameState } from '../src/sim/types';
 
-export interface Policy { car: string; aggro: Aggro; maxEvents: number; maintain: number; reserve: number; series?: string; shop?: boolean; tire?: BrandId; mods?: FaultId[]; gamble?: boolean; }
+export interface Policy { car: string; aggro: Aggro; maxEvents: number; maintain: number; reserve: number; series?: string; shop?: boolean; tire?: BrandId; mods?: FaultId[]; gamble?: boolean; build?: string; kit?: boolean; swap?: boolean; }
 export const SENSIBLE: Policy = { car: 'jetta', aggro: 'normal', maxEvents: 6, maintain: 55, reserve: 1500 };
+/** Buy a street car and turn it into a rally car, one step at a time. */
+function builder(g: GameState, p: Policy) {
+  const c = g.cars.find((x) => x.id === g.activeCar);
+  if (!c) { const l = g.finds?.find((x) => x.car.model === p.build && x.car.project); if (l && g.cash > l.price + l.haul + 3000) buyCar(g, l.id); return; }
+  if (!c.project?.length) { if (p.swap && !c.swap && g.cash > 9000 && !g.entries.some((e) => live(e) && e.depart - g.day < 70)) attempt(() => orderSwap(g, c.id, false)); else if (p.kit && g.cash > 5500) { const u = upsFor(c).find((x) => !c.kit?.includes(x.id)); if (u) attempt(() => fitUpgrade(g, c.id, u.id)); } return; }
+  for (const s of STEPS) for (const w of s.ways) if (g.cash > 2200) { if (w.weld && weldBlock(g)) attempt(() => buyTool(g, 'welder')); attempt(() => startStep(g, c.id, s.id, w.id)); }
+}
 const attempt = <T,>(f: () => T): T | null => { try { return f(); } catch { return null; } };
 
 export function playRally(g: GameState, e: Entry, aggro: Aggro) {
@@ -66,9 +75,10 @@ export function step(g: GameState, p: Policy) {
   }
   if (g.over) return;
   const c = g.cars.find((x) => x.id === g.activeCar);
-  if (!c) {
+  if (p.build && (!c || c.project?.length || p.kit || p.swap)) builder(g, p);
+  if (!c && p.build) { /* waiting for the right advert */ } else if (!c || c.project?.length) {
     const l = g.market.filter((x) => x.car.model === p.car).sort((a, b) => b.car.comps.chassis.known - a.car.comps.chassis.known)[0];
-    if (l && g.cash > l.price + l.haul + 2500) { buyCar(g, l.id); attempt(() => addTask(g, 'inspect')); }
+    if (!c && l && g.cash > l.price + l.haul + 2500) { buyCar(g, l.id); attempt(() => addTask(g, 'inspect')); }
   } else {
     if (c.totalled && !g.tasks.some((t) => t.kind === 'reshell') && g.cash > 4500) attempt(() => reshell(g, c.id));
     for (const id of p.mods ?? []) attempt(() => orderFix(g, c.id, id, true));

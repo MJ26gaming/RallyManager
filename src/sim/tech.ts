@@ -32,7 +32,7 @@ export function expose(g: GameState, c: Car) { for (const f of faultsOf(c)) if (
 export function ageCars(g: GameState) { for (const c of g.cars) for (const [id, p] of [['belts', 0.28], ['ext', 0.3]] as const) { const hit = chance(g, p); if (hit && !has(c, id) && !c.totalled) c.faults = [...faultsOf(c), { id, known: false }]; } }
 
 /* ---------- At home ---------- */
-const ready = (g: GameState, id: string) => { atHome(g); const c = getCar(g, id) ?? refuse('No such car.'); if (c.readyDay > g.day) refuse('The car has not arrived yet.'); if (c.totalled) refuse('There is nothing left to inspect.'); return c; };
+const ready = (g: GameState, id: string) => { atHome(g); const c = getCar(g, id) ?? refuse('No such car.'); if (c.readyDay > g.day) refuse('The car has not arrived yet.'); if (c.totalled) refuse('There is nothing left to inspect.'); if (c.project?.length) refuse('It is still a street car. Finish building it first.'); return c; };
 export const certFee = (g: GameState, c: Car) => (c.certPaid === yearOf(g.day) ? 0 : K.certify);
 export function certify(g: GameState, id: string) {
   const c = ready(g, id), y = yearOf(g.day), fee = certFee(g, c);

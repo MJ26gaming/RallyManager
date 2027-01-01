@@ -160,7 +160,7 @@ export function runTraining(g: GameState) {
     const hard = t.kind === 'sprint' ? 0.45 : 1; let placed = '';
     if (t.kind === 'test' || t.kind === 'sprint') {
       const tires = bestTires(g, 'gravel', 4);
-      if (!c || c.hold || c.totalled || c.shopUntil > g.day || tires.length < 4) {
+      if (!c || c.hold || c.totalled || c.project?.length || c.shopUntil > g.day || tires.length < 4) {
         post(g, 'Training', t.cost * 0.5, `${o.name}, half refund for no car`);
         mail(g, `${o.name} organizer`, 'Sorry you could not make it', 'You had no running car or tires on the day. We refunded half.', 'bad');
         continue;

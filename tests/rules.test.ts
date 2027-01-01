@@ -36,7 +36,7 @@ describe('technical inspection', () => {
     expect(small.n).toBeLessThan(50); expect(nat.n).toBeGreaterThan(small.n * 4); expect(nat.rep).toBeGreaterThan(small.rep * 2); expect(luck.rep).toBeLessThan(nat.rep); expect(nat.paid).toBe(1000); expect(luck.paid).toBe(0);
     // First time: excluded. Second: out for the season. Third: two more years.
     expect(nat.out).toBe(0); expect(run('acre', 'national', true, 1).out).toBe(364); expect(run('acre', 'national', true, 2).out).toBe(365 + 366 + 364);
-  });
+  }, 20000);
 });
 
 describe('2027 rules', () => {

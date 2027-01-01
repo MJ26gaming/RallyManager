@@ -1,3 +1,4 @@
+import { finishBuild } from './build';
 import { K } from '../data/constants';
 import { boss, car as getCar, dayRate, country, disposable, mail, post, refuse, uid, rentNow } from './core';
 import { isWeekend, isWorkday, fmtDay, ymd, holidayOn, yearOf, dayFrom } from './dates';
@@ -39,6 +40,7 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'practice') { gain(g, 'notes', 0.9); gain(g, 'consistency', 0.3); mail(g, 'Practice', 'Evening session done', `${SKILL_NAME.notes} now ${g.skills.notes.toFixed(0)}.`); }
   if (t.kind === 'side') { const a = Math.round((110 + g.skills.mechanic * 1.3) / 5) * 5; post(g, 'Side work', a, 'Side job'); g.fatigue = clamp(g.fatigue + 4); }
   if (t.kind === 'comply' && c) finishFix(g, c, t.ref!);
+  if (t.kind === 'build' && c) finishBuild(g, c, t.ref!);
   if (t.kind === 'favor') finishFavor(g);
   if (t.kind === 'apply') resolveApply(g, t.ref!);
   if (t.kind === 'pitch') resolvePitch(g, t.ref!);
@@ -91,7 +93,7 @@ function newYear(g: GameState, y: number) {
   for (const p of g.people) { p.rel = clamp(p.rel + (40 - p.rel) * 0.08); if (p.events === 0 && p.rel < 20) p.rel += 4; }
   closeSeason(g, y - 1); checkGoal(g); rivalWinter(g, y);
 }
-export const RALLY_CATS = ['Car purchase', 'Tow rig', 'Safety & license', 'Entry fee', 'Towing', 'Lodging', 'Food', 'Rally fuel', 'Crew', 'Tires', 'Spares', 'Repairs', 'Training', 'Event sundries', 'Medical', 'Unpaid leave'];
+export const RALLY_CATS = ['Car purchase', 'Tow rig', 'Safety & license', 'Entry fee', 'Towing', 'Lodging', 'Food', 'Rally fuel', 'Crew', 'Tires', 'Spares', 'Repairs', 'Build', 'Training', 'Event sundries', 'Medical', 'Unpaid leave'];
 /** Net rally spending for a calendar year, after refunds, resale and sponsor cash. */
 export function rallySpend(g: GameState, y: number): number {
   return -g.ledger.filter((t) => ymd(t.day).y === y && (RALLY_CATS.includes(t.cat) || ['Refund', 'Car sale', 'Tire sale', 'Sponsor'].includes(t.cat))).reduce((s, t) => s + t.amt, 0);

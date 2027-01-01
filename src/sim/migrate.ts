@@ -2,6 +2,7 @@ import { WORKS } from '../data/entries';
 import { EVENTS } from '../data/events';
 import { eventDates, yearOf } from './dates';
 import { carFor, record, simulateRound } from './rivals';
+import { refreshFinds } from './vehicles';
 import { clamp, hash, int } from './rng';
 import type { GameState } from './types';
 import { YOU } from './champ';
@@ -9,7 +10,7 @@ import { YOU } from './champ';
 export const SAVE_VERSION = 2;
 /** Bring an older save up to date in place. Returns null when it is from a newer or unknown version. */
 export function migrate(g: GameState): GameState | null {
-  if (g.version === SAVE_VERSION) { splitClasses(g); return g; }
+  if (g.version === SAVE_VERSION) { splitClasses(g); if (!g.finds) refreshFinds(g); return g; }
   if (g.version !== 1) return null;
   const h = { rng: hash(`${g.seed}|v2`) }, season = yearOf(g.day);
   g.rounds = []; g.titles = []; g.scenario = 'custom'; g.goal = null;
@@ -28,7 +29,7 @@ export function migrate(g: GameState): GameState | null {
     record(g, round);
   }
   g.version = SAVE_VERSION;
-  splitClasses(g);
+  splitClasses(g); refreshFinds(g);
   return g;
 }
 /** Saves from before Limited 4WD existed had every turbo car in Open 4WD. Nobody's results change, only the class they count in. */
