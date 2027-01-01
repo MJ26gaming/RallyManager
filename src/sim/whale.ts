@@ -14,11 +14,10 @@ import type { EventReport, GameState } from './types';
    It works the way the real one does: you tell them what your car is worth, every rally gives you a WhaleFactor, and the
    season is all of them added up. Co-drivers and crew get what their car got. Volunteers get the best of the weekend. */
 
-/** What the cage, seats, belts and bottles are worth. They come off the value of the car. */
+/** What the cage, seats, belts and bottles are worth. They come off the value of the car. Under twice this, half of it is safety. */
 export const SAFETY = 3000;
-/** Nobody in the real one has ever claimed less than this with a straight face. */
-export const LEAST = 2500;
-export const net = (worth: number) => Math.max(LEAST, worth - SAFETY);
+/** The dollar is so that a car worth nothing does not win forever. */
+export const net = (worth: number) => Math.max(1, worth < SAFETY * 2 ? worth / 2 : worth - SAFETY);
 export const whaleFactor = (miles: number, mph: number, value: number) => (miles * mph) / value;
 /** What the car was worth when it got there. Reports from before this have to guess. */
 const worthOf = (r: EventReport) => r.worth ?? CARS.find((c) => r.carName?.includes(c.short))?.price ?? 9000;

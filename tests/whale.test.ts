@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
-import { closeWhale, crowned, LEAST, net, sendValue, whaleFactor, whaleOf, whaleSeason } from '../src/sim/whale';
+import { closeWhale, crowned, net, sendValue, whaleFactor, whaleOf, whaleSeason } from '../src/sim/whale';
 import type { EventReport, GameState } from '../src/sim/types';
 import { EVENTS } from '../src/data/events';
 import { career } from './bot';
@@ -26,7 +26,8 @@ describe('the Super Champio', () => {
   it('follows the one formula', () => {
     expect(whaleFactor(100, 50, 4000)).toBe(1.25);
     expect(whaleOf(rep({}))!.factor).toBeCloseTo((100 * 50) / (7000 - 3000));
-    expect(net(1200)).toBe(LEAST);
+    expect([10000, 6000, 5000, 1200].map(net)).toEqual([7000, 3000, 2500, 600]);
+    expect(net(0)).toBeGreaterThan(0);
   });
   it('guesses for a report from before cars had a worth, or a name', () => {
     expect(whaleOf(rep({ worth: undefined }))!.value).toBe(net(7500));

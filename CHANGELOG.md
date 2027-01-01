@@ -1,5 +1,9 @@
 # What changed
 
+## v0.37.2
+
+Safety equipment in the MudWhale Super Champio now comes off the usual way: $3,000, or half the value of a car worth under $6,000.
+
 ## v0.37.1
 
 The MudWhale Super Champio now works the way the real one does. You send in what your car is worth, every rally gives you a WhaleFactor, and the season is all of them added up. Co-drivers and crew get what their car got, and there is a Codriver Champio. Volunteers get the best WhaleFactor of any car at each rally they work.

@@ -4,7 +4,7 @@ import helpers from '../assets/mudwhale-crew.webp';
 import { yearOf } from '../sim/dates';
 import { isOpen } from '../sim/unfold';
 import type { EventReport } from '../sim/types';
-import { LEAST, SAFETY, sendValue, whaleOf, whaleSeason, type Helper } from '../sim/whale';
+import { SAFETY, sendValue, whaleOf, whaleSeason, type Helper } from '../sim/whale';
 import { eventIn } from '../sim/editions';
 import { Empty, money, num, Panel, usePhone } from './bits';
 import { Who } from './RivalCard';
@@ -141,7 +141,8 @@ export function WhaleTables() {
           <div className="row sb">
             <small>
               Every rally gives you a WhaleFactor, and the season is all of them added up. The miles count even if you did not get home. The
-              car counts at what it was worth on the way there, less {money(SAFETY)} of safety equipment, and never under {money(LEAST)}.
+              car counts at what it was worth on the way there, less {money(SAFETY)} of safety equipment, or half of it if it is under{' '}
+              {money(SAFETY * 2)}.
             </small>
             {rows.length > show.length && (
               <button type="button" className="small" onClick={() => setAll(true)}>

@@ -173,6 +173,8 @@ The lateness count is simplified: it covers service, and roadside repairs beyond
 
 The MudWhale Super Champio is real. Its name and artwork are used with permission, and are the one exception to the rule that series in the game are invented.
 
-The scoring follows the public standings page, https://www.sneakattackrally.com/MudWhaleSuperChampio/ (read January 2027): drivers send in a car value; each rally scores stage miles completed times average speed divided by that value; the season is the sum; co-drivers score with their car; crew score with the best car they looked after; volunteers score the highest WhaleFactor of any car at each rally they worked. From 2023 to 2026 it scored 124 to 139 drivers a year, the winners had 2.7 to 5.0, and the lowest value anybody claimed was $2,500, which is the floor in the game.
+The scoring follows the public standings page, https://www.sneakattackrally.com/MudWhaleSuperChampio/ (read January 2027): drivers send in a car value; each rally scores stage miles completed times average speed divided by that value; the season is the sum; co-drivers score with their car; crew score with the best car they looked after; volunteers score the highest WhaleFactor of any car at each rally they worked. From 2023 to 2026 it scored 124 to 139 drivers a year, the winners had 2.7 to 5.0, and the lowest value anybody claimed was $2,500.
 
-Made up for the game: the flat $3,000 taken off for safety equipment, and the game working out your car's value instead of you choosing it. No real competitor is named.
+Safety equipment counts as $3,000, or half the value of a car worth under $6,000, which is the usual practice as we understand it.
+
+Made up for the game: the game working out your car's value instead of you choosing it. No real competitor is named.
