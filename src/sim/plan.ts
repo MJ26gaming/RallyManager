@@ -156,15 +156,26 @@ export function setupCost(g: GameState, ev: RallyEvent, e: Pick<Entry, 'start' |
   return (g.gear ? 0 : K.safetyGear) + (licensed(g, ev, e.start) ? 0 : K.license[ev.series]);
 }
 
-/** A throwaway plan for showing estimates. Never stored. */
+/** What a trip would buy that the next one does not have to: gear once, a license once a year for each series, a restrictor once for each car. */
+export function oneOffs(g: GameState, e: Entry): { key: string; amt: number }[] {
+  const ev = eventOf(g, e), c = getCar(g, e.car) ?? getCar(g), out: { key: string; amt: number }[] = [];
+  if (e.paidDay < 0 && !g.gear) out.push({ key: 'gear', amt: K.safetyGear });
+  if (e.paidDay < 0 && !licensed(g, ev, e.start)) out.push({ key: `license:${ev.series}:${yearOf(e.start)}`, amt: K.license[ev.series] });
+  if (c && needsRestrictor(g, c, ev) && !c.novice) out.push({ key: `restrictor:${c.id}`, amt: K.noviceRestrictor });
+  return out;
+}
+
+/** A throwaway plan for showing estimates, with whoever has promised you the season already in it. Never stored. */
 export function draft(g: GameState, eventId: string, season: number, level: Entry['level'] = 'regional'): Entry {
   const ev = eventIn(g, eventId, season), w = eventDates(ev, season), r = route(ev, level);
   const start = level === 'regional' && r.days < w.end - w.start + 1 ? w.end - r.days + 1 : w.start;
   const end = start + r.days - 1;
-  return {
+  const e: Entry = {
     id: 'draft', event: eventId, season, start, end, status: 'planned', level, car: g.activeCar, fee: 0, paidDay: -1, ...defaultTrip(g, ev, level, start, end),
     transport: g.rig ? 'owned' : 'rented', lodging: 'motel', codriver: null, crew: [], invites: {}, pto: 'none', ptoAsk: -1, bookedDay: -1,
   };
+  bringRegulars(g, e); joinCare(g, e);
+  return e;
 }
 export function addPlan(g: GameState, eventId: string, season: number, level: Entry['level'], quiet = false): Entry {
   if (g.entries.some((e) => e.event === eventId && e.season === season && live(e))) refuse('That rally is already in your plan.');

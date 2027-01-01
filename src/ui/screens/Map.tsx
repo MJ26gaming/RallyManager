@@ -8,8 +8,7 @@ import { eventIn, eventsIn, offWhy, unsettled } from '../../sim/editions';
 import { calledOff, addPlan, deadlines, draft, estimate, live } from '../../sim/plan';
 import { CHAMP_BY_ID, champOf, pointsFor } from '../../data/championships';
 import { lineFor } from '../../sim/waitlist';
-import { afterTrip } from '../../sim/forecast';
-import { boss, laid } from '../../sim/core';
+import { afterTrip, type After, type Reach } from '../../sim/forecast';
 import { clashes, dropPlans, GROUP, type GroupId, GROUPS, inGroup, levelFor, openTo, planAll, plansIn, slateCost } from '../../sim/slate';
 import { act, go, set, toast, useGame, useUi } from '../store';
 import { jump, days, Modal, money, num, Panel, Seg, toggle } from '../bits';
@@ -21,7 +20,7 @@ const ratio = MAP_VIEW.h / MAP_VIEW.w;
 
 export function MapScreen() {
   const g = useGame(), ui = useUi(), yr = yearOf(g.day);
-  const [season, setSeason] = useState(() => (ymd(g.day).m >= 10 ? yr + 1 : yr)), [group, setGroup] = useState<GroupId>('all'), [many, setMany] = useState(false), [near, setNear] = useState(false), [sort, setSort] = useState<Sort>('date');
+  const [season, setSeason] = useState(() => ui.season ?? (ymd(g.day).m >= 10 ? yr + 1 : yr)), [group, setGroup] = useState<GroupId>('all'), [many, setMany] = useState(false), [near, setNear] = useState<'any' | Reach>('any'), [sort, setSort] = useState<Sort>('date');
   const [level, setLevel] = useState<'regional' | 'national'>('regional'), [cmp, setCmp] = useState<string[]>([]), [comparing, setComparing] = useState(false);
   const all = useMemo(() => eventsIn(g, season).filter((e) => inGroup(e, group)).map((ev) => {
     const mine = entryOf(g, ev.id, season), e = mine ?? draft(g, ev.id, season, levelFor(group)), x = estimate(g, e), closed = !mine && (g.day > deadlines(ev, e.start).close || calledOff(g, ev.id, season));
@@ -30,8 +29,9 @@ export function MapScreen() {
   }).sort((a, b) => sort === 'date' ? a.e.start - b.e.start : sort === 'miles' ? a.x.roundTrip - b.x.roundTrip : sort === 'total' ? a.x.total - b.x.total : sort === 'pto' ? a.x.ptoDays - b.x.ptoDays || a.x.total - b.x.total : a.permile - b.permile), [g, season, group, sort]), ready = useMemo(() => openTo(g, group, season).length, [g, group, season]), planned = plansIn(g, group, season).length;
   // Rallies that have been run stay out of the way until asked for.
   const over = (r: { e: { end: number }; mine?: { status: string } }) => r.e.end < g.day && r.mine?.status !== 'active';
-  const reach = useMemo(() => (near ? new Set(all.filter((r) => { if (r.closed && !r.mine) return false; const a = afterTrip(g, r.e, r.x); return a.cash >= 0 && (laid(g) || boss(g) || a.pto >= 0); }).map((r) => r.ev.id)) : null), [near, all, g]);
-  const gone = all.filter(over).length, timely = ui.past ? all : all.filter((r) => !over(r)), rows = reach ? timely.filter((r) => reach.has(r.ev.id)) : timely, picks = cmp.filter((id) => rows.some((r) => r.ev.id === id)), asked = all.find((r) => r.ev.id === ui.event);
+  const open = (r: (typeof all)[number]) => !r.rep && !(r.closed && !r.mine) && r.e.depart >= g.day && !calledOff(g, r.ev.id, season) && r.mine?.status !== 'active';
+  const means = useMemo(() => new Map<string, After>(all.filter(open).map((r) => [r.ev.id, afterTrip(g, r.e)])), [all, g]), fits = (id: string) => { const a = means.get(id); return near === 'any' || (!!a && (a.reach === 'ok' || (near === 'credit' && a.reach === 'credit'))); };
+  const gone = all.filter(over).length, timely = ui.past ? all : all.filter((r) => !over(r)), rows = timely.filter((r) => fits(r.ev.id)), picks = cmp.filter((id) => rows.some((r) => r.ev.id === id)), asked = all.find((r) => r.ev.id === ui.event);
   const selId = (asked && over(asked) && !ui.past ? null : ui.event) ?? rows.find((r) => r.mine && live(r.mine))?.ev.id ?? rows.filter((r) => !r.closed).sort((a, b) => a.x.roundTrip - b.x.roundTrip)[0]?.ev.id ?? rows[0]?.ev.id ?? EVENTS[0].id;
   const ev = eventIn(g, selId, season), mine = entryOf(g, selId, season), lv = mine ? mine.level : ev.national ? level : 'regional', e = mine ?? draft(g, selId, season, lv);
   const closed = !mine && g.day > deadlines(ev, e.start).close, rep = g.reports.find((r) => r.event === selId && r.season === season);
@@ -41,23 +41,23 @@ export function MapScreen() {
       <div className="head"><div><h1>Event map</h1><p>Every estimate starts at your door in {cityOf(g.home).name}, with your car, your rig and your calendar.</p></div>
         <div className="row">
           {gone > 0 && <button type="button" aria-pressed={ui.past} onClick={() => set({ past: !ui.past })}>{ui.past ? 'Hide finished' : `Show ${gone} finished`}</button>}
-          <Seg label="Season" value={String(season)} options={[yr, yr + 1].map((v) => ({ id: String(v), label: String(v) }))} onChange={(v) => setSeason(Number(v))} />
+          <Seg label="Season" value={String(season)} options={[...new Set([yr, yr + 1, season])].sort().map((v) => ({ id: String(v), label: String(v) }))} onChange={(v) => setSeason(Number(v))} />
           <label className="f">Series or region<select value={group} onChange={(x) => { const id = x.target.value as GroupId; setGroup(id); setLevel(levelFor(id)); }}>{GROUPS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-          <button type="button" aria-pressed={near} className={near ? 'on' : ''} title="Rallies you could pay for from savings and take off work for, on top of what you have already planned" onClick={() => setNear(!near)}>Within reach</button>
+          <label className="f">Can you pay for it?<select value={near} title="Counts pay, living costs, days off and everything already in your plan" onChange={(x) => setNear(x.target.value as 'any' | Reach)}><option value="any">Show all</option><option value="ok">Without borrowing</option><option value="credit">With some credit</option></select></label>
           {group !== 'all' && <button type="button" disabled={!ready && !planned} onClick={() => setMany(true)}>{ready ? `Plan all ${ready}` : 'Planned'}</button>}
         </div></div>
       <div className="cols c32 mapcols">
         <div className="stack first">
           <MapView rows={rows} sel={selId} onPick={(id) => set({ event: id })} />
           <Panel title="Compare events" fold="m-list" hint={`${rows.length} rallies`} side={<button type="button" disabled={picks.length < 2} onClick={() => setComparing(true)}>{picks.length < 2 ? 'Tick two to compare' : `Compare ${picks.length} side by side`}</button>}>
-            {!rows.length && (reach && timely.length ? <p className="note">None of these {timely.length} rallies fit your savings and days off, on top of what you have planned.</p> : <p className="note">Every {season} rally here has been run. Look at {season + 1}, or show the finished ones.</p>)}
+            {!rows.length && (near !== 'any' && timely.length ? <p className="note">None of these {timely.length} rallies fit your savings and days off{near === 'ok' ? ' without borrowing' : ''}, on top of what you have planned.</p> : <p className="note">Every {season} rally here has been run. Look at {season + 1}, or show the finished ones.</p>)}
             <div className="scroll" hidden={!rows.length} style={{ maxHeight: 900 }} tabIndex={0} aria-label="Event list"><table>
               <thead><tr><th><span className="soft">Pick</span></th><th>Event</th><th><Th k="date">Date</Th></th><th className="hm">Region</th><th className="hm">Surface</th><th className="r hm"><Th k="miles">Tow, round trip</Th></th><th className="r hm"><Th k="pto">PTO</Th></th><th className="r"><Th k="total">Total</Th></th><th className="r hm"><Th k="permile">Per stage mile</Th></th></tr></thead>
               <tbody>{rows.map(({ ev: v, e: d, x, mine: m, closed: cl, rep: rr, permile }) => (
                 <tr key={v.id} className={v.id === selId ? 'you' : ''}>
                   <td><input type="checkbox" aria-label={`Compare ${v.name}`} checked={picks.includes(v.id)} disabled={!picks.includes(v.id) && picks.length >= 4} onChange={() => setCmp(toggle(picks, v.id))} /></td>
                   <td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { set({ event: v.id }); jump('event'); }}>{v.name}</button>{(m || rr || cl || calledOff(g, v.id, season) || unsettled(g, v, season)) && <small> {calledOff(g, v.id, season) ? (v.dark ? 'Not running' : 'Called off') : rr ? 'Done' : m ? (m.status === 'planned' ? 'Planned' : 'Entered') : cl ? 'Closed' : 'Permits pending'}</small>}<small className="ph"><br />{v.region}, {surfaceText(v)}<br />{num(x.roundTrip)} mi tow, {num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)} PTO</small></td>
-                  <td className="nowrap">{fmtSpan(d.start, d.end)}</td><td className="hm">{v.region}</td><td className="hm">{surfaceText(v)}</td><td className="r hm">{num(x.roundTrip)}</td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.total)}</td><td className="r hm">{money(permile)}</td>
+                  <td className="nowrap">{fmtSpan(d.start, d.end)}</td><td className="hm">{v.region}</td><td className="hm">{surfaceText(v)}</td><td className="r hm">{num(x.roundTrip)}</td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.total)}{means.get(v.id) && means.get(v.id)!.reach !== 'ok' && <small className={means.get(v.id)!.reach === 'no' ? 'neg' : 'amb'} title={means.get(v.id)!.why}><br />{means.get(v.id)!.reach === 'no' ? 'Out of reach' : 'Needs credit'}</small>}</td><td className="r hm">{money(permile)}</td>
                 </tr>))}</tbody></table></div>
           </Panel>
         </div>
@@ -66,6 +66,7 @@ export function MapScreen() {
             <p className="soft">{ev.town}, {ev.state}. {SERIES_NAME[ev.series]}.</p>
             {!mine && ev.national && <Seg label="Entry level" value={lv} options={[{ id: 'regional', label: 'Regional' }, { id: 'national', label: 'National' }]} onChange={setLevel} />}
             <div className="stats"><div className="stat"><span>Expected total</span><strong>{money(estimate(g, e).total)}</strong></div><div className="stat"><span>PTO</span><strong>{days(estimate(g, e).ptoDays)}</strong></div><div className="stat"><span>Towing</span><strong>{num(estimate(g, e).check.hours)} h each way</strong></div></div>
+            {means.get(selId) && means.get(selId)!.reach !== 'ok' && <p className={`note ${means.get(selId)!.reach === 'no' ? 'bad' : 'board'}`}><b>{means.get(selId)!.reach === 'no' ? 'Out of reach.' : 'Needs credit.'}</b> {means.get(selId)!.why}, with everything you have planned.</p>}
             {rep && !mine ? <div className="row"><button type="button" onClick={() => set({ report: rep.id })}>See your result</button></div> : mine ? <TripEditor g={g} e={mine} /> : closed || calledOff(g, selId, season) ? <p className="note">{calledOff(g, selId, season) ? offWhy(g, selId, season) : e.start < g.day ? `The ${season} event has been run.` : `Entries for ${season} have closed.`}</p> : (
               <div className="row"><button type="button" className="go" onClick={() => { const n = act((s) => addPlan(s, selId, season, lv).id); if (n) set({ plan: n }); }}>Add to plan</button><small>Free until you enter. You can change dates, lodging and transport next.</small></div>
             )}
@@ -80,19 +81,19 @@ export function MapScreen() {
   );
 }
 function Compare({ ids, season, onClose }: { ids: string[]; season: number; onClose: () => void }) {
-  const g = useGame(), cols = ids.map((id) => { const ev = eventIn(g, id, season), e = entryOf(g, id, season) ?? draft(g, id, season); const x = estimate(g, e); return { ev, e, x, after: afterTrip(g, e, x), miles: e.level === 'national' ? ev.national!.miles : ev.regional.miles }; });
+  const g = useGame(), cols = ids.map((id) => { const ev = eventIn(g, id, season), e = entryOf(g, id, season) ?? draft(g, id, season); const x = estimate(g, e); return { ev, e, x, after: afterTrip(g, e), miles: e.level === 'national' ? ev.national!.miles : ev.regional.miles }; });
   const rows: [string, (c: (typeof cols)[number]) => number, (n: number) => string, boolean][] = [
     ['Stage miles', (c) => c.miles, (n) => num(n), true], ['Tow, round trip miles', (c) => c.x.roundTrip, (n) => num(n), false], ['Hours each way', (c) => c.x.check.hours, (n) => num(n), false], ['PTO days', (c) => c.x.ptoDays, (n) => num(n, n % 1 ? 1 : 0), false], ['Nights away', (c) => c.x.nights, (n) => num(n), false], ['Fatigue from getting there', (c) => c.x.check.fatigueOut, (n) => num(n), false], ['Points for a class win', (c) => pointsFor(c.ev, c.e.level, 1), (n) => num(n), true],
     ...(['entry', 'rental', 'fuel', 'rig', 'lodging', 'food', 'rallyfuel', 'tires', 'maintenance', 'crew', 'other', 'setup'] as const).map((k) => [({ entry: 'Entry', rental: 'Car rental', fuel: 'Towing fuel', rig: 'Tow rig', lodging: 'Lodging', food: 'Food', rallyfuel: 'Rally fuel', tires: 'Tires', maintenance: 'Maintenance', crew: 'Crew', other: 'Sundries', setup: 'License and gear' })[k], (c: (typeof cols)[number]) => c.x.lines.filter((l) => l.key === k).reduce((s, l) => s + l.amt, 0), money, false] as [string, (c: (typeof cols)[number]) => number, (n: number) => string, boolean]),
     ['Total', (c) => c.x.total, money, false], ['Per stage mile', (c) => c.x.total / c.miles, money, false],
-    ['Savings when home', (c) => c.after.cash, money, true], ['PTO left when home', (c) => c.after.pto, (n) => num(n, 1), true],
+    ['Savings when home', (c) => c.after.cash, money, true], ['Lowest your savings get', (c) => c.after.low.cash, money, true], ['PTO left when home', (c) => c.after.pto, (n) => num(n, 1), true],
   ];
   return (
     <Modal wide title="Compare events" onClose={onClose}>
       <div className="scroll"><table><thead><tr><th />{cols.map((c) => <th key={c.ev.id} className="r">{c.ev.name}<br />{fmtSpan(c.e.start, c.e.end)}</th>)}</tr></thead>
         <tbody><tr><td>Region</td>{cols.map((c) => <td key={c.ev.id} className="r">{c.ev.region}</td>)}</tr><tr><td>Counts toward</td>{cols.map((c) => { const k = champOf(c.ev, c.e.level); return <td key={c.ev.id} className="r">{k ? CHAMP_BY_ID[k].short : 'Nothing'}</td>; })}</tr><tr><td>Entry list</td>{cols.map((c) => { const l = lineFor(g, c.e), o = deadlines(c.ev, c.e.start); return <td key={c.ev.id} className="r">{c.e.status === 'entered' ? (c.e.wait ? `You are number ${c.e.wait.place} in line` : 'You are in') : g.day >= o.close ? 'Closed' : l ? `Full, ${l.place} in line` : g.day < o.open ? `Opens ${fmtDay(o.open)}` : 'Space'}</td>; })}</tr><tr><td>Clashes with</td>{cols.map((c) => <td key={c.ev.id} className="r">{[...new Set(clashes(g, c.e, cols.filter((x) => x !== c).map((x) => x.e)))].map((id) => eventIn(g, id, season).name).join(', ') || 'Nothing'}</td>)}</tr>{rows.map(([label, f, fmt, high]) => { const v = cols.map(f), best = high ? Math.max(...v) : Math.min(...v), same = v.every((n) => n === v[0]); return <tr key={label}><td>{label}</td>{v.map((n, i) => <td key={i} className="r">{n === best && !same ? <b className="pos">{fmt(n)}</b> : fmt(n)}</td>)}</tr>; })}</tbody></table></div>
       <small>The best figure in each row is in bold green.</small>
-      <div className="row">{cols.map((c) => <button key={c.ev.id} type="button" onClick={() => { go('map', { event: c.ev.id }); onClose(); }}>Open {c.ev.name}</button>)}</div>
+      <div className="row">{cols.map((c) => <button key={c.ev.id} type="button" onClick={() => { go('map', { event: c.ev.id, season }); onClose(); }}>Open {c.ev.name}</button>)}</div>
     </Modal>
   );
 }

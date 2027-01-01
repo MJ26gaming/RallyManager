@@ -1,34 +1,36 @@
 import { COMPS } from '../data/cars';
-import { disposable } from './core';
+import { boss, disposable, laid } from './core';
 import { carValue, model, sparePrice, tireResale } from './vehicles';
-import { dayFrom, yearOf, ymd } from './dates';
-import { deadlines, estimate, eventOf, live, ptoCost } from './plan';
+import { dayFrom, fmtShort, yearOf, ymd } from './dates';
+import { deadlines, estimate, eventOf, live, oneOffs, ptoCost } from './plan';
 import { tripWorkdays } from './people';
 import { rallySpend } from './tick';
 import { K } from '../data/constants';
 import type { Entry, GameState } from './types';
 
 export interface Flow { day: number; amt: number; label: string; kind: 'income' | 'event' | 'upkeep' }
-export interface Forecast { flows: Flow[]; points: { day: number; cash: number }[]; end: number; low: { day: number; cash: number }; ptoEnd: number; ptoLow: number; committed: number }
+export interface Forecast { flows: Flow[]; points: { day: number; cash: number }[]; end: number; low: { day: number; cash: number }; ptoEnd: number; ptoLow: number; committed: number; leave: { day: number; left: number }[] }
 
 /** Project cash and PTO to a date from pay, living costs and every planned or entered rally. */
 export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): Forecast {
   const flows: Flow[] = [];
   const pto: { day: number; d: number }[] = [];
   for (let d = g.day + 1; d <= until; d++) if (ymd(d).d === 1) { flows.push({ day: d, amt: disposable(g), label: 'Pay less living costs', kind: 'income' }); pto.push({ day: d, d: g.job.pto / 12 }); }
-  let committed = 0, gear = false; const licenses = new Set<string>();
-  for (const e of g.entries) {
-    if (!live(e) || e.status === 'active' || e.start > until) continue;
+  let committed = 0; const bought = new Set<string>();
+  const first = (e: Entry) => Math.max(g.day, deadlines(eventOf(g, e), e.start).open);
+  // In the order the entries open, because that is the order things get bought in.
+  for (const e of g.entries.filter((x) => live(x) && x.status !== 'active').sort((a, b) => first(a) - first(b) || a.start - b.start)) {
     const est = estimate(g, e), name = eventOf(g, e).name, later = est.lines.filter((l) => l.key === 'tires' || l.key === 'maintenance').reduce((s, l) => s + l.amt, 0);
-    const upfront = e.paidDay >= 0 ? 0 : est.fee + est.lines.filter((l) => l.key === 'setup').reduce((s, l) => s + l.amt, 0);
-    // Gear is bought once, and a license once a season for each series, however many rallies are planned.
-    let again = 0;
-    if (upfront) { const key = `${eventOf(g, e).series}${e.season}`, license = est.lines.filter((l) => l.key === 'setup').reduce((s, l) => s + l.amt, 0) - (g.gear ? 0 : K.safetyGear); if (!g.gear) { if (gear) again += K.safetyGear; gear = true; } if (license > 0) { if (licenses.has(key)) again += license; licenses.add(key); } }
-    if (upfront) flows.push({ day: Math.max(g.day, deadlines(eventOf(g, e), e.start).open), amt: again - upfront, label: `${name}: entry`, kind: 'event' });
-    flows.push({ day: Math.max(g.day, e.depart), amt: -(est.cash - upfront - later), label: `${name}: travel and crew`, kind: 'event' });
+    const own = oneOffs(g, e), again = own.filter((o) => bought.has(o.key)).reduce((s, o) => s + o.amt, 0); for (const o of own) bought.add(o.key);
+    const upfront = e.paidDay >= 0 ? 0 : est.fee + est.lines.filter((l) => l.key === 'setup').reduce((s, l) => s + l.amt, 0) - again;
+    const travel = est.cash - later - (e.paidDay >= 0 ? again : upfront + again);
+    // A rally after the end of the forecast can still want its entry fee before it.
+    if (upfront && first(e) <= until) flows.push({ day: first(e), amt: -upfront, label: `${name}: entry`, kind: 'event' });
+    if (e.status === 'entered') committed += est.cash;
+    if (e.start > until) continue;
+    flows.push({ day: Math.max(g.day, e.depart), amt: -travel, label: `${name}: travel and crew`, kind: 'event' });
     flows.push({ day: Math.min(until, e.back + 10), amt: -later, label: `${name}: tires and repairs`, kind: 'upkeep' });
     pto.push({ day: e.depart, d: -ptoCost(g, tripWorkdays(g, e)) });
-    if (e.status === 'entered') committed += est.cash;
   }
   for (const t of g.training) pto.push({ day: t.start, d: -t.ptoDays });
   flows.sort((a, b) => a.day - b.day);
@@ -38,15 +40,34 @@ export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): 
   for (const p of points) if (p.cash < low.cash) low = { day: p.day, cash: p.cash };
   points.push({ day: until, cash });
   pto.sort((a, b) => a.day - b.day || b.d - a.d);
-  let bal = g.pto, ptoLow = g.pto;
-  for (const p of pto) { bal += p.d; ptoLow = Math.min(ptoLow, bal); }
-  return { flows, points, end: cash, low, ptoEnd: bal, ptoLow, committed };
+  let bal = g.pto, ptoLow = g.pto; const leave = [{ day: g.day, left: bal }];
+  for (const p of pto) { bal += p.d; ptoLow = Math.min(ptoLow, bal); leave.push({ day: p.day, left: bal }); }
+  return { flows, points, end: cash, low, ptoEnd: bal, ptoLow, committed, leave };
 }
-/** Savings and days off left when you get home from a trip, with everything else you have planned. A draft is added on top. */
-export function afterTrip(g: GameState, e: Entry, x = estimate(g, e)): { cash: number; pto: number } {
-  const f = forecast(g, e.back), extra = !g.entries.some((y) => y.id === e.id);
-  return { cash: f.end - (extra ? x.total : 0), pto: f.ptoEnd - (extra ? x.ptoDays : 0) };
+export type Reach = 'ok' | 'credit' | 'no';
+export interface After { cash: number; pto: number; low: { day: number; cash: number }; reach: Reach; why: string }
+/**
+ * What a trip leaves you with once everything else in the plan is counted, and whether you can pay for it on the way.
+ * A trip that is only being looked at goes through the same forecast as one in the plan, so adding it changes nothing.
+ */
+export function afterTrip(g: GameState, e: Entry): After {
+  const planned = g.entries.some((y) => y.id === e.id), others = g.entries.filter((y) => y.id !== e.id && live(y));
+  const far = Math.max(e.back + 10, ...others.map((y) => y.back + 10)), w = { ...g, entries: planned ? g.entries : [...g.entries, e] }, at = forecast(w, e.back), all = forecast(w, far);
+  const from = Math.min(Math.max(g.day, deadlines(eventOf(g, e), e.start).open), e.depart), mine = all.points.filter((p) => p.day >= from && p.day <= e.back + 10);
+  const min = (ps: { day: number; cash: number }[]) => ps.reduce((a, p) => (p.cash < a.cash ? p : a), { day: e.back, cash: at.end });
+  let low = min(mine), pto = Math.min(...all.leave.filter((p) => p.day >= e.depart && p.day <= e.back).map((p) => p.left), at.ptoEnd);
+  // What it does to rallies later in the plan counts as well, unless they were already in trouble without it.
+  if (others.some((y) => y.back > e.back)) {
+    const bare = forecast({ ...g, entries: others }, far), late = min(all.points.filter((p) => p.day >= from)), was = Math.min(...bare.points.filter((p) => p.day >= from).map((p) => p.cash), bare.end);
+    if (late.cash < low.cash && grade(late.cash) !== grade(was)) low = late;
+    const left = Math.min(...all.leave.filter((p) => p.day >= e.depart).map((p) => p.left), all.ptoEnd), had = Math.min(...bare.leave.filter((p) => p.day >= e.depart).map((p) => p.left), bare.ptoEnd);
+    if (left < -0.01 && had >= -0.01) pto = Math.min(pto, left);
+  }
+  const noLeave = !laid(g) && !boss(g) && pto < -0.01, reach = noLeave ? 'no' : grade(low.cash);
+  const why = noLeave ? `You would be ${Math.round(-pto * 10) / 10} days of PTO short` : reach === 'no' ? `It needs $${Math.round(-low.cash - K.creditLimit).toLocaleString('en-US')} more than your savings and credit, around ${fmtShort(low.day)}` : reach === 'credit' ? `You would borrow up to $${Math.round(-low.cash).toLocaleString('en-US')}, around ${fmtShort(low.day)}` : 'No borrowing needed';
+  return { cash: at.end, pto: at.ptoEnd, low, reach, why };
 }
+const grade = (cash: number): Reach => (cash >= 0 ? 'ok' : cash >= -K.creditLimit ? 'credit' : 'no');
 export function careerStats(g: GameState) {
   const y = yearOf(g.day), miles = g.reports.reduce((s, r) => s + r.miles, 0), spend = -g.ledger.filter((t) => !['Opening balance', 'Paycheck', 'Living', 'Bonus', 'Side work', 'Household', 'Interest', 'Shop', 'Loan'].includes(t.cat)).reduce((s, t) => s + t.amt, 0);
   const fin = g.reports.filter((r) => r.result === 'finished');

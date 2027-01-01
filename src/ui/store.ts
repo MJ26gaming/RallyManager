@@ -5,8 +5,8 @@ import { Refusal } from '../sim/core';
 import { saveGame } from './db';
 
 export type Screen = 'dashboard' | 'calendar' | 'map' | 'garage' | 'team' | 'finances' | 'rally' | 'standings' | 'career';
-interface Ui { game: GameState | null; screen: Screen; event: string | null; past: boolean; plan: string | null; tab: string | null; report: string | null; rival: string | null; toast: { text: string; bad: boolean; n: number } | null; saveError: string | null }
-let ui: Ui = { game: null, screen: 'dashboard', event: null, past: false, plan: null, tab: null, report: null, rival: null, toast: null, saveError: null };
+interface Ui { game: GameState | null; screen: Screen; event: string | null; past: boolean; plan: string | null; tab: string | null; season: number | null; report: string | null; rival: string | null; toast: { text: string; bad: boolean; n: number } | null; saveError: string | null }
+let ui: Ui = { game: null, screen: 'dashboard', event: null, past: false, plan: null, tab: null, season: null, report: null, rival: null, toast: null, saveError: null };
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -14,7 +14,7 @@ const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; 
 export const useUi = () => useSyncExternalStore(sub, () => ui);
 export const useGame = () => useUi().game!;
 export const set = (p: Partial<Ui>) => { ui = { ...ui, ...p }; emit(); };
-export const go = (screen: Screen, p: Partial<Ui> = {}) => { set({ screen, tab: null, toast: ui.toast?.bad ? ui.toast : null, ...p }); window.scrollTo(0, 0); };
+export const go = (screen: Screen, p: Partial<Ui> = {}) => { set({ screen, tab: null, season: null, toast: ui.toast?.bad ? ui.toast : null, ...p }); window.scrollTo(0, 0); };
 
 let n = 0, clear = 0, won = '';
 /** Achievements share the one message line: they join whatever the button was going to say, or speak alone. */

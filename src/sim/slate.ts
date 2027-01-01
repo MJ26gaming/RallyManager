@@ -1,8 +1,7 @@
-import { K } from '../data/constants';
 import type { RallyEvent } from '../data/events';
 import { calledOff, eventsIn } from './editions';
 import { refuse } from './core';
-import { addPlan, deadlines, draft, estimate, live, withdraw } from './plan';
+import { addPlan, deadlines, draft, estimate, live, oneOffs, withdraw } from './plan';
 import type { Entry, GameState } from './types';
 
 /** A series, or one region of it, as a group of rallies to look at or plan together. */
@@ -32,9 +31,9 @@ const meets = (a: Entry, b: Entry) => a.depart <= b.back && a.back >= b.depart;
 export const clashes = (g: GameState, e: Entry, others: Entry[]) => [...g.entries.filter(live), ...others].filter((x) => x !== e && x.event !== e.event && meets(x, e)).map((x) => x.event);
 /** What a list of trips would cost. Gear is bought once, and a license once for each series. */
 export function slateCost(g: GameState, list: { ev: RallyEvent; e: Entry }[]) {
-  let total = 0, pto = 0; const gear = g.gear ? 0 : K.safetyGear, license = new Map<string, number>();
-  for (const { ev, e } of list) { const x = estimate(g, e), setup = x.lines.filter((l) => l.key === 'setup').reduce((s, l) => s + l.amt, 0); total += x.total - setup; pto += x.ptoDays; license.set(ev.series, Math.max(license.get(ev.series) ?? 0, setup - gear)); }
-  return { total: total + (list.length ? gear : 0) + [...license.values()].reduce((a, b) => a + b, 0), pto };
+  let total = 0, pto = 0; const once = new Map<string, number>();
+  for (const { e } of list) { const x = estimate(g, e), own = oneOffs(g, e); total += x.total - own.reduce((s, o) => s + o.amt, 0); pto += x.ptoDays; for (const o of own) once.set(o.key, o.amt); }
+  return { total: total + [...once.values()].reduce((a, b) => a + b, 0), pto };
 }
 /** Put several rallies in the plan at once. Costs nothing until each is entered. */
 export function planAll(g: GameState, events: string[], id: GroupId, season: number): number {

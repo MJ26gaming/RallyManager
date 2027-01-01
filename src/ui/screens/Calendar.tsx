@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { country, laid } from '../../sim/core';
-import { calledOff, eventsIn } from '../../sim/editions';
-import { dayFrom, eventDates, fmtDay, fmtSpan, holidayOn, isWeekend, isWorkday, MONTHS, ymd } from '../../sim/dates';
+import { calledOff, datesIn } from '../../sim/editions';
+import { dayFrom, fmtDay, fmtShort, fmtSpan, holidayOn, isWeekend, isWorkday, MONTHS, ymd } from '../../sim/dates';
 import { deadlines, estimate, eventOf, live } from '../../sim/plan';
 import { go, set, useGame, useUi } from '../store';
-import { jump, Empty, money, num, Panel, Seg } from '../bits';
+import type { GameState, Training } from '../../sim/types';
+import { jump, Empty, money, num, Panel, Seg, usePhone } from '../bits';
 import { CostTable, TripEditor } from '../Trip';
 import { WorkList } from '../WorkList';
 
@@ -12,7 +13,7 @@ export function CalendarScreen() {
   const g = useGame(), ui = useUi(), now = ymd(g.day);
   const sel = g.entries.find((e) => e.id === ui.plan && live(e)) ?? g.entries.find(live);
   const [m, setM] = useState(() => { const d = sel ? ymd(sel.start) : now; return ui.plan && sel ? d.y * 12 + d.m : now.y * 12 + now.m; });
-  const [show, setShow] = useState<'all' | 'mine'>('mine');
+  const [show, setShow] = useState<'all' | 'mine'>('mine'), small = usePhone(), [pick, setPick] = useState<number | null>(null), move = (n: number) => { setM(n); setPick(null); };
   const y = Math.floor(m / 12), mo = m % 12, first = dayFrom(y, mo, 1), pad = ymd(first).w, count = dayFrom(mo === 11 ? y + 1 : y, (mo + 1) % 12, 1) - first, c = country(g);
   const plans = g.entries.filter(live);
   const cells = Array.from({ length: Math.ceil((pad + count) / 7) * 7 }, (_, i) => first - pad + i);
@@ -20,28 +21,22 @@ export function CalendarScreen() {
     <>
       <div className="head"><div><h1>Calendar</h1><p>Plan trips, time off and deadlines. Select a trip to edit it.</p></div>
         <div className="row"><Seg label="Events shown" value={show} options={[{ id: 'mine', label: 'My plans' }, { id: 'all', label: 'All rallies' }]} onChange={setShow} /></div></div>
-      <Panel side={<div className="row"><button type="button" aria-label="Previous month" disabled={m <= 2027 * 12} onClick={() => setM(m - 1)}>←</button><button type="button" onClick={() => setM(now.y * 12 + now.m)}>Today</button><button type="button" aria-label="Next month" onClick={() => setM(m + 1)}>→</button></div>} title={`${MONTHS[mo]} ${y}`}>
+      <Panel side={<div className="row"><button type="button" aria-label="Previous month" disabled={m <= 2027 * 12} onClick={() => move(m - 1)}>←</button><button type="button" onClick={() => move(now.y * 12 + now.m)}>Today</button><button type="button" aria-label="Next month" onClick={() => move(m + 1)}>→</button></div>} title={`${MONTHS[mo]} ${y}`}>
         <div className="month">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => <div key={w} className="wd">{w}</div>)}
           {cells.map((d) => {
-            const inM = ymd(d).m === mo, hol = holidayOn(d, c);
+            const inM = ymd(d).m === mo, hol = holidayOn(d, c), items = itemsOn(g, d, show === 'all' && inM), cls = `day ${isWeekend(d) ? 'we' : ''} ${inM ? '' : 'off'} ${d < g.day ? 'past' : ''} ${d === g.day ? 'today' : ''}`;
+            // A phone has no room for words in the squares, so the whole day is one button and the list below says what is on it.
+            if (small) return <button key={d} type="button" className={`${cls} ${d === pick ? 'sel' : ''}`} aria-pressed={d === pick} aria-label={`${fmtDay(d)}${hol ? `, ${hol}` : ''}, ${items.length ? items.map((x) => x.text).join(', ') : 'nothing on'}`} onClick={() => setPick(d === pick ? null : d)}><b>{ymd(d).d}</b><span className="marks">{hol && <i className="hol" />}{items.map((x, n) => <i key={n} className={x.cls} />)}</span></button>;
             return (
-              <div key={d} className={`day ${isWeekend(d) ? 'we' : ''} ${inM ? '' : 'off'} ${d < g.day ? 'past' : ''} ${d === g.day ? 'today' : ''}`}>
+              <div key={d} className={cls}>
                 <b>{ymd(d).d}{d === g.day && <span className="neg"> Today</span>}</b>
                 {hol && <span className="soft">{hol}</span>}
-                {g.entries.filter((e) => (live(e) || e.status === 'done') && d >= e.depart && d <= e.back).map((e) => {
-                  const comp = d >= e.start && d <= e.end, work = !laid(g) && isWorkday(d, c) && !(d === e.depart && e.afterWork);
-                  return <button key={e.id} type="button" className={`tag ${comp ? 'race' : work ? 'pto' : 'trip'}`} title={`${eventOf(g, e).name}${work ? ', needs time off' : ''}`} onClick={() => { const r = g.reports.find((x) => x.entry === e.id); if (r) set({ report: r.id }); else set({ plan: e.id }); }}>{comp ? eventOf(g, e).name : d === e.depart ? (e.afterWork ? 'Leave after work' : 'Leave') : d === e.back ? 'Drive home' : d < e.start ? 'Travel, recce' : 'Travel'}</button>;
-                })}
-                {plans.filter((e) => e.status === 'planned').flatMap((e) => { const dl = deadlines(eventOf(g, e), e.start); return [[dl.open, 'entries open'], [dl.late, 'late fee starts'], [dl.close, 'entries close']].filter((x) => x[0] === d).map((x) => <button key={`${e.id}${x[1]}`} type="button" className="tag due" onClick={() => set({ plan: e.id })}>{eventOf(g, e).name}: {x[1]}</button>); })}
-                {g.training.filter((t) => d >= t.start - t.lead && d <= t.end).map((t) => <span key={t.id} className="tag train">{t.kind === 'rallycross' ? 'Rallycross' : t.kind === 'test' ? 'Test day' : t.kind === 'sprint' ? 'Rallysprint' : t.kind === 'volunteer' ? 'Volunteering' : 'Rally school'}</span>)}
-                {g.tasks.filter((t) => t.ready === d && d > g.day).map((t) => <span key={t.id} className="soft">Parts arrive</span>)}
-                {g.shop.filter((s) => s.done === d).map((s) => <span key={s.id} className="soft">Car back from shop</span>)}
-                {show === 'all' && inM && [y].flatMap((yr) => eventsIn(g, yr).filter((e) => !calledOff(g, e.id, yr)).map((e) => ({ e, w: eventDates(e, yr) }))).filter(({ e, w }) => w.start === d && !g.entries.some((x) => x.event === e.id && x.season === y && (live(x) || x.status === 'done'))).map(({ e, w }) => <button key={e.id} type="button" className="tag avail" title={`${e.name}, ${fmtSpan(w.start, w.end)}`} onClick={() => go('map', { event: e.id })}>{e.name}</button>)}
+                {items.map((x) => (x.go ? <button key={x.key} type="button" className={`tag ${x.cls}`} title={x.title} onClick={x.go}>{x.short}</button> : <span key={x.key} className={x.cls === 'plain' ? 'soft' : `tag ${x.cls}`}>{x.short}</span>))}
               </div>);
           })}
         </div>
-        <Agenda a={first} b={first + count - 1} />
+        {small && <Agenda a={pick ?? first} b={pick ?? first + count - 1} all={show === 'all'} day={pick} onAll={() => setPick(null)} />}
         <div className="row"><span className="tag race" style={{ width: 'auto' }}>Competition</span><span className="tag pto" style={{ width: 'auto' }}>Workday you need off</span><span className="tag trip" style={{ width: 'auto' }}>Travel on your own time</span><span className="tag train" style={{ width: 'auto' }}>Training</span><small className="neg">● Entry deadline</small></div>
       </Panel>
       <div className="cols c32">
@@ -56,14 +51,35 @@ export function CalendarScreen() {
     </>
   );
 }
-/** On a phone the month is coloured blocks. This says what they are. */
-function Agenda({ a, b }: { a: number; b: number }) {
-  const g = useGame(), on = (d: number) => d >= a && d <= b, rows: { d: number; when: string; text: string; go: () => void }[] = [];
+const TRAINING: Partial<Record<Training['kind'], string>> = { rallycross: 'Rallycross', test: 'Test day', sprint: 'Rallysprint', volunteer: 'Volunteering', school: 'Rally school', autocross: 'Autocross', ice: 'Ice driving', coach: 'Coaching', recce: 'Recce practice' };
+interface Item { key: string; cls: string; short: string; text: string; title?: string; go?: () => void; trip?: string }
+/** Everything on one day. The squares and the list under them both read this, so neither can leave something out. */
+function itemsOn(g: GameState, d: number, all: boolean): Item[] {
+  const out: Item[] = [], c = country(g), y = ymd(d).y;
   for (const e of g.entries) {
-    const name = eventOf(g, e).name, r = g.reports.find((x) => x.entry === e.id);
-    if ((live(e) || e.status === 'done') && e.start <= b && e.end >= a) rows.push({ d: e.start, when: fmtSpan(e.start, e.end), text: r ? `${name}, done` : e.status === 'planned' ? `${name}, planned` : name, go: () => (r ? set({ report: r.id }) : set({ plan: e.id })) });
-    if (e.status === 'planned') { const dl = deadlines(eventOf(g, e), e.start); for (const [d, t] of [[dl.open, 'entries open'], [dl.late, 'late fee starts'], [dl.close, 'entries close']] as const) if (on(d)) rows.push({ d, when: fmtSpan(d, d), text: `${name}: ${t}`, go: () => set({ plan: e.id }) }); }
+    if (!(live(e) || e.status === 'done') || d < e.depart || d > e.back) continue;
+    const name = eventOf(g, e).name, comp = d >= e.start && d <= e.end, work = !laid(g) && isWorkday(d, c) && !(d === e.depart && e.afterWork), rep = g.reports.find((x) => x.entry === e.id);
+    const what = comp ? name : d === e.depart ? (e.afterWork ? 'Leave after work' : 'Leave') : d === e.back ? 'Drive home' : d < e.start ? 'Travel, recce' : 'Travel';
+    out.push({ key: e.id, trip: e.id, cls: comp ? 'race' : work ? 'pto' : 'trip', short: what, text: comp ? name : `${name}: ${what.toLowerCase()}${work ? ', needs time off' : ''}`, title: `${name}${work ? ', needs time off' : ''}`, go: () => (rep ? set({ report: rep.id }) : set({ plan: e.id })) });
   }
-  rows.sort((x, y) => x.d - y.d);
-  return rows.length ? <ul className="list agenda">{rows.map((x) => <li key={x.text}><small>{x.when}</small><button type="button" className="quiet" onClick={x.go}>{x.text}</button></li>)}</ul> : null;
+  for (const e of g.entries) if (e.status === 'planned') {
+    const dl = deadlines(eventOf(g, e), e.start), name = eventOf(g, e).name;
+    for (const [on, t] of [[dl.open, 'entries open'], [dl.late, 'late fee starts'], [dl.close, 'entries close']] as const) if (on === d) out.push({ key: `${e.id}${t}`, cls: 'due', short: `${name}: ${t}`, text: `${name}: ${t}`, go: () => set({ plan: e.id }) });
+  }
+  for (const t of g.training) if (d >= t.start - t.lead && d <= t.end) out.push({ key: t.id, trip: t.id, cls: 'train', short: TRAINING[t.kind] ?? 'Training', text: TRAINING[t.kind] ?? 'Training' });
+  if (d > g.day) for (const t of g.tasks) if (t.ready === d) out.push({ key: t.id, cls: 'plain', short: 'Parts arrive', text: `Parts arrive: ${t.title}` });
+  for (const x of g.shop) if (x.done === d) out.push({ key: x.id, cls: 'plain', short: 'Car back from shop', text: 'Car back from the shop' });
+  if (all) for (const { ev, start, end } of datesIn(g, y)) if (start === d && !calledOff(g, ev.id, y) && !g.entries.some((x) => x.event === ev.id && x.season === y && (live(x) || x.status === 'done'))) out.push({ key: ev.id, cls: 'avail', short: ev.name, text: ev.name, title: `${ev.name}, ${fmtSpan(start, end)}`, go: () => go('map', { event: ev.id, season: y, past: end < g.day }) });
+  return out;
+}
+/** On a phone, what the coloured marks are: one day when one is picked, otherwise the month. */
+function Agenda({ a, b, all, day, onAll }: { a: number; b: number; all: boolean; day: number | null; onAll: () => void }) {
+  const g = useGame(), c = country(g), rows: { d: number; x: Item }[] = [], seen = new Set<string>();
+  for (let d = a; d <= b; d++) {
+    const hol = holidayOn(d, c); if (hol) rows.push({ d, x: { key: `hol${d}`, cls: 'hol', short: hol, text: `${hol}, a day off work` } });
+    // Over a month a trip is one line, on the day it is for.
+    for (const x of itemsOn(g, d, all)) { if (day === null && x.trip) { if (seen.has(x.trip) || (x.cls !== 'race' && x.cls !== 'train' && g.entries.some((e) => e.id === x.trip && e.start >= d && e.start <= b))) continue; seen.add(x.trip); } rows.push({ d, x }); }
+  }
+  return <div className={`agenda ${day === null ? '' : 'one'}`} id="agenda">{day !== null && <div className="row sb"><b>{fmtDay(day)}{day === g.day ? ', today' : ''}</b><button type="button" className="small" onClick={onAll}>Whole month</button></div>}
+    {rows.length ? <ul className="list">{rows.map(({ d, x }) => <li key={`${d}${x.key}`}><i className={x.cls} aria-hidden="true" />{day === null && <small>{fmtShort(d)}</small>}{x.go ? <button type="button" className="quiet" onClick={() => { x.go!(); if (x.trip || x.cls === 'due') jump('trip'); }}>{x.text}</button> : <span>{x.text}</span>}</li>)}</ul> : <Empty>{day === null ? 'Nothing this month.' : 'Nothing on this day.'}</Empty>}</div>;
 }

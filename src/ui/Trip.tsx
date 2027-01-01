@@ -16,7 +16,7 @@ import { CLASS_NAME } from '../data/cars';
 import { EVENTS, type RallyEvent } from '../data/events';
 import { K, LODGING, TRANSPORT, type Lodging, type Transport } from '../data/constants';
 import { car, country } from '../sim/core';
-import { fmtDay, fmtSpan, isWorkday, yearOf } from '../sim/dates';
+import { fmtDay, fmtShort, fmtSpan, isWorkday, yearOf } from '../sim/dates';
 import { askPto, borrowsLeft, changeTrip, counted, deadlines, entryFee, estimate, eventOf, live, type TripPatch, whatIf, finishes, needsRestrictor, ptoBy, ptoHeld, ptoOdds, refundNow, register, restricted, route, setLevel, setupCost, withdraw } from '../sim/plan';
 import { afterTrip } from '../sim/forecast';
 import { personOf } from '../sim/people';
@@ -50,7 +50,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
   const mate = haulMate(g, e, ev), pal = host(g, ev);
   const canPromo = nationalWeekend(g, e) && g.promoYear !== yearOf(e.start);
   const have = ptoBy(g, e.depart) - ptoHeld(g, e.id), short = x.ptoDays - have;
-  const after = afterTrip(g, e, x), diff = (p: TripPatch) => { const d = whatIf(g, e, p, x), m = Math.round(d.cost); return `${Math.abs(m) < 5 ? '' : m < 0 ? `, saves ${money(-m)}` : `, ${money(m)} more`}${d.pto && !laid(g) ? `, ${num(Math.abs(d.pto), d.pto % 1 ? 1 : 0)} ${d.pto > 0 ? 'more' : 'fewer'} off` : ''}`; };
+  const after = afterTrip(g, e), diff = (p: TripPatch) => { const d = whatIf(g, e, p, x), m = Math.round(d.cost); return `${Math.abs(m) < 5 ? '' : m < 0 ? `, saves ${money(-m)}` : `, ${money(m)} more`}${d.pto && !laid(g) ? `, ${num(Math.abs(d.pto), d.pto % 1 ? 1 : 0)} ${d.pto > 0 ? 'more' : 'fewer'} off` : ''}`; };
   const departs = Array.from({ length: 7 }, (_, i) => e.start - 1 - i).filter((d) => d >= g.day).reverse();
   return (
     <div className="stack">
@@ -105,7 +105,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
         </div>
       ) : null}
       {e.status === 'entered' && e.media && <Media g={g} e={e} book={(k) => on((_, y) => bookMedia(y, k))} />}
-      {e.status !== 'active' && <dl className="tripsum"><div><dt>Whole trip</dt><dd>{money(x.total)}</dd></div><div><dt>Savings when home</dt><dd className={after.cash < 0 ? 'neg' : ''}>{money(after.cash)}</dd></div>{boss(g) || laid(g) ? null : <div><dt>Days off left</dt><dd className={after.pto < 0 ? 'neg' : ''}>{num(after.pto, 1)}</dd></div>}</dl>}
+      {e.status !== 'active' && <dl className="tripsum"><div><dt>Whole trip</dt><dd>{money(x.total)}</dd></div><div><dt>Savings when home</dt><dd className={after.cash < 0 ? 'neg' : ''}>{money(after.cash)}</dd></div>{after.low.cash < after.cash && after.low.cash < 0 && <div><dt>Lowest point, {fmtShort(after.low.day)}</dt><dd className="neg">{money(after.low.cash)}</dd></div>}{boss(g) || laid(g) ? null : <div><dt>Days off left</dt><dd className={after.pto < 0 ? 'neg' : ''}>{num(after.pto, 1)}</dd></div>}</dl>}
     </div>
   );
 }
