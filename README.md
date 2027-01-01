@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.2**: championships, rivals with ongoing careers, four handcrafted starts and twelve cars. It runs entirely in the browser, with no server, account or API key.
+This is **v0.3**: you can now change jobs or open your own fabrication shop. v0.2 added championships, rivals with ongoing careers, four handcrafted starts and twelve cars. It runs entirely in the browser, with no server, account or API key.
 
 ## Run it
 
@@ -48,13 +48,13 @@ Careers autosave to IndexedDB in the current browser. Each career is its own slo
 
 ## Real data and estimates
 
-The rallies and rally schools are fictional. Their dates, routes, fees and service times are modelled on real events, listed in `docs/SOURCES.md`. Dates follow each event's usual weekend. The event panel marks game estimates with `*`, and Canadian fees are converted to US dollars.
+The rallies, rally schools and series are fictional. Their dates, routes, fees and service times are modelled on real events, listed in `docs/SOURCES.md`. Dates follow each event's usual weekend. The event panel marks game estimates with `*`, and Canadian fees are converted to US dollars.
 
 What people drive comes from real 2026 results: 707 starts at 15 American rally weekends, published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals are kept (`src/data/entries.ts`). Driving a common car pays off: other teams at the event can sell you parts at service, and used parts turn up sooner at home.
 
 Estimated or invented: car prices, wear and failure rates, pace, stage names and individual stage lengths, competitors, sponsors, crew, and any event field marked `*`. Road distances were precomputed with OSRM from OpenStreetMap data. Map shapes come from Natural Earth.
 
-Championship points follow the [ARA 2026 Championship Procedures](https://www.americanrallyassociation.org/) and the [CARS 2026 National Rally Regulations](https://carsrally.ca/). The game leaves out ARA power stage points and the minimum spread of regions. I found no published points table for NASA Rally Sport or the Canadian regional series, so those are estimates, marked with `*`.
+The three series are fictional too. Their points follow real published rules where I found them, linked in `docs/SOURCES.md`. Power stage points and the minimum spread of regions are left out, and estimated tables are marked with `*`.
 
 ## Balance check
 

@@ -40,6 +40,14 @@ The rallies and schools in the game are fictional. Their dates, routes, fees and
 | Wet Gravel Rally School | `dirtfish` | DirtFish Rally School | <https://dirtfish.configio.com/pd/8399/three-day-all-wheel-drive-6999-tax> |
 | Hill Country Rally School | `rallyready` | Rally Ready Driving School | <https://www.rallyready.com/> |
 
+## Series and championships
+
+| In the game | Code in saves | Modelled on | Scoring |
+|---|---|---|---|
+| Stage Rally Union (SRU) | `ARA` | American Rally Association | [2026 Championship Procedures](https://www.americanrallyassociation.org/), Bulletin 2026-1 |
+| True North Rally Series (TNR) | `CRC` | Canadian Rally Championship | [CARS 2026 rule book](https://carsrally.ca/), section 24. Regional tables are estimated |
+| Gravel Roots Rally (GRR) | `NRS` | NASA Rally Sport | No published points table found, so estimated |
+
 ## Entry lists
 
 Class and car shares in `src/data/entries.ts`, and field sizes for 16 rallies, were counted from the 2026 results published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals were kept, no names.

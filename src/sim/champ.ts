@@ -17,7 +17,7 @@ export function placed(r: Round, id: string, cat: Cat): number {
 }
 const isAra = (id: ChampId) => id.startsWith('ara-') && id !== 'ara-nat';
 
-/** National scorers in two or more rounds from two regions cannot win an ARA regional title. */
+/** National scorers in two or more rounds from two regions cannot win an SRU regional title. */
 function ineligible(rounds: Round[]): Set<string> {
   const seen = new Map<string, { n: number; reg: Set<string> }>();
   for (const r of rounds) {
@@ -49,7 +49,7 @@ export function table(g: GameState, champ: ChampId, cat: Cat, season = yearOf(g.
     let n = 0;
     for (const s of pool) {
       if (n >= c.best) break;
-      if (champ === 'crc') { const k = EVENT_BY_ID[s.event].region.includes('WCRC') ? 'w' : 'e'; if ((side[k] ?? 0) >= 3) continue; side[k] = (side[k] ?? 0) + 1; }
+      if (champ === 'crc') { const k = EVENT_BY_ID[s.event].region.includes('West') ? 'w' : 'e'; if ((side[k] ?? 0) >= 3) continue; side[k] = (side[k] ?? 0) + 1; }
       s.counts = true; n++;
     }
     const r = rivals.get(id), local = x.scores.filter((s) => !s.away);

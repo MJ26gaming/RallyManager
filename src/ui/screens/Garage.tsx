@@ -76,7 +76,7 @@ function TireTab() {
       <div className="stack">
         <Panel title="Buy tires">
           <table><tbody>{([['new', 'New gravel', 'Full tread, counts for contingency'], ['used', 'Used gravel', 'Takeoffs, 38 to 68% tread'], ['winter', 'Winter', 'Needed for snow and ice']] as const).map(([k, n, d]) => <tr key={k}><td><b>{n}</b><br /><small>{d}</small></td><td className="r">{money(tirePrice(g, k))}</td><td><div className="row" style={{ justifyContent: 'end' }}><button type="button" className="small" aria-label={`Buy 1 ${n}`} onClick={() => buy(k, 1)}>1</button><button type="button" className="small" aria-label={`Buy 2 ${n}`} onClick={() => buy(k, 2)}>2</button><button type="button" className="small" aria-label={`Buy 4 ${n}`} onClick={() => buy(k, 4)}>4</button></div></td></tr>)}</tbody></table>
-          <p><b>Tire contingency.</b> {g.promoYear === yearOf(g.day) ? `Registered for ${g.promoYear}.` : 'Register when you enter an ARA event.'} A class podium with five starters, finishing on four new gravel tires bought at full price in the last 180 days, earns three, two or one free tires.</p>
+          <p><b>Tire contingency.</b> {g.promoYear === yearOf(g.day) ? `Registered for ${g.promoYear}.` : 'Register when you enter an SRU event.'} A class podium with five starters, finishing on four new gravel tires bought at full price in the last 180 days, earns three, two or one free tires.</p>
           <small>Modelled on a real tire maker's program.</small>
         </Panel>
         <Panel title="Spares for the service van">

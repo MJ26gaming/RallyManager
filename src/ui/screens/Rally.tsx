@@ -5,7 +5,7 @@ import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
 import { car } from '../../sim/core';
 import { fmtDay, fmtSpan } from '../../sim/dates';
 import { eventOf, estimate, live, withdraw } from '../../sim/plan';
-import { personOf, tripWorkdays } from '../../sim/people';
+import { leaveDays, personOf } from '../../sim/people';
 import { SKILL_NAME } from '../../sim/career';
 import * as R from '../../sim/rally';
 import { departing, goHome, startWeekend } from '../../sim/tick';
@@ -31,7 +31,7 @@ function Before({ g }: { g: GameState }) {
       </>
     );
   }
-  const ev = eventOf(e), bad = R.startProblems(g, e), noLeave = tripWorkdays(g, e) > 0 && e.pto !== 'approved', x = estimate(g, e);
+  const ev = eventOf(e), bad = R.startProblems(g, e), noLeave = leaveDays(g, e) > 0 && e.pto !== 'approved', x = estimate(g, e);
   return (
     <>
       <div className="head"><div><h1>{ev.name}</h1><p>Departure day, {fmtDay(g.day)}{e.afterWork ? ', after work' : ''}. {num(x.check.miles)} miles to {ev.town}, {ev.state}.</p></div></div>

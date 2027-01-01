@@ -7,7 +7,7 @@ import { deadlines, estimate, eventOf, live } from '../../sim/plan';
 import { bestTires, carName, readiness } from '../../sim/vehicles';
 import { COMP, COMPS } from '../../data/cars';
 import { careerStats, forecast } from '../../sim/forecast';
-import { tripWorkdays, personOf } from '../../sim/people';
+import { leaveDays, personOf } from '../../sim/people';
 import type { Entry, GameState } from '../../sim/types';
 import { act, go, set, useGame, type Screen } from '../store';
 import { Bar, condWord, Empty, money, num, Panel, Stat } from '../bits';
@@ -25,7 +25,7 @@ export function outstanding(g: GameState): Todo[] {
     const ev = eventOf(e), dl = deadlines(ev, e.start), left = e.depart - g.day;
     if (e.status === 'planned' && g.day >= dl.open) out.push({ text: `Enter ${ev.name} by ${fmtShort(g.day < dl.late ? dl.late - 1 : dl.close)}`, to: 'calendar', plan: e.id, urgent: dl.close - g.day < 7 });
     if (e.status === 'entered' && left < 75) {
-      if (tripWorkdays(g, e) > 0 && (e.pto === 'none' || e.pto === 'denied')) out.push({ text: `${e.pto === 'denied' ? 'Time off was denied' : 'Request time off'} for ${ev.name}`, to: 'calendar', plan: e.id, urgent: left < 21 });
+      if (leaveDays(g, e) > 0 && (e.pto === 'none' || e.pto === 'denied')) out.push({ text: `${e.pto === 'denied' ? 'Time off was denied' : 'Request time off'} for ${ev.name}`, to: 'calendar', plan: e.id, urgent: left < 21 });
       if (!e.codriver) out.push({ text: `Find a co-driver for ${ev.name}`, to: 'team', plan: e.id, urgent: left < 14 });
     }
   }

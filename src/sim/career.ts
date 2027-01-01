@@ -2,9 +2,10 @@ import { BIZ } from '../data/names';
 import { SCHOOLS } from '../data/events';
 import { K } from '../data/constants';
 import { cityOf, road } from '../data/geo';
-import { car as getCar, costIndex, country, mail, pay, post, refuse, uid } from './core';
+import { boss, car as getCar, costIndex, country, mail, pay, post, refuse, uid } from './core';
 import { isWeekend, isWorkday, yearOf } from './dates';
 import { bestTires, model, reveal } from './vehicles';
+import { lockUp } from './work';
 import { chance, clamp, int, pick, range } from './rng';
 import type { GameState, Skill, Sponsor, Training } from './types';
 
@@ -89,7 +90,7 @@ export function trainingOptions(g: GameState): TrainOption[] {
     const f = s.days / 3;
     out.push({
       kind: 'school', school: s.id, name: s.name, where: `${s.town}, ${s.state}`, cost: Math.round(s.price * 1.07 + travel + nights * 118 + s.days * 40), pto: s.days + lead, lead, days: s.days, hours: 0,
-      gains: { control: 11 * f, gravel: 8.5 * f, consistency: 6 * f, notes: 4 * f, sympathy: 5 * f, snow: 2.5 * f }, detail: `${s.days}-day course, ${fly ? 'flight' : 'drive'}, hotel and tax included. ${s.est ? 'Tuition is estimated.' : 'Tuition as published in 2026.'}`,
+      gains: { control: 11 * f, gravel: 8.5 * f, consistency: 6 * f, notes: 4 * f, sympathy: 5 * f, snow: 2.5 * f }, detail: `${s.days}-day course, ${fly ? 'flight' : 'drive'}, hotel and tax included. Prices are modelled on real schools.`,
     });
   }
   return out;
@@ -111,7 +112,7 @@ export function bookTraining(g: GameState, o: TrainOption) {
   if (g.training.some((t) => t.kind === o.kind)) refuse('You already have one of these booked.');
   const d = trainingSlot(g, o);
   if (d < 0) refuse('No free dates in the next few months.');
-  const pto = g.job.flex === 'High' ? Math.max(0, o.pto - 0.5) : o.pto;
+  const pto = boss(g) ? 0 : g.job.flex === 'High' ? Math.max(0, o.pto - 0.5) : o.pto;
   if (g.pto + ((d - g.day) / 30) * (g.job.pto / 12) < pto) refuse(`You need ${pto} days of PTO by then.`);
   pay(g, 'Training', o.cost, o.name);
   g.training.push({ id: uid(g, 'tr'), kind: o.kind, school: o.school, start: d, end: d + o.days - 1, cost: o.cost, ptoDays: pto, lead: o.lead });
@@ -139,7 +140,7 @@ export function runTraining(g: GameState) {
       reveal(g, c, 6);
       c.stageMiles += 35;
     }
-    if (t.kind === 'school') g.pto = g.pto - t.ptoDays;
+    if (t.kind === 'school') { if (boss(g)) lockUp(g, o.pto, `Shop closed for ${o.name}`); else g.pto = g.pto - t.ptoDays; }
     const got = (Object.entries(o.gains) as [Skill, number][]).map(([s, v]) => `${SKILL_NAME[s]} +${gain(g, s, v * range(g, 0.8, 1.2)).toFixed(1)}`);
     g.trainingLog.unshift({ day: g.day, text: `${o.name}: ${got.join(', ')}` });
     mail(g, o.name, t.kind === 'school' ? 'Certificate attached' : 'Good day out', got.join(', ') + (t.kind === 'test' ? '. The test also told you more about the car.' : '.'), 'good');

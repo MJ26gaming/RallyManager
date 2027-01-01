@@ -1,7 +1,7 @@
 import { FIRST, LAST } from '../data/names';
 import { CITIES, cityOf, crow } from '../data/geo';
 import { isWorkday } from './dates';
-import { country, mail, uid } from './core';
+import { boss, country, mail, uid } from './core';
 import { chance, clamp, int, norm, pick, rand, range } from './rng';
 import type { Entry, GameState, Person } from './types';
 
@@ -34,6 +34,8 @@ export function seedPeople(g: GameState, connections: number) {
 export const personOf = (g: GameState, id: string | null) => g.people.find((p) => p.id === id);
 export const firstName = (p: Person) => p.name.split(' ')[0];
 
+/** Days an employer has to approve. */
+export const leaveDays = (g: GameState, e: Pick<Entry, 'depart' | 'back' | 'afterWork'>) => (boss(g) ? 0 : tripWorkdays(g, e));
 export function tripWorkdays(g: GameState, e: Pick<Entry, 'depart' | 'back' | 'afterWork'>): number {
   let n = 0;
   for (let d = e.depart; d <= e.back; d++) if (isWorkday(d, country(g)) && !(d === e.depart && e.afterWork)) n++;

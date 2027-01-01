@@ -37,7 +37,7 @@ export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): 
   return { flows, points, end: cash, low, ptoEnd: bal, ptoLow, committed };
 }
 export function careerStats(g: GameState) {
-  const y = yearOf(g.day), miles = g.reports.reduce((s, r) => s + r.miles, 0), spend = -g.ledger.filter((t) => !['Opening balance', 'Paycheck', 'Living', 'Bonus', 'Side work', 'Household', 'Interest'].includes(t.cat)).reduce((s, t) => s + t.amt, 0);
+  const y = yearOf(g.day), miles = g.reports.reduce((s, r) => s + r.miles, 0), spend = -g.ledger.filter((t) => !['Opening balance', 'Paycheck', 'Living', 'Bonus', 'Side work', 'Household', 'Interest', 'Shop'].includes(t.cat)).reduce((s, t) => s + t.amt, 0);
   const fin = g.reports.filter((r) => r.result === 'finished');
   const eventSpend = g.reports.reduce((s, r) => s + r.total, 0);
   return {

@@ -1,10 +1,10 @@
-import { EVENT_BY_ID, type RallyEvent } from '../data/events';
+import { EVENT_BY_ID, SERIES_CODE, type RallyEvent } from '../data/events';
 import { COMPS } from '../data/cars';
 import { K, type Lodging, type Transport } from '../data/constants';
 import { road } from '../data/geo';
-import { car as getCar, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
+import { boss, car as getCar, dayRate, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
 import { eventDates, fmtDay, isWorkday, yearOf } from './dates';
-import { invite, personOf, tripWorkdays } from './people';
+import { invite, leaveDays, personOf, tripWorkdays } from './people';
 import { chance, clamp } from './rng';
 import { model, wearRate } from './vehicles';
 import type { Entry, GameState } from './types';
@@ -66,7 +66,7 @@ export interface CostLine { key: 'entry' | 'fuel' | 'rig' | 'lodging' | 'food' |
 export interface Estimate {
   lines: CostLine[]; total: number; cash: number; workdays: number; ptoDays: number; check: TripCheck; nights: number; people: number; roundTrip: number; tiresUsed: number; hoursAway: number; fee: number;
 }
-export const ptoCost = (g: GameState, workdays: number) => (g.job.flex === 'High' ? Math.ceil(workdays) / 2 : workdays);
+export const ptoCost = (g: GameState, workdays: number) => (boss(g) ? 0 : g.job.flex === 'High' ? Math.ceil(workdays) / 2 : workdays);
 export function lodgingNight(l: Lodging, people: number): number {
   return l === 'truck' ? 0 : l === 'camp' ? K.campNight : l === 'motel' ? Math.ceil(people / 3) * K.motelRoom : people * K.hotelRoom;
 }
@@ -82,7 +82,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
   const crew = e.crew.map((id) => personOf(g, id)!).filter(Boolean), co = personOf(g, e.codriver);
   const people = 2 + crew.length;
   const nights = e.back - e.depart, days = nights + 1;
-  const workdays = tripWorkdays(g, e);
+  const workdays = leaveDays(g, e), shut = boss(g) ? tripWorkdays(g, e) : 0;
   const haul = haulCost(ev, check.miles, days, e.transport, country(g));
   const surge = e.depart - g.day < 14 && e.status !== 'active' ? 1.2 : 1;
   const lodge = Math.round(lodgingNight(e.lodging, people) * nights * surge);
@@ -109,6 +109,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
     { key: 'other', label: 'Sundries', amt: K.sundries + (ev.country !== country(g) ? 45 : 0), detail: ev.country !== country(g) ? 'Timing kit, border paperwork' : 'Timing kit, tape, ice' },
   ];
   if (share > 0) lines.push({ key: 'crew', label: 'Co-driver contribution', amt: -Math.round(fee * share), detail: `${Math.round(share * 100)}% of entry` });
+  if (shut) lines.push({ key: 'other', label: 'Shop closed', amt: shut * dayRate(g), detail: `${shut} workday${shut === 1 ? '' : 's'} of income` });
   const setup = setupCost(g, ev, e);
   if (setup) lines.push({ key: 'setup', label: 'License and safety gear', amt: setup, detail: g.gear ? 'Annual license' : 'Needed before your first entry' });
   const total = lines.reduce((s, l) => s + l.amt, 0);
@@ -159,7 +160,7 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   const setup = setupCost(g, ev, e);
   if (!canPay(g, fee + setup)) refuse('You cannot cover the entry fee.');
   if (!g.gear) { pay(g, 'Safety & license', K.safetyGear, 'Helmet, head restraint, suit, gloves, shoes'); g.gear = true; }
-  if (!licensed(g, ev, e.start)) { pay(g, 'Safety & license', K.license[ev.series], `${ev.series} competition license, ${yearOf(e.start)}`); g.licenses[ev.series] = yearOf(e.start); }
+  if (!licensed(g, ev, e.start)) { pay(g, 'Safety & license', K.license[ev.series], `${SERIES_CODE[ev.series]} competition license, ${yearOf(e.start)}`); g.licenses[ev.series] = yearOf(e.start); }
   pay(g, 'Entry fee', fee, `${ev.name}, ${e.level} entry`, { entry: e.id });
   e.fee = fee; e.paidDay = g.day; e.status = 'entered';
   if (promo) g.promoYear = yearOf(e.start);
@@ -200,7 +201,7 @@ export function ptoOdds(g: GameState, e: Entry): number {
   return clamp(0.62 + flex + (g.standing - 60) * 0.006 + Math.min(notice, 45) * 0.0085 - Math.max(0, need - 3) * 0.07 - recent * 0.1 - (notice < 10 ? 0.3 : 0), 0.05, 0.98);
 }
 export function askPto(g: GameState, e: Entry) {
-  if (tripWorkdays(g, e) === 0) { e.pto = 'approved'; return; }
+  if (leaveDays(g, e) === 0) { e.pto = 'approved'; return; }
   if (e.pto === 'asked') refuse('Your request is already in.');
   if (e.pto === 'denied') g.standing = clamp(g.standing - 5);
   e.pto = 'asked'; e.ptoAsk = g.day + 2;

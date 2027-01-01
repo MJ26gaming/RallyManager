@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { disposable } from '../sim/core';
+import { boss, dayRate, disposable } from '../sim/core';
 import { fmtFull, fmtDay, fmtSpan, yearOf } from '../sim/dates';
 import { eventOf, nextEntry, ptoHeld } from '../sim/plan';
 import { advanceTime, departing, resolveDecision } from '../sim/tick';
@@ -81,7 +81,7 @@ function Play() {
         <Modal key={d.id} title={d.title}>
           <p>{d.body}</p>
           <div className="tight">{d.choices.map((c, i) => <button key={i} type="button" className="choice" onClick={() => act((x) => resolveDecision(x, d.id, i))}>{c.label}{c.note && <small>{c.note}</small>}</button>)}</div>
-          <small>You have {money(g.cash)} and {days(g.pto)} of PTO.</small>
+          <small>You have {money(g.cash)}{boss(g) ? '' : ` and ${days(g.pto)} of PTO`}.</small>
         </Modal>
       )}
     </div>
@@ -103,7 +103,7 @@ function TopBar() {
       <dl>
         <div><dt>Cash</dt><dd className={g.cash < 0 ? 'neg' : ''}>{money(g.cash)}</dd></div>
         <div><dt>Left each month</dt><dd className={disposable(g) < 0 ? 'neg' : ''}>{money(disposable(g))}</dd></div>
-        <div><dt>PTO{held ? ', after booked' : ''}</dt><dd>{num(g.pto, 1)}{held ? ` → ${num(g.pto - held, 1)}` : ''}</dd></div>
+        {boss(g) ? <div><dt>A day off costs</dt><dd>{money(dayRate(g))}</dd></div> : <div><dt>PTO{held ? ', after booked' : ''}</dt><dd>{num(g.pto, 1)}{held ? ` → ${num(g.pto - held, 1)}` : ''}</dd></div>}
         <div><dt>Next event</dt><dd>{g.rally ? eventOf(g.entries.find((e) => e.id === g.rally!.entry)!).name : next ? `${eventOf(next).name}, ${next.depart > g.day ? `${next.depart - g.day}d` : 'now'}` : 'None planned'}</dd></div>
         <div><dt>Car</dt><dd className={ready === null ? '' : { ok: 'pos', warn: 'amb', bad: 'neg' }[tone(ready)]}>{ready === null ? 'None' : ready === 0 ? 'Not fit' : `${ready}% ready`}</dd></div>
         <div><dt>To do</dt><dd>{todo || 'Clear'}</dd></div>

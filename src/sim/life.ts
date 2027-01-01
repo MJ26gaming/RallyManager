@@ -1,6 +1,6 @@
 import { K } from '../data/constants';
 import { COMP, COMPS, type CompKey } from '../data/cars';
-import { car as getCar, mail, uid } from './core';
+import { boss, car as getCar, mail, uid } from './core';
 import { fmtDay } from './dates';
 import { eventOf } from './plan';
 import { chance, int, pick, range } from './rng';
@@ -15,6 +15,16 @@ const upcoming = (g: GameState, within = 60) => g.entries.find((e) => e.status =
 
 /** Context-sensitive interruptions. Weights come from the current state, so most of them have a visible cause. */
 const EVENTS: LifeEvent[] = [
+  { // Your own shop has customers instead of a manager.
+    w: (g) => (boss(g) ? (upcoming(g, 30) ? 1.8 : 1) : 0),
+    run: (g) => {
+      const e = upcoming(g, 30), pay = Math.round((g.job.takeHome * range(g, 0.16, 0.34)) / 25) * 25, who = pick(g, ['A farmer with a broken loader', 'A vintage racer', 'The county roads crew', 'Somebody restoring a boat trailer', 'Another rally team']);
+      decide(g, `${who} needs it this week`, `It is a rush job worth $${pay}.${e ? ` You leave for ${eventOf(e).name} on ${fmtDay(e.depart)} and the rally car is not going to prepare itself.` : ''}`, [
+        { label: `Work late and take it, $${pay}`, note: 'Costs energy', fx: [{ t: 'cash', amt: pay, cat: 'Bonus', memo: 'Rush job' }, { t: 'fatigue', d: 18 }, { t: 'clients', d: 4 }] },
+        { label: 'Send them to somebody else', note: 'They may not come back', fx: [{ t: 'clients', d: -4 }] },
+      ]);
+    },
+  },
   { // Friends who like you find you tires.
     w: (g) => (g.cars.length && g.people.some((p) => p.rel > 50) ? 1.3 : 0),
     run: (g) => {
@@ -26,7 +36,7 @@ const EVENTS: LifeEvent[] = [
     },
   },
   { // Employer pressure lands during busy periods.
-    w: (g) => (upcoming(g) ? (g.job.flex === 'Low' ? 1.1 : 0.55) : 0),
+    w: (g) => (upcoming(g) && !boss(g) ? (g.job.flex === 'Low' ? 1.1 : 0.55) : 0),
     run: (g) => {
       const e = upcoming(g)!, name = eventOf(e).name;
       decide(g, 'Mandatory training that week', `Your manager has scheduled a training day for the day you leave for ${name}, ${fmtDay(e.depart)}. Your time off ${e.pto === 'approved' ? 'was already approved' : 'is not approved yet'}.`, [
@@ -47,12 +57,12 @@ const EVENTS: LifeEvent[] = [
       ]);
     },
   },
-  { w: (g) => (g.standing > 55 ? 0.8 : 0.15), run: (g) => {
+  { w: (g) => (boss(g) ? 0 : g.standing > 55 ? 0.8 : 0.15), run: (g) => {
       const amt = Math.round(g.job.salary * range(g, 0.008, 0.02) / 50) * 50;
       g.decisions.push({ id: uid(g, 'd'), day: g.day, title: 'An unexpected bonus', body: `The company had a decent quarter. After tax you get $${amt}.`, choices: [{ label: 'Put it in the rally fund', fx: [{ t: 'cash', amt, cat: 'Bonus', memo: 'Work bonus' }] }, { label: 'Take the household out and buy something sensible', note: 'Rest and goodwill instead', fx: [{ t: 'cash', amt: Math.round(amt * 0.25), cat: 'Bonus', memo: 'Work bonus, what was left' }, { t: 'fatigue', d: -25 }] }] });
     } },
   { // Overtime in exchange for energy.
-    w: (g) => (g.fatigue < 50 ? 0.9 : 0.2),
+    w: (g) => (boss(g) ? 0 : g.fatigue < 50 ? 0.9 : 0.2),
     run: (g) => {
       const hrs = int(g, 16, 30), amt = Math.round(hrs * g.job.overtime * 0.76 / 10) * 10;
       decide(g, 'Overtime is available', `They need ${hrs} extra hours over the next two weeks. That is about $${amt} after tax.`, [

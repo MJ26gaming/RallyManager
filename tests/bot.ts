@@ -7,9 +7,11 @@ import { willing } from '../src/sim/people';
 import * as R from '../src/sim/rally';
 import { advanceTime, departing, goHome, resolveDecision, startWeekend } from '../src/sim/tick';
 import { addTask, bestTires, buyCar, buyTires, orderRepair, quotes, reshell } from '../src/sim/vehicles';
+import { boss } from '../src/sim/core';
+import { openShop, SHOP } from '../src/sim/work';
 import type { Aggro, Entry, GameState } from '../src/sim/types';
 
-export interface Policy { car: string; aggro: Aggro; maxEvents: number; maintain: number; reserve: number; series?: string }
+export interface Policy { car: string; aggro: Aggro; maxEvents: number; maintain: number; reserve: number; series?: string; shop?: boolean }
 export const SENSIBLE: Policy = { car: 'jetta', aggro: 'normal', maxEvents: 6, maintain: 55, reserve: 1500 };
 const attempt = <T,>(f: () => T): T | null => { try { return f(); } catch { return null; } };
 
@@ -82,6 +84,7 @@ export function step(g: GameState, p: Policy) {
   }
   const dep = departing(g);
   if (dep) { if (R.startProblems(g, dep).length || g.cash < -3000) withdraw(g, dep); else { playRally(g, dep, p.aggro); return; } }
+  if (p.shop && !boss(g) && g.cash > SHOP.cost + 3500) attempt(() => openShop(g));
   advanceTime(g, 3, false);
 }
 export function career(setup: Partial<Setup>, policy: Partial<Policy>, years = 1): GameState {

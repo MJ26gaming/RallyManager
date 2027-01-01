@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import outline from '../../data/geo/outline.json';
-import { EVENTS, EVENT_BY_ID, SERIES_NAME, type Series } from '../../data/events';
+import { EVENTS, EVENT_BY_ID, SERIES_CODE, SERIES_NAME, type Series } from '../../data/events';
 import { cityOf } from '../../data/geo';
 import { project, MAP_VIEW } from '../../data/projection';
 import { fmtSpan, yearOf, ymd } from '../../sim/dates';
@@ -31,7 +31,7 @@ export function MapScreen() {
       <div className="head"><div><h1>Event map</h1><p>Every estimate starts at your door in {cityOf(g.home).name}, with your car, your rig and your calendar.</p></div>
         <div className="row">
           <Seg label="Season" value={String(season)} options={[yr, yr + 1].map((v) => ({ id: String(v), label: String(v) }))} onChange={(v) => setSeason(Number(v))} />
-          <Seg label="Sanctioning body" value={series} options={[{ id: 'all' as const, label: 'All' }, ...(['ARA', 'NRS', 'CRC'] as const).map((id) => ({ id, label: id, title: SERIES_NAME[id] }))]} onChange={setSeries} />
+          <Seg label="Sanctioning body" value={series} options={[{ id: 'all' as const, label: 'All' }, ...(['ARA', 'NRS', 'CRC'] as const).map((id) => ({ id, label: SERIES_CODE[id], title: SERIES_NAME[id] }))]} onChange={setSeries} />
         </div></div>
       <div className="cols c32">
         <div className="stack">

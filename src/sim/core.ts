@@ -21,6 +21,9 @@ export const spendable = (g: GameState) => g.cash + K.creditLimit;
 export const canPay = (g: GameState, amt: number) => spendable(g) >= amt;
 export const car = (g: GameState, id = g.activeCar): Car | undefined => g.cars.find((c) => c.id === id);
 export const disposable = (g: GameState) => g.job.takeHome - g.job.living;
+export const dayRate = (g: GameState) => Math.round((g.job.takeHome * 12) / 260);
+/** True when the player runs their own shop, so nobody approves or pays for days off. */
+export const boss = (g: GameState) => g.job.id === 'shop';
 export class Refusal extends Error {}
 export const refuse = (msg: string): never => { throw new Refusal(msg); };
 /** Garage work and car deals wait until the team is home. */
@@ -33,5 +36,6 @@ export function pay(g: GameState, cat: LedgerCat, amt: number, memo: string, ref
 export const toUsd = (amt: number, c: 'US' | 'CA') => (c === 'CA' ? Math.round(amt / K.cadPerUsd) : amt);
 export const dealFactor = (g: GameState, kind: 'parts' | 'labor' | 'tires') => {
   const d = g.sponsors.filter((s) => s.kind === kind && s.deal && s.deal.until >= g.day).map((s) => s.deal!.value);
+  if (kind === 'labor' && boss(g)) d.push(35);
   return 1 - (d.length ? Math.max(...d) / 100 : 0);
 };

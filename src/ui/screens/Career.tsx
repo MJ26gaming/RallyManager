@@ -1,4 +1,7 @@
 import { bookTraining, cancelTraining, dealText, pitch, pitchOdds, SKILL_NAME, trainingOptions, trainingSlot } from '../../sim/career';
+import { boss, dayRate } from '../../sim/core';
+import { apply, APPLY_HOURS, clientWord, hireOdds, openings, openShop, SHOP, shopBlock, shopPotential } from '../../sim/work';
+import { useState } from 'react';
 import { fmtDay, fmtShort, yearOf } from '../../sim/dates';
 import { careerStats } from '../../sim/forecast';
 import type { Skill } from '../../sim/types';
@@ -6,12 +9,42 @@ import { act, toast, useGame } from '../store';
 import { Bar, Empty, money, num, Panel, Stat } from '../bits';
 import { Reports } from './Rally';
 
-const GOALS: [string, string, string][] = [['firstCar', 'Buy a rally car', 'It begins'], ['finish', 'Finish a stage rally', 'The only goal that matters the first time'], ['podium', 'Class podium', 'Four or more starters'], ['firstSponsor', 'Land a sponsor', 'Somebody else believes in this'], ['abroad', 'Finish across the border', 'With all your paperwork'], ['national', 'Finish a national entry', 'Needs two finishes first'], ['school', 'Graduate from rally school', 'The expensive way to get faster'], ['win', 'Win your class', 'Four or more starters'], ['champPodium', 'Championship top three', 'At the end of a season'], ['title', 'Win a championship', 'Any class, any series']];
+const GOALS: [string, string, string][] = [['firstCar', 'Buy a rally car', 'It begins'], ['finish', 'Finish a stage rally', 'The only goal that matters the first time'], ['podium', 'Class podium', 'Four or more starters'], ['firstSponsor', 'Land a sponsor', 'Somebody else believes in this'], ['ownBoss', 'Be your own boss', 'Nobody to ask for a Friday off'], ['abroad', 'Finish across the border', 'With all your paperwork'], ['national', 'Finish a national entry', 'Needs two finishes first'], ['school', 'Graduate from rally school', 'The expensive way to get faster'], ['win', 'Win your class', 'Four or more starters'], ['champPodium', 'Championship top three', 'At the end of a season'], ['title', 'Win a championship', 'Any class, any series']];
+function Work() {
+  const g = useGame(), own = boss(g), no = shopBlock(g), busy = g.tasks.some((t) => t.kind === 'apply'), cool = (g.jobCool ?? 0) > g.day, [sure, setSure] = useState(false);
+  return (
+    <Panel title="Work">
+      <div className="cols c11">
+        <div>
+          <h3>Look for a job</h3>
+          <p>An application takes {APPLY_HOURS} hours of evenings. A new employer starts you at two days off and has not approved any of your trips.</p>
+          <table><tbody>{openings().map((j) => { const o = hireOdds(g, j); return (
+            <tr key={j.id}><td><b>{j.title}</b>{g.job.id === j.id && <small> (same work, elsewhere)</small>}<br /><small>{j.pto} days off, {j.flex.toLowerCase()} flexibility. {o.why}, {Math.round(o.p * 100)}% likely.</small></td>
+              <td className="r"><button type="button" className="small" disabled={busy || cool} onClick={() => act((s) => { apply(s, j.id); return true; }) && toast('Added to your work list')}>Apply</button></td></tr>); })}</tbody></table>
+          {busy ? <small>An application is on your work list.</small> : cool ? <small>You can apply again on {fmtShort(g.jobCool!)}.</small> : null}
+        </div>
+        <div>
+          <h3>{own ? 'Your shop' : 'Be your own boss'}</h3>
+          {own ? <>
+            <div className="stats"><Stat label="Expected each month" value={money(g.job.takeHome)} note="Real months vary" /><Stat label="Customers" value={clientWord(g.clients ?? 0)} /><Stat label="A day closed costs" value={money(dayRate(g))} /></div>
+            <Bar plain v={g.clients ?? 0} />
+            <p>Customers build up slowly and drift away when the shop is shut. Your lift also takes a third off professional labor on your own car.</p>
+            <p>To close the shop, take a job. You get {money(SHOP.resale)} back for the tools.</p>
+          </> : <>
+            <p>Open a small fabrication shop. Nobody approves your days off, and nobody pays you for them. The first year is thin. With a full book you would clear about {money(Math.round(shopPotential(g) * 1.04 / 50) * 50)} a month. You take home {money(g.job.takeHome)} now.</p>
+            <div className="row">{sure ? <><button type="button" className="go" disabled={!!no} onClick={() => { if (act((s) => { openShop(s); return true; })) toast('You are self-employed'); setSure(false); }}>Quit and spend {money(SHOP.cost)}</button><button type="button" className="quiet" onClick={() => setSure(false)}>Keep the job</button></> : <button type="button" disabled={!!no} onClick={() => setSure(true)}>Open a shop, {money(SHOP.cost)}</button>}</div>
+            {no && <small>{no}</small>}
+          </>}
+        </div>
+      </div>
+    </Panel>
+  );
+}
 export function Career() {
   const g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g);
   return (
     <>
-      <div className="head"><div><h1>Career</h1><p>{g.driver}, {g.job.title.toLowerCase()} on {money(g.job.salary)} a year. Your manager's patience: {g.standing > 75 ? 'plenty' : g.standing > 55 ? 'fine' : g.standing > 35 ? 'wearing thin' : 'nearly gone'}.</p></div></div>
+      <div className="head"><div><h1>Career</h1><p>{g.driver}, {g.job.title.toLowerCase()} on {boss(g) ? 'about ' : ''}{money(g.job.salary)} a year. {boss(g) ? <>Customers: {clientWord(g.clients ?? 0).toLowerCase()}.</> : <>Your manager's patience: {g.standing > 75 ? 'plenty' : g.standing > 55 ? 'fine' : g.standing > 35 ? 'wearing thin' : 'nearly gone'}.</>}</p></div></div>
       <Panel><div className="stats"><Stat label="Starts" value={st.entered} /><Stat label="Finishes" value={st.finished} note={st.entered ? `${Math.round((st.finished / st.entered) * 100)}%` : undefined} /><Stat label="Class podiums" value={st.podiums} /><Stat label="Class wins" value={st.wins} /><Stat label="Stage miles" value={num(st.miles)} /><Stat label="Hours on stage" value={num(st.hours, 1)} note={st.hours ? `${money(st.lifetime / st.hours)} an hour` : undefined} /><Stat label="Spent on rally" value={money(st.lifetime)} /><Stat label="PTO spent" value={num(st.pto, 1)} /><Stat label="Reputation" value={Math.round(g.rep)} /></div></Panel>
       <div className="cols c11">
         <div className="stack">
@@ -22,10 +55,11 @@ export function Career() {
           {g.training.map((t) => <div key={t.id} className="note board row sb"><span>{t.kind === 'rallycross' ? 'Rallycross' : t.kind === 'test' ? 'Test day' : 'Rally school'} booked for {fmtDay(t.start)}</span><button type="button" className="small" onClick={() => act((s) => cancelTraining(s, t.id))}>Cancel, {money(t.start - g.day > 14 ? t.cost * 0.75 : 0)} back</button></div>)}
           <ul className="list">{ops.map((o) => { const d = o.block ? -1 : trainingSlot(g, o); return (
             <li key={o.name} className="tight"><div className="row sb"><b>{o.name}</b><button type="button" disabled={!!o.block || d < 0 || g.training.some((t) => t.kind === o.kind)} onClick={() => act((s) => { bookTraining(s, trainingOptions(s).find((x) => x.name === o.name)!); return true; }) && toast(`Booked for ${fmtDay(d)}`)}>Book, {money(o.cost)}</button></div>
-              <p>{o.where}. {o.detail}</p><small>{o.pto ? `${g.job.flex === 'High' ? o.pto - 0.5 : o.pto} days of PTO. ` : 'No PTO. '}{o.block ?? (d >= 0 ? `Next date ${fmtDay(d)}.` : 'No free dates soon.')} Improves {(Object.entries(o.gains) as [Skill, number][]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => SKILL_NAME[k].toLowerCase()).join(', ')}.</small></li>); })}</ul>
+              <p>{o.where}. {o.detail}</p><small>{boss(g) ? (o.pto ? `Shop closed ${o.pto} days. ` : '') : o.pto ? `${g.job.flex === 'High' ? o.pto - 0.5 : o.pto} days of PTO. ` : 'No PTO. '}{o.block ? `${o.block.replace(/\.$/, '')}.` : (d >= 0 ? `Next date ${fmtDay(d)}.` : 'No free dates soon.')} Improves {(Object.entries(o.gains) as [Skill, number][]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => SKILL_NAME[k].toLowerCase()).join(', ')}.</small></li>); })}</ul>
           {g.trainingLog.length > 0 && <details><summary>Past training</summary><ul className="list">{g.trainingLog.map((t, i) => <li key={i}>{t.text} <small>{fmtShort(t.day)}</small></li>)}</ul></details>}
         </Panel>
       </div>
+      <Work />
       <Panel title="Local businesses"><p>Most say no. Each proposal takes five hours from your evenings, and every visit makes the next one easier.</p>
         <div className="scroll"><table><thead><tr><th>Business</th><th>Could offer</th><th>Cares about</th><th>Your case</th><th>Status</th></tr></thead><tbody>{g.sponsors.map((s) => { const o = pitchOdds(g, s), working = g.tasks.some((t) => t.kind === 'pitch' && t.ref === s.id); return (
           <tr key={s.id} className={s.deal ? 'you' : ''}><td style={{ minWidth: 220 }}><b>{s.name}</b><br /><small>{s.type}. {s.pitch}</small></td><td>{{ parts: 'Parts discount', labor: 'Cheaper shop labor', tires: 'Tire discount', cash: 'A little cash' }[s.kind]}</td><td>{{ community: 'Showing up locally', results: 'Finishing well', exposure: 'Being seen' }[s.wants]}</td><td><small>{o.reasons.join('. ')}.</small></td>

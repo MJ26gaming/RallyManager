@@ -6,7 +6,7 @@ import type { GoalId } from '../data/scenarios';
 export type LedgerCat =
   | 'Opening balance' | 'Paycheck' | 'Living' | 'Unpaid leave' | 'Side work' | 'Bonus' | 'Household' | 'Interest' | 'Sponsor' | 'Car sale' | 'Tire sale'
   | 'Car purchase' | 'Tow rig' | 'Safety & license' | 'Entry fee' | 'Refund' | 'Towing' | 'Lodging' | 'Food' | 'Rally fuel' | 'Crew'
-  | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical';
+  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical';
 export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; amt: number; bal: number; entry?: string; car?: string }
 
 export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
@@ -37,7 +37,7 @@ export interface Entry {
   pto: 'none' | 'asked' | 'approved' | 'denied' | 'unpaid'; ptoAsk: number; bookedDay: number;
 }
 export interface Task {
-  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance';
+  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply';
   title: string; hours: number; done: number; ready: number; car?: string; comp?: CompKey; method?: Method; ref?: string;
 }
 export type Method = 'service' | 'used' | 'new' | 'pro';
@@ -54,7 +54,7 @@ export type Fx =
   | { t: 'rel'; id: string; d: number } | { t: 'fatigue'; d: number } | { t: 'standing'; d: number } | { t: 'rep'; d: number } | { t: 'pto'; d: number }
   | { t: 'tires'; n: number; tread: number; kind: 'gravel' | 'winter' } | { t: 'spare'; comp: CompKey; n: number }
   | { t: 'mail'; from: string; subject: string; body: string; tone: Mail['tone'] } | { t: 'withdraw'; entry: string } | { t: 'forceleave'; entry: string }
-  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' };
+  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' } | { t: 'clients'; d: number } | { t: 'job'; job: GameState['job'] };
 export interface Decision { id: string; day: number; title: string; body: string; choices: Choice[] }
 
 export interface Rival { id: string; name: string; car: string; cls: ClassKey; skill: number; home: string; lat: number; lon: number; reliab: number; events: number; wins: number; national: boolean;
@@ -103,5 +103,7 @@ export interface GameState {
   people: Person[]; entries: Entry[]; tasks: Task[]; shop: ShopJob[]; sponsors: Sponsor[]; training: Training[]; trainingLog: { day: number; text: string }[];
   promoYear: number; mail: Mail[]; decisions: Decision[]; rally: Rally | null; reports: EventReport[]; rivals: Rival[]; milestones: Record<string, number>;
   seasons: { year: number; cash: number; events: number; finishes: number; spend: number; miles: number; best: string }[]; over: string | null;
+  /** Self-employment and job changes. Missing in careers that never used them. */
+  clients?: number; closed?: number; jobSince?: number; jobCool?: number;
   lifeDay: number; rounds: Round[]; titles: Title[]; goal: Goal | null;
 }

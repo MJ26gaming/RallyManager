@@ -1,3 +1,4 @@
+import { boss, dayRate } from '../sim/core';
 import { CHAMP_BY_ID, champOf, pointsFor } from '../data/championships';
 import { CLASS_NAME } from '../data/cars';
 import { EVENTS, type RallyEvent } from '../data/events';
@@ -55,7 +56,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
       </div>
       <p>{num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way with {c.drivers === 1 ? 'you driving all of it' : `${c.drivers} drivers`}. {c.impossible ? <b className="neg">You cannot get there in time.</b> : c.late ? <b className="neg">You will miss part of recce.</b> : c.slack < 2 ? <b className="amb">You arrive just before recce.</b> : 'You arrive rested enough for recce.'} {c.backImpossible ? <b className="neg">You cannot be home by then.</b> : c.backTight ? <b className="neg">The drive home runs through the night.</b> : ''} {TRANSPORT[e.transport].note}. {LODGING[e.lodging].note}.</p>
       <div className="row sb note">
-        <div><b>{x.ptoDays ? days(x.ptoDays) : 'No'} PTO</b>{x.workdays > 0 && <>. {ptoWord(e)}{e.pto === 'none' || e.pto === 'denied' ? `, ${Math.round(ptoOdds(g, e) * 100)}% likely if you ask today` : ''}</>}<br /><small className={short > 0 ? 'neg' : ''}>{short > 0 ? `About ${num(short, 1)} days more than you will have by then. Those would be unpaid.` : `You will have about ${num(have, 1)} days free by then.`}</small></div>
+        {boss(g) ? <div><b>Nobody to ask</b><br /><small>Each workday away costs you about {money(dayRate(g))} in lost work, and customers notice a locked door.</small></div> : <div><b>{x.ptoDays ? days(x.ptoDays) : 'No'} PTO</b>{x.workdays > 0 && <>. {ptoWord(e)}{e.pto === 'none' || e.pto === 'denied' ? `, ${Math.round(ptoOdds(g, e) * 100)}% likely if you ask today` : ''}</>}<br /><small className={short > 0 ? 'neg' : ''}>{short > 0 ? `About ${num(short, 1)} days more than you will have by then. Those would be unpaid.` : `You will have about ${num(have, 1)} days free by then.`}</small></div>}
         {x.workdays > 0 && (e.pto === 'none' || e.pto === 'denied') && <button type="button" onClick={() => on(askPto)}>{e.pto === 'denied' ? 'Ask again' : 'Request time off'}</button>}
       </div>
       <div className="row sb">
@@ -66,7 +67,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
       {e.status === 'planned' ? (
         <div className="tight">
           <p>{g.day < dl.open ? `Entries open ${fmtDay(dl.open)}.` : g.day < dl.late ? `Early entry until ${fmtDay(dl.late - 1)}. Entries close ${fmtDay(dl.close)}.` : `Late fees apply. Entries close ${fmtDay(dl.close)}.`} {mine ? `You would run in ${CLASS_NAME[model(mine).cls]}.` : 'You need a car before you can enter.'}</p>
-          {canPromo && <label className="check"><input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} /><span>Register for the tire contingency this season. Free. <small>Up to three free tires for a class podium at ARA events, on four new full-price gravel tires, with five or more starters.</small></span></label>}
+          {canPromo && <label className="check"><input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} /><span>Register for the tire contingency this season. Free. <small>Up to three free tires for a class podium at SRU events, on four new full-price gravel tires, with five or more starters.</small></span></label>}
           <div className="row">
             <button type="button" className="go" disabled={g.day < dl.open || !mine} onClick={() => { if (act((s) => { register(s, s.entries.find((y) => y.id === e.id)!, promo); return true; })) toast(`Entry sent: ${ev.name}`); }}>Enter for {money(entryFee(g, ev, e.level, e.start) + setupCost(g, ev, e))}</button>
             <button type="button" onClick={() => on((s, y) => withdraw(s, y))}>Remove from plan</button>

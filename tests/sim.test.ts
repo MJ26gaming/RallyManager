@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVENTS, EVENT_BY_ID, SCHOOLS } from '../src/data/events';
+import { EVENTS, EVENT_BY_ID, SCHOOLS, SERIES_CODE, SERIES_NAME } from '../src/data/events';
 import { FIELD, fieldCar, KIN } from '../src/data/entries';
 import { fieldFor } from '../src/sim/rivals';
 import { scroungeOdds } from '../src/sim/rally';
@@ -11,7 +11,10 @@ import { addPlan, checkTrip, draft, estimate, register, setLevel, withdraw } fro
 import { buyCar, failChance, finishRepair, makeCar, sellNow } from '../src/sim/vehicles';
 import { CAR_BY_ID, CARS } from '../src/data/cars';
 import { careerStats, forecast } from '../src/sim/forecast';
-import { advanceTime, tick } from '../src/sim/tick';
+import { JOBS } from '../src/data/constants';
+import { boss } from '../src/sim/core';
+import { apply, openShop, resolveApply, SHOP, shopBlock, takeJob } from '../src/sim/work';
+import { advanceTime, resolveDecision, tick } from '../src/sim/tick';
 import * as R from '../src/sim/rally';
 import { startWeekend } from '../src/sim/tick';
 import { career } from './bot';
@@ -180,6 +183,9 @@ describe('names and entry lists', () => {
     const real = /sno\*?drift|perce-neige|sandblast|wild west|acre wood|olympus|mccreary|oregon trail|headwaters|black river|susquehannock|ozark rally|rally colorado|black bear|ojibwe|beauce|pacific forest|tour de forest|lake superior|charlevoix|show-me|tall pines|big white|nemadji|o'neil|dirtfish|rally ready/i;
     for (const e of EVENTS) { expect(e.name).not.toMatch(real); expect(e.blurb).not.toMatch(real); }
     for (const s of SCHOOLS) expect(s.name).not.toMatch(real);
+    const series = /\bARA\b|\bW?E?CRC\b|\bNRS\b|NASA|American Rally|Canadian Rally|\bCARS\b/;
+    for (const e of EVENTS) { expect(e.region).not.toMatch(series); expect(SERIES_NAME[e.series]).not.toMatch(series); expect(SERIES_CODE[e.series]).not.toMatch(series); }
+    for (const c of CHAMPS) expect(`${c.name} ${c.short} ${c.rules}`).not.toMatch(series);
     expect(new Set(EVENTS.map((e) => e.name)).size).toBe(EVENTS.length);
   });
   it('knows every car in the field, and every car you can buy', () => {
@@ -245,6 +251,30 @@ describe('championships', () => {
     const g = career({ seed: 'score', driving: 'experienced' }, { car: 'civic' }, 1); expect(g.reports.length).toBeGreaterThan(0);
     for (const r of g.reports.filter((x) => x.result === 'finished')) { const p = r.points!.find((x) => x.cat === r.cls); if (p) expect(p.pos).toBe(r.pos); expect(r.points!.find((x) => x.cat === 'overall')!.pos).toBe(r.overall); }
   });
+});
+
+describe('work', () => {
+  const start = (job: string, wrench: 'novice' | 'intermediate' | 'experienced' = 'experienced') => { const j = JOBS.find((x) => x.id === job)!; return newGame({ ...DEFAULT_SETUP, job, salary: j.salary, takeHome: j.takeHome, living: j.living, pto: j.pto, flex: j.flex, wrench, savings: 20000, seed: `w${job}` }); };
+  const days = (g: GameState, n: number) => { for (let i = 0; i < n; i++) { tick(g); g.decisions = []; } };
+  it('needs skill and savings to open a shop', () => {
+    expect(shopBlock(start('dev', 'novice'))).toMatch(/wrenching/); const g = start('tech'); g.cash = 100; expect(shopBlock(g)).toMatch(/savings/); expect(() => openShop(g)).toThrow();
+  });
+  it('starts thin, grows, and never asks for permission', () => {
+    const g = start('tech'); openShop(g); const first = g.job.takeHome; expect(careerStats(g).lifetime).toBeCloseTo(0); expect(first).toBeLessThan(3650);
+    const e = addPlan(g, 'acre', 2027, 'regional'), x = estimate(g, e); expect(x.ptoDays).toBe(0); expect(x.workdays).toBe(0); expect(x.lines.some((l) => l.label === 'Shop closed' && l.amt > 0)).toBe(true);
+    g.entries = []; days(g, 700); expect(g.job.takeHome).toBeGreaterThan(first * 1.4); expect(g.pto).toBe(0); expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash);
+  });
+  it('charges for a locked door on a rally weekend', () => {
+    const gs = seeds.slice(0, 6).map((seed) => career({ seed, job: 'tech', wrench: 'experienced', savings: 24000, takeHome: 3650, living: 2700 }, { shop: true }, 2)).filter(boss);
+    expect(gs.length).toBeGreaterThan(3); for (const g of gs) { expect(g.ledger.filter((t) => t.memo.startsWith('Shop closed')).length).toBeGreaterThan(0); expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash); expect(g.mail.some((m) => m.subject.startsWith('Time off denied') && m.day > g.jobSince!)).toBe(false); }
+  });
+  it('offers jobs, and a new employer resets time off', () => {
+    let hired = 0;
+    for (let i = 0; i < 40 && !hired; i++) { const g = start('student'); g.rng += i; apply(g, 'tech'); expect(() => apply(g, 'dev')).toThrow(); resolveApply(g, 'tech'); const d = g.decisions.find((x) => x.title.startsWith('An offer: '));
+      if (d) { const e = addPlan(g, 'acre', 2027, 'regional'); e.pto = 'approved'; resolveDecision(g, d.id, 0); hired++; expect(g.job.id).toBe('tech'); expect(g.pto).toBe(2); expect(e.pto).toBe('none'); } }
+    expect(hired).toBe(1);
+  });
+  it('sells the tools when you go back to a job', () => { const g = start('tech'); openShop(g); const cash = g.cash; takeJob(g, { id: 'tech', title: 'Automotive technician', salary: 55000, takeHome: 3650, living: 2700, pto: 10, flex: 'Low', overtime: 34 }); expect(g.cash).toBe(cash + SHOP.resale); expect(g.clients).toBeUndefined(); });
 });
 
 describe('scenarios and older saves', () => {

@@ -1,11 +1,12 @@
 import { K } from '../data/constants';
-import { car as getCar, country, disposable, mail, post, refuse, uid } from './core';
+import { boss, car as getCar, dayRate, country, disposable, mail, post, refuse, uid } from './core';
 import { isWeekend, isWorkday, fmtDay, ymd, holidayOn } from './dates';
 import { checkDeals, gain, resolvePitch, runTraining, signDeal, SKILL_NAME } from './career';
-import { processInvites, tripWorkdays } from './people';
+import { leaveDays, processInvites, tripWorkdays } from './people';
 import { deadlines, eventOf, processPto, ptoCost, withdraw } from './plan';
 import { beginRally, closeRally } from './rally';
 import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo } from './vehicles';
+import { lockUp, payday, resolveApply, takeJob } from './work';
 import { maybeLife } from './life';
 import { closeSeason } from './champ';
 import { dailyRounds, rivalWinter } from './rivals';
@@ -24,7 +25,6 @@ export function freeHours(g: GameState, day: number): number {
   const base = isWeekend(day) || holidayOn(day, country(g)) ? 7 : 2.1;
   return Math.round(base * EFFORT[g.effort].mult * (1 - Math.max(0, g.fatigue - 40) / 130) * 10) / 10;
 }
-export const dayRate = (g: GameState) => Math.round((g.job.takeHome * 12) / 260);
 
 function finishTask(g: GameState, t: Task) {
   const c = t.car ? getCar(g, t.car) : undefined;
@@ -33,6 +33,7 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'prep' && c) { c.prep = 1; mail(g, 'Garage', 'Preparation finished', 'Every fastener marked, every line checked. Mechanical trouble is less likely at the next event.', 'good'); }
   if (t.kind === 'practice') { gain(g, 'notes', 0.9); gain(g, 'consistency', 0.3); mail(g, 'Practice', 'Evening session done', `${SKILL_NAME.notes} now ${g.skills.notes.toFixed(0)}.`); }
   if (t.kind === 'side') { const a = Math.round((110 + g.skills.mechanic * 1.3) / 5) * 5; post(g, 'Side work', a, 'Side job'); g.fatigue = clamp(g.fatigue + 4); }
+  if (t.kind === 'apply') resolveApply(g, t.ref!);
   if (t.kind === 'pitch') resolvePitch(g, t.ref!);
   if (t.kind === 'appearance') { const s = g.sponsors.find((x) => x.id === t.ref); if (s?.deal) { s.deal.shows++; g.rep = clamp(g.rep + 0.6); mail(g, s.name, 'Great Saturday', 'Kids loved the car. Thank you.', 'good'); } }
   if (t.kind === 'reshell' && c) {
@@ -56,6 +57,7 @@ function work(g: GameState) {
 }
 function awayDay(g: GameState, e: Entry, day: number): number {
   if (!isWorkday(day, country(g)) || (day === e.depart && e.afterWork)) return 0;
+  if (boss(g)) { lockUp(g, 1, `Shop closed, ${fmtDay(day)}`, e.id); return 0; }
   const need = ptoCost(g, 1);
   if (e.pto !== 'approved') { post(g, 'Unpaid leave', -dayRate(g) * need, `Unapproved day off, ${fmtDay(day)}`, { entry: e.id }); return 0; }
   if (g.pto >= need) { g.pto = Math.round((g.pto - need) * 100) / 100; return need; }
@@ -67,11 +69,16 @@ function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1), fin = reps.filter((r) => r.result === 'finished');
   const best = fin.length ? fin.reduce((a, b) => (b.pos / b.of < a.pos / a.of ? b : a)) : null;
   g.seasons.push({ year: y - 1, cash: g.cash, events: reps.length, finishes: fin.length, spend: rallySpend(g, y - 1), miles: reps.reduce((s, r) => s + r.miles, 0), best: best ? `P${best.pos} of ${best.of}, ${best.name}` : '' });
+  if (boss(g)) {
+    g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
+    mail(g, 'Your accountant', `Your ${y} numbers`, `The shop is on track for about $${g.job.takeHome.toLocaleString('en-US')} a month. Living costs rose about 2%. Please stop paying for brake pads from the business account.`, 'info');
+  } else {
   const raise = clamp((g.standing - 40) * 0.0009, 0, 0.05) + 0.006;
   const before = g.job.takeHome;
   g.job.salary = Math.round(g.job.salary * (1 + raise) / 100) * 100; g.job.takeHome = Math.round(g.job.takeHome * (1 + raise) / 5) * 5; g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
   const lost = Math.max(0, g.pto - 5); g.pto = Math.min(5, g.pto);
   mail(g, 'Human resources', `Your ${y} statement`, `Your pay changes by ${(raise * 100).toFixed(1)}%, from $${before.toLocaleString('en-US')} to $${g.job.takeHome.toLocaleString('en-US')} a month after tax. Living costs rose about 2%.${lost > 0.2 ? ` ${lost.toFixed(1)} days of PTO over the 5-day rollover limit expired.` : ''}`, raise > 0.02 ? 'good' : 'info');
+  }
   mail(g, g.team, `${y - 1} season in review`, `${reps.length} start${reps.length === 1 ? '' : 's'}, ${fin.length} finish${fin.length === 1 ? '' : 'es'}. Rally cost you $${rallySpend(g, y - 1).toLocaleString()}. ${best ? `Best result: P${best.pos} of ${best.of} at ${best.name}.` : ''}`, 'good');
   for (const p of g.people) { p.rel = clamp(p.rel + (40 - p.rel) * 0.08); if (p.events === 0 && p.rel < 20) p.rel += 4; }
   closeSeason(g, y - 1); checkGoal(g); rivalWinter(g, y);
@@ -88,7 +95,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   const d = ymd(g.day);
   let used = 0;
   if (d.d === 1) {
-    post(g, 'Paycheck', g.job.takeHome, `${g.job.title}, after tax`);
+    payday(g);
     post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
     if (g.cash < 0) post(g, 'Interest', Math.min(-1, g.cash * K.creditMonthly), 'Credit card interest');
     g.pto = Math.round((g.pto + g.job.pto / 12) * 100) / 100;
@@ -137,7 +144,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   }
   g.entries = g.entries.filter((e) => !(e.status === 'missed' && e.paidDay < 0 && g.day - e.start > 30));
   if (!away) maybeLife(g);
-  if (g.standing < 22 && g.standingWarn < g.day) { g.standingWarn = g.day + 90; g.standing = 30; mail(g, 'Your manager', 'Formal warning', 'We need to talk about your attendance. I will not be approving much time off for the next three months.', 'bad'); }
+  if (!boss(g) && g.standing < 22 && g.standingWarn < g.day) { g.standingWarn = g.day + 90; g.standing = 30; mail(g, 'Your manager', 'Formal warning', 'We need to talk about your attendance. I will not be approving much time off for the next three months.', 'bad'); }
   if (g.cash < -K.creditLimit && !g.decisions.some((x) => x.title === 'The bank has called')) collapse(g);
   return used;
 }
@@ -184,7 +191,7 @@ export function advanceTime(g: GameState, max: number, untilNews: boolean): Adva
 export function startWeekend(g: GameState, e: Entry) {
   if (g.day !== e.depart) refuse(`You leave on ${fmtDay(e.depart)}.`);
   beginRally(g, e);
-  if (tripWorkdays(g, e) > 0 && e.pto !== 'approved') {
+  if (leaveDays(g, e) > 0 && e.pto !== 'approved') {
     const unpaid = tripWorkdays(g, e);
     g.standing = clamp(g.standing - 9 - unpaid * 4);
     mail(g, 'Your manager', 'Where are you?', 'You did not have approval for these days. They are unpaid, and we will talk when you are back.', 'bad');
@@ -214,7 +221,9 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
     if (f.t === 'fatigue') g.fatigue = clamp(g.fatigue + f.d);
     if (f.t === 'standing') g.standing = clamp(g.standing + f.d);
     if (f.t === 'rep') g.rep = clamp(g.rep + f.d);
-    if (f.t === 'pto') g.pto += f.d;
+    if (f.t === 'pto') { if (boss(g)) lockUp(g, -f.d, 'Shop closed for family'); else g.pto += f.d; }
+    if (f.t === 'clients' && boss(g)) g.clients = clamp((g.clients ?? 0) + f.d, 0, 92);
+    if (f.t === 'job') takeJob(g, f.job);
     if (f.t === 'tires') addTires(g, f.n, f.kind, 'used', f.tread, 0);
     if (f.t === 'spare') g.spares[f.comp] += f.n;
     if (f.t === 'mail') mail(g, f.from, f.subject, f.body, f.tone);
