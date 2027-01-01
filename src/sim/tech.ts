@@ -1,3 +1,4 @@
+import { scandal } from './decals';
 import { CLASS_NAME, type ClassKey } from '../data/cars';
 import { K } from '../data/constants';
 import { FAULT, FAULTS, type Fault, type FaultId } from '../data/faults';
@@ -130,7 +131,7 @@ export function expel(g: GameState, e: Entry, c: Car, bad: ReturnType<typeof ill
   f.known = true; f.due = true; g.rep = clamp(g.rep - hit);
   let more = '';
   if (meant) {
-    const n = (g.strikes = (g.strikes ?? 0) + 1);
+    const n = (g.strikes = (g.strikes ?? 0) + 1); scandal(g);
     if (s > 0.65) { const fine = Math.round(e.fee * (s > 0.9 ? 1 : 0.4)); post(g, 'Safety & license', -fine, 'Fine from the stewards', { entry: e.id }); more += ` The stewards fined you $${fine}.`; }
     if (n > 1 && eventOf(g, e).series === 'ARA') { const y = yearOf(g.day); g.suspended = dayFrom(n > 2 ? y + 2 : y, 11, 31); more += n > 2 ? ' Your SRU license is revoked. They will hear an appeal in two years.' : ' Your SRU license is suspended for the rest of the season.'; }
   } else more = ' You told them it came with the car. They wrote that down, and believed about half of it.';

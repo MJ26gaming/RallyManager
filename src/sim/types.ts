@@ -86,7 +86,7 @@ export type Method = 'service' | 'part' | 'used' | 'new' | 'pro';
 export interface ShopJob { id: string; car: string; comp: CompKey; done: number }
 export interface Sponsor {
   id: string; name: string; type: string; kind: 'parts' | 'labor' | 'tires' | 'cash'; wants: 'community' | 'results' | 'exposure'; pitch: string;
-  warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number; media?: number; posts?: number; needPosts?: number } | null;
+  warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number; spot?: 'high' | 'mid' | 'sill'; media?: number; posts?: number; needPosts?: number } | null;
 }
 export interface Training { id: string; kind: 'rallycross' | 'test' | 'school' | 'volunteer' | 'sprint' | 'autocross' | 'ice' | 'coach' | 'recce'; school?: string; start: number; end: number; cost: number; ptoDays: number; lead: number }
 export interface Mail { id: number; day: number; from: string; subject: string; body: string; read: boolean; tone: 'info' | 'good' | 'bad' }

@@ -13,6 +13,7 @@ import { addRust } from './parts';
 import { crunch, hanging, SIDE, starved } from './body';
 import { neighbor, nextDoor } from './pit';
 import { cycles, hardPace } from './rubber';
+import { payPodium } from './decals';
 import { collectRental, rentalDue, rentalShort, rentalTires, returnRental } from './rental';
 import { canCross, needsPassport, pulls } from './travel';
 import { spirit } from './build';
@@ -866,6 +867,7 @@ export function buildReport(g: GameState): EventReport {
   if (result === 'finished') rep += (model(c).fan ?? 0) * 0.6 + (c.built ? 0.3 : 0);
   rep *= 1 - g.rep / 130; g.rep = clamp(g.rep + rep);
   for (const s of g.sponsors) if (s.deal) s.deal.events++;
+  if (result === 'finished' && pos <= 3 && cls.length >= 4) payPodium(g, ev.name);
   for (const id of [...r.crew, r.codriver.id]) {
     const p = personOf(g, id); if (!p) continue;
     const mood = { camp: -2, truck: hasBunk(g, e) ? -2 : -7, friends: 2, motel: 1, house: 4, hotel: 4 }[e.lodging], tired = p.asks.filter((a) => g.day - a < 100).length;

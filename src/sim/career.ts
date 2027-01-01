@@ -1,3 +1,4 @@
+import { closed, podiumPay, spotOf, wantsTop } from './decals';
 import { presence } from './look';
 import { fans, pullOf, WANT_POSTS } from './posts';
 import { MEDIA_COVERS } from './media';
@@ -32,17 +33,18 @@ export function pitchOdds(g: GameState, s: Sponsor): { p: number; reasons: strin
   const recent = g.reports.filter((r) => g.day - r.start < 400);
   const fin = recent.filter((r) => r.result === 'finished').length, pods = recent.filter((r) => r.result === 'finished' && r.pos <= 3 && r.of >= 3).length;
   const deals = g.sponsors.filter((x) => x.deal).length;
-  let p = 0.03 + g.rep * 0.0065 + s.warmth * 0.005 - deals * 0.05;
+  let p = 0.005 + g.rep * 0.0022 + s.warmth * 0.0013 - deals * 0.03;
   const reasons = [`Reputation ${Math.round(g.rep)}`, `Interest ${Math.round(s.warmth)}`];
-  if (s.wants === 'results') { p += pods * 0.09 + fin * 0.02; reasons.push(`${pods} class podium${pods === 1 ? '' : 's'} in the past year`); }
-  if (s.wants === 'community') { p += Math.min(fin, 4) * 0.045 + 0.05; reasons.push(`${fin} finish${fin === 1 ? '' : 'es'} in the past year`); }
-  if (s.wants === 'exposure') { p += Math.min(recent.length, 6) * 0.03 + (recent.some((r) => r.level === 'national') ? 0.08 : 0); reasons.push(`${recent.length} start${recent.length === 1 ? '' : 's'} in the past year`); p += pullOf(g); reasons.push(`${fans(g).toLocaleString('en-US')} followers`); const own = g.cars.find((x) => x.id === g.activeCar) ?? g.cars[0], look = own && presence(own); if (look) { p += look.p; reasons.push(look.why); } }
+  if (s.wants === 'results') { p += Math.min(pods, 4) * 0.04 + Math.min(fin, 6) * 0.005; reasons.push(`${pods} class podium${pods === 1 ? '' : 's'} in the past year`); }
+  if (s.wants === 'community') { p += Math.min(fin, 4) * 0.008 + 0.01; reasons.push(`${fin} finish${fin === 1 ? '' : 'es'} in the past year`); }
+  if (s.wants === 'exposure') { p += Math.min(recent.length, 6) * 0.006 + (recent.some((r) => r.level === 'national') ? 0.04 : 0); reasons.push(`${recent.length} start${recent.length === 1 ? '' : 's'} in the past year`); p += pullOf(g); reasons.push(`${fans(g).toLocaleString('en-US')} followers`); const own = g.cars.find((x) => x.id === g.activeCar) ?? g.cars[0], look = own && presence(own); if (look) { p += look.p; reasons.push(look.why); } }
   if (!g.cars.length) { p *= 0.2; reasons.push('No car to put a sticker on'); }
   return { p: clamp(p, 0.01, 0.85), reasons };
 }
 export function pitch(g: GameState, id: string) {
   const s = g.sponsors.find((x) => x.id === id)!;
   if (s.deal) refuse('You already have a deal with them.');
+  const no = closed(g, s); if (no) refuse(`${no}.`);
   if (s.cooldown > g.day) refuse('Give them some time before asking again.');
   if (g.tasks.some((t) => t.kind === 'pitch' && t.ref === id)) refuse('You are already working on that proposal.');
   g.tasks.push({ id: uid(g, 'task'), kind: 'pitch', title: `Proposal and visit: ${s.name}`, hours: 5, done: 0, ready: g.day, ref: id });
@@ -50,17 +52,19 @@ export function pitch(g: GameState, id: string) {
 export function resolvePitch(g: GameState, id: string) {
   const s = g.sponsors.find((x) => x.id === id);
   if (!s || s.deal) return;
+  const no = closed(g, s); if (no) { mail(g, s.name, 'About your proposal', `They liked it. Then they walked around the car. ${no}.`, 'info'); return; }
   const { p } = pitchOdds(g, s);
   if (chance(g, p)) { signDeal(g, s); return; }
   s.warmth = clamp(s.warmth + range(g, 8, 17));
-  s.cooldown = g.day + int(g, 25, 45);
+  s.cooldown = g.day + int(g, 75, 130);
   mail(g, s.name, 'Thanks for stopping by', pick(g, ['Not this year, but keep us posted on how the season goes.', 'The budget is spoken for. Come back when you have some results to show.', 'We liked the photos. We are not ready to commit yet.']), 'info');
 }
 export function signDeal(g: GameState, s: Sponsor, bonus = 0) {
   const value = s.kind === 'cash' ? Math.round((250 + g.rep * 11 + range(g, 0, 250) + bonus) / 50) * 50 : s.kind === 'labor' ? int(g, 25, 45) : s.kind === 'tires' ? int(g, 8, 15) : int(g, 8, 16);
   s.deal = { since: g.day, until: g.day + 365, value, events: 0, shows: 0, needEvents: s.wants === 'results' ? 3 : 2, needShows: s.wants === 'results' ? 0 : 1, ...(s.wants === 'exposure' ? { needPosts: WANT_POSTS } : {}) };
+  const free = (['high', 'mid', 'sill'] as const).filter((k) => !g.sponsors.some((x) => x !== s && x.deal && spotOf(g, x) === k)); if (free.length) s.deal.spot = wantsTop(s) ? free[0] : free[free.length > 1 ? 1 : 0];
   s.warmth = 60;
-  mail(g, s.name, "Let's do it", `${dealText(s)} In return: ${s.deal.needEvents} rally starts in twelve months${s.deal.needShows ? ' and one Saturday with the car out front' : ''}${s.deal.needPosts ? `, and ${s.deal.needPosts} posts with our name in them` : ''}.`, 'good');
+  mail(g, s.name, "Let's do it", `${dealText(s)} In return: ${s.deal.needEvents} rally starts in twelve months${s.deal.needShows ? ' and one Saturday with the car out front' : ''}${s.deal.needPosts ? `, and ${s.deal.needPosts} posts with our name in them` : ''}.${podiumPay(s) ? ` A class podium is worth $${podiumPay(s)} to us.` : ''}${wantsTop(s) ? ' We would like the top of the door.' : ''}`, 'good');
   if (s.kind === 'cash') post(g, 'Sponsor', value, `${s.name} sponsorship`);
   if (s.deal.needShows) g.tasks.push({ id: uid(g, 'task'), kind: 'appearance', title: `Car display for ${s.name}`, hours: 5, done: 0, ready: g.day + 7, ref: s.id });
   g.milestones.firstSponsor ??= g.day;
@@ -75,8 +79,8 @@ export function checkDeals(g: GameState) {
     const seen = s.deal.media ?? 0, short = Math.max(0, s.deal.needEvents - s.deal.events) + Math.max(0, s.deal.needShows - s.deal.shows) + ((s.deal.posts ?? 0) < (s.deal.needPosts ?? 0) ? 1 : 0);
     const met = short === 0 || (short === 1 && seen >= MEDIA_COVERS);
     if (met && short) mail(g, s.name, 'About our agreement', 'You came up one short, but we saw our name all year. Call it even.', 'good');
-    s.deal = null;
-    if (met) { s.warmth = 72; signDeal(g, s, Math.min(400, seen * 30)); }
+    const at = spotOf(g, s), low = wantsTop(s) && at !== 'high'; s.deal = null;
+    if (met) { s.warmth = 72; signDeal(g, s, Math.min(400, seen * 30)); if (at) s.deal!.spot = at; if (low) { s.deal!.value = Math.max(1, Math.round(s.deal!.value * 0.75)); mail(g, s.name, 'One thing', `Our name was on the ${at === 'sill' ? 'sill, under the mud' : 'door, under somebody else\'s'}. It is worth a quarter less to us there.`, 'info'); } }
     else { s.warmth = 10; s.cooldown = g.day + 150; g.rep = clamp(g.rep - 2); mail(g, s.name, 'We are going to pass this year', 'You did not do everything we agreed on. No hard feelings, but we have to move on.', 'bad'); }
   }
 }

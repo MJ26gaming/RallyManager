@@ -1,3 +1,4 @@
+import type { Spot } from '../sim/decals';
 import { COMP, COMPS, type CompKey } from '../data/cars';
 import { model } from '../sim/vehicles';
 import { useId } from 'react';
@@ -45,7 +46,7 @@ function Mud({ v }: { v: number }) {
   const r = { rng: 7 }, top = 158 - v * 0.34, dots = Array.from({ length: Math.round(v * 0.9) }, (_, i) => { const back = i % 2 ? 478 : 172; return <circle key={i} cx={back + rand(r) * 105} cy={top - 12 + rand(r) * (172 - top)} r={1.5 + rand(r) * 4} />; });
   return <g fill="#85694a"><path opacity=".82" d={`M0 220 V${top + 6} q40 -10 70 2 t74 -4 t66 3 t80 -2 t72 4 t78 -5 t84 3 t76 -2 V220 Z`} />{dots}</g>;
 }
-export function CarDiagram({ car, sel, onPick, decals = [] }: { car: Car; sel?: CompKey; onPick: (k: CompKey) => void; decals?: string[] }) {
+export function CarDiagram({ car, sel, onPick, decals = {} }: { car: Car; sel?: CompKey; onPick: (k: CompKey) => void; decals?: Partial<Record<Spot, string>> }) {
   const clip = useId();
   const base = SHAPE[model(car).id], s = { ...base, paint: car.paint ?? base.paint }, light = ['#efefea', '#d9dfe4', '#d7dbd9', '#f0efe8', '#c9a93b', '#e9e9e4', '#d98aa6'].includes(s.paint);
   const wheel = (x: number) => <g key={x}><circle cx={x} cy={162} r={35} fill="#e6eae5" /><circle cx={x} cy={166} r={31} fill="#20262a" /><circle cx={x} cy={166} r={19} fill="#d4d7d2" />{[0, 72, 144, 216, 288].map((a) => <rect key={a} x={x - 2.5} y={149} width={5} height={17} fill="#8b938d" transform={`rotate(${a} ${x} 166)`} />)}</g>;
@@ -66,7 +67,7 @@ export function CarDiagram({ car, sel, onPick, decals = [] }: { car: Car; sel?: 
         {!car.project?.includes('cage') && <path d="M252 96 L290 58 M352 58 L330 96 M290 58 L352 58" transform={s.cage ? `translate(${s.cage} 0)` : undefined} stroke="#c9d3d6" strokeWidth="3" fill="none" />}
         <path d="M301 52 V156 M206 104 V150 Q206 156 214 156" stroke="#17211c" strokeWidth="1.5" fill="none" opacity=".55" />
         {!car.project?.length && <><rect x="216" y="108" width="72" height="42" rx="3" fill="#fff" stroke="#17211c" /><text x="252" y="137" textAnchor="middle" fontSize="27" fontWeight="600" fontFamily="Barlow Condensed">{doorNumber(car)}</text></>}
-        {!car.project?.length && decals.slice(0, 2).map((t, i) => <g key={t} aria-hidden="true"><rect x="321" y={109 + i * 18} width="92" height="15" rx="2" fill="#fff" stroke="#17211c" /><text x="367" y={120.5 + i * 18} textAnchor="middle" fontSize={Math.min(12, 190 / t.length)} fontWeight="600" fontFamily="Barlow Condensed">{t}</text></g>)}
+        {!car.project?.length && (['high', 'mid', 'sill'] as Spot[]).map((k, i) => { const t = decals[k]; return t && <g key={k} aria-hidden="true"><rect x="321" y={109 + i * 18} width="92" height="15" rx="2" fill="#fff" stroke="#17211c" /><text x="367" y={120.5 + i * 18} textAnchor="middle" fontSize={Math.min(12, 190 / t.length)} fontWeight="600" fontFamily="Barlow Condensed">{t}</text></g>; })}
         <rect x="300" y={38 + (s.vent ?? 0)} width="34" height="9" rx="2" fill={s.paint} stroke="#17211c" strokeWidth="2" />
         <rect x={s.ends?.[0] ?? 42} y="124" width="16" height="13" rx="3" fill={light ? '#fff' : '#fff6d5'} stroke="#17211c" strokeWidth="2" /><rect x={s.ends?.[1] ?? 545} y="116" width="11" height="17" rx="2" fill="#b02a18" stroke="#17211c" strokeWidth="2" />
         {wheel(142)}{wheel(452)}

@@ -1,3 +1,4 @@
+import { presence } from './look';
 import { finishBuild } from './build';
 import { K } from '../data/constants';
 import { boss, laid, car as getCar, dayRate, country, disposable, mail, post, refuse, uid, rentNow } from './core';
@@ -60,7 +61,7 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'fit') { gain(g, 'stamina', 1.6); g.fatigue = clamp(g.fatigue + 2); mail(g, 'Training', 'A week of early runs', `${SKILL_NAME.stamina} now ${g.skills.stamina.toFixed(0)}. Your co-driver says you have stopped panting into the intercom.`); }
   if (t.kind === 'apply') resolveApply(g, t.ref!);
   if (t.kind === 'pitch') resolvePitch(g, t.ref!);
-  if (t.kind === 'appearance') { const s = g.sponsors.find((x) => x.id === t.ref); if (s?.deal) { s.deal.shows++; g.rep = clamp(g.rep + 0.6); mail(g, s.name, 'Great Saturday', 'Kids loved the car. Thank you.', 'good'); } }
+  if (t.kind === 'appearance') { const s = g.sponsors.find((x) => x.id === t.ref); if (s?.deal) { s.deal.shows++; const c = g.cars.find((x) => x.id === g.activeCar) ?? g.cars[0], rough = !!c && (c.totalled || (presence(c)?.p ?? 0) < -0.05); g.rep = clamp(g.rep + (rough ? 0.2 : 0.6)); if (rough) s.warmth = clamp(s.warmth - 10); mail(g, s.name, rough ? 'About Saturday' : 'Great Saturday', rough ? 'People asked whether everybody was all right. Maybe bring it with both headlights next time.' : 'Kids loved the car. Thank you.', rough ? 'info' : 'good'); } }
   if (t.kind === 'reshell' && c) {
     delete c.dents; delete c.odd; delete c.mud; delete c.deco; c.rust = 2;
     const s = c.comps.chassis; s.cond = s.known = Math.min(98, 86 + g.skills.mechanic * 0.1); s.err = 3; s.quality = 1; s.miles = 0;
