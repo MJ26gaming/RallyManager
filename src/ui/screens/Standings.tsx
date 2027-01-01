@@ -7,18 +7,19 @@ import { car } from '../../sim/core';
 import { fmtSpan, yearOf } from '../../sim/dates';
 import { nemeses } from '../../sim/rivals';
 import { model } from '../../sim/vehicles';
+import { calledOff } from '../../sim/editions';
 import { go, useGame } from '../store';
 import { Empty, Panel, Seg } from '../bits';
 
 const SHORT: Record<Cat, string> = { overall: 'Overall', '2wd': '2WD', L2WD: 'Limited 2WD', O2WD: 'Open 2WD', NA4WD: 'NA 4WD', L4WD: 'Limited 4WD', O4WD: 'Open 4WD' };
 export function Standings() {
   const g = useGame(), y = yearOf(g.day), mine = useMemo(() => myTables(g), [g]), c = car(g);
-  const near = useMemo(() => champOf([...EVENTS].sort((a, b) => road(g.home, a.id).miles - road(g.home, b.id).miles)[0], 'regional'), [g.home]);
+  const near = useMemo(() => champOf(EVENTS.filter((e) => !e.sprint).sort((a, b) => road(g.home, a.id).miles - road(g.home, b.id).miles)[0], 'regional')!, [g.home]);
   const [champ, setChamp] = useState<ChampId>(mine[0]?.champ ?? near), C = CHAMP_BY_ID[champ];
   const wish: Cat = mine.find((m) => m.champ === champ)?.cat ?? (c ? C.cats.find((x) => x === model(c).cls) ?? (C.cats.includes('2wd') && model(c).drive !== 'AWD' ? '2wd' : 'overall') : 'overall');
   const [pick, setPick] = useState<Cat | null>(null), cat = pick && C.cats.includes(pick) ? pick : wish;
-  const rows = useMemo(() => table(g, champ, cat), [g, champ, cat]), cal = useMemo(() => calendar(champ, y), [champ, y]), me = rows.findIndex((r) => r.you), [all, setAll] = useState(false);
-  const show = rows.map((r, i) => ({ r, i })).filter(({ i }) => all || i < 12 || (me >= 0 && Math.abs(i - me) < 2)), left = cal.filter((r) => r.end >= g.day), foes = nemeses(g).slice(0, 8);
+  const rows = useMemo(() => table(g, champ, cat), [g, champ, cat]), cal = useMemo(() => calendar(g, champ, y), [g, champ, y]), me = rows.findIndex((r) => r.you), [all, setAll] = useState(false);
+  const show = rows.map((r, i) => ({ r, i })).filter(({ i }) => all || i < 12 || (me >= 0 && Math.abs(i - me) < 2)), left = cal.filter((r) => r.end >= g.day && !calledOff(g, r.ev.id, y)), foes = nemeses(g).slice(0, 8);
   const won = [...g.titles].reverse().filter((t) => t.champ === champ && t.cat === cat);
   return (
     <>
@@ -37,7 +38,7 @@ export function Standings() {
             <div className="scroll"><table><thead><tr><th>Date</th><th>Rally</th><th className="r hm">Win pays</th><th>Winner</th><th className="r">You</th></tr></thead><tbody>{cal.map(({ ev, level, start, end }) => {
               const r = g.rounds.find((x) => x.event === ev.id && x.level === level && x.season === y), first = r?.rows.find((x) => !x[2] && placed(r, x[0], cat) === 1), you = r ? placed(r, YOU, cat) : -1, name = first && (first[0] === YOU ? g.driver : g.rivals.find((x) => x.id === first[0])?.name ?? 'Retired driver');
               const plan = g.entries.find((e) => e.event === ev.id && e.season === y && e.level === level && ['planned', 'entered', 'active'].includes(e.status));
-              return <tr key={ev.id} className={plan || you >= 0 ? 'you' : ''}><td className="nowrap">{fmtSpan(start, end)}</td><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => go('map', { event: ev.id })}>{ev.name}</button></td><td className="r hm">{pointsFor(ev, level, 1)}</td><td>{r ? name ?? 'No finishers' : ''}</td><td className="r">{you > 0 ? `P${you}` : you === 0 ? 'DNF' : plan ? (plan.status === 'planned' ? 'Planned' : 'Entered') : ''}</td></tr>; })}</tbody></table></div>
+              return <tr key={ev.id} className={plan || you >= 0 ? 'you' : ''}><td className="nowrap">{fmtSpan(start, end)}</td><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => go('map', { event: ev.id, past: end < g.day })}>{ev.name}</button></td><td className="r hm">{pointsFor(ev, level, 1)}</td><td>{calledOff(g, ev.id, y) ? <small>Not running</small> : r ? name ?? 'No finishers' : ''}</td><td className="r">{you > 0 ? `P${you}` : you === 0 ? 'DNF' : plan ? (plan.status === 'planned' ? 'Planned' : 'Entered') : ''}</td></tr>; })}</tbody></table></div>
           </Panel>
         </div>
         <div className="stack">

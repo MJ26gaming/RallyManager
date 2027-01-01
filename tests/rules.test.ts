@@ -1,4 +1,5 @@
 import type { FaultId } from '../src/data/faults';
+import { eventIn } from '../src/sim/editions';
 import { certified, certify, finishFix, fixAtRally, moveUp, nightHours, orderFix, plead, pleadable, scrutineer, teardown, weekendClass } from '../src/sim/tech';
 import { describe, expect, it } from 'vitest';
 import { EVENTS } from '../src/data/events';
@@ -40,7 +41,7 @@ describe('technical inspection', () => {
 });
 
 describe('2027 rules', () => {
-  const own = (model: string, o = {}) => { const g = newGame({ ...DEFAULT_SETUP, seed: `r27${model}`, savings: 120000, ...o }), c = makeCar(g, CAR_BY_ID[model], 85); c.readyDay = 0; c.cert = 2027; c.faults = []; g.cars.push(c); g.activeCar = c.id; buyTires(g, 'new', 8); return { g, c }; };
+  const own = (model: string, o = {}) => { const g = newGame({ ...DEFAULT_SETUP, seed: `r27${model}`, savings: 120000, ...o }), c = makeCar(g, CAR_BY_ID[model], 85); c.readyDay = 0; c.cert = 2027; c.faults = []; g.passport = 0; g.cars.push(c); g.activeCar = c.id; buyTires(g, 'new', 8); return { g, c }; };
   const at = (model: string, event = 'acre', o = {}) => { const x = own(model, o), e = addPlan(x.g, event, 2027, 'regional'); e.status = 'entered'; x.g.day = e.depart; startWeekend(x.g, e); R.presetTires(x.g, 'best'); return { ...x, e }; };
   it('fits the small restrictor to a novice in a turbo car, at SRU events only', () => {
     const slow = (x: ReturnType<typeof at>) => R.paceFactors(x.g, x.g.rally!.stages[0], 'normal').find((f) => f.label === 'Novice restrictor')!.v;
@@ -55,7 +56,7 @@ describe('2027 rules', () => {
     let n = 0; for (let i = 0; i < 60; i++) { g.rng += 7919; if (scrutineer(g, { event: 'acre', level: 'regional', start: 400 } as Entry, c).must.length) n++; } expect(n).toBeGreaterThan(30);
   });
   it('never runs a stage over 15 miles', () => {
-    for (const ev of EVENTS) for (let i = 0; i < 4; i++) { const { g } = at('jetta', ev.id, { seed: `len${i}` }), st = g.rally!.stages; expect(Math.max(...st.map((s) => s.miles))).toBeLessThanOrEqual(15); expect(Math.abs(st.reduce((a, s) => a + s.miles, 0) - ev.regional.miles)).toBeLessThan(1.1); }
+    for (const ev of EVENTS) for (let i = 0; i < 4; i++) { const { g } = at('jetta', ev.id, { seed: `len${i}` }), st = g.rally!.stages; expect(Math.max(...st.map((s) => s.miles))).toBeLessThanOrEqual(15); expect(Math.abs(st.reduce((a, s) => a + s.miles, 0) - eventIn(g, ev.id, 2027).regional.miles)).toBeLessThan(1.1); }
   });
   it('gives waiting cars the slowest time when a stage is stopped', () => {
     let given = 0, off = 0;

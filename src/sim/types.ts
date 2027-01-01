@@ -3,6 +3,7 @@ import type { ClassKey, CompKey } from '../data/cars';
 import type { Lodging, Transport } from '../data/constants';
 import type { Cat, ChampId } from '../data/championships';
 import type { HomePlace, ToolId } from '../data/workshop';
+import type { RentalKind } from '../data/rentals';
 import type { MediaKind } from '../data/media';
 import type { FaultId } from '../data/faults';
 import type { BrandId } from '../data/tires';
@@ -12,7 +13,7 @@ import type { GoalId } from '../data/scenarios';
 export type LedgerCat =
   | 'Opening balance' | 'Paycheck' | 'Living' | 'Unpaid leave' | 'Side work' | 'Bonus' | 'Household' | 'Interest' | 'Sponsor' | 'Car sale' | 'Tire sale'
   | 'Car purchase' | 'Tow rig' | 'Safety & license' | 'Entry fee' | 'Refund' | 'Towing' | 'Lodging' | 'Food' | 'Rally fuel' | 'Crew'
-  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical' | 'Media' | 'Workshop' | 'Build';
+  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical' | 'Media' | 'Workshop' | 'Build' | 'Car rental' | 'Loan';
 export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; amt: number; bal: number; entry?: string; car?: string }
 
 export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
@@ -39,7 +40,9 @@ export interface Car {
   coOwner?: { person: string; share: number };
 }
 export interface Listing { id: string; car: Car; price: number; city: string; miles: number; haul: number; blurb: string; seller: string; expires: number; inspected: boolean }
-export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | 'used' | 'award'; tread: number; status: 'ok' | 'flat' | 'dead'; bought: number; cost: number; promo: boolean; brand?: BrandId }
+export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | 'used' | 'award'; tread: number; status: 'ok' | 'flat' | 'dead'; bought: number; cost: number; promo: boolean; brand?: BrandId;
+  /** Belongs to a rental team. */
+  loan?: boolean }
 
 export type Skill = 'control' | 'gravel' | 'snow' | 'tarmac' | 'notes' | 'sympathy' | 'consistency' | 'mechanic';
 export type Pay = 'free' | 'expenses' | 'dayrate';
@@ -56,6 +59,8 @@ export interface Entry {
   codriver: string | null; crew: string[]; invites: Record<string, { state: InviteState; day: number; why?: string }>;
   pto: 'none' | 'asked' | 'approved' | 'denied' | 'unpaid'; ptoAsk: number; bookedDay: number;
   media?: { offers: { kind: MediaKind; who: string; price: number; pitch: string }[]; book: MediaKind | null };
+  /** A car rented for this weekend. It lives here, not in your garage. */
+  rental?: { kind: RentalKind; who: string; price: number; paid: number; deposit: number; cap: number; car: Car };
 }
 export interface Task {
   id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply' | 'build';
@@ -67,7 +72,7 @@ export interface Sponsor {
   id: string; name: string; type: string; kind: 'parts' | 'labor' | 'tires' | 'cash'; wants: 'community' | 'results' | 'exposure'; pitch: string;
   warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number; media?: number } | null;
 }
-export interface Training { id: string; kind: 'rallycross' | 'test' | 'school' | 'volunteer' | 'sprint'; school?: string; start: number; end: number; cost: number; ptoDays: number; lead: number }
+export interface Training { id: string; kind: 'rallycross' | 'test' | 'school' | 'volunteer' | 'sprint' | 'autocross' | 'ice' | 'coach' | 'recce'; school?: string; start: number; end: number; cost: number; ptoDays: number; lead: number }
 export interface Mail { id: number; day: number; from: string; subject: string; body: string; read: boolean; tone: 'info' | 'good' | 'bad' }
 export interface Choice { label: string; note?: string; fx: Fx[] }
 export type Fx =
@@ -75,7 +80,7 @@ export type Fx =
   | { t: 'rel'; id: string; d: number } | { t: 'fatigue'; d: number } | { t: 'standing'; d: number } | { t: 'rep'; d: number } | { t: 'pto'; d: number }
   | { t: 'tires'; n: number; tread: number; kind: 'gravel' | 'winter' } | { t: 'spare'; comp: CompKey; n: number }
   | { t: 'mail'; from: string; subject: string; body: string; tone: Mail['tone'] } | { t: 'withdraw'; entry: string } | { t: 'forceleave'; entry: string }
-  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' } | { t: 'claim'; pos: number; ahead: string } | { t: 'clients'; d: number } | { t: 'job'; job: GameState['job'] };
+  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' } | { t: 'claim'; pos: number; ahead: string } | { t: 'clients'; d: number } | { t: 'twist'; car: string; d: number } | { t: 'delay'; task: string; d: number } | { t: 'lodging'; entry: string; to: Lodging } | { t: 'raise'; k: number; flex: GameState['job']['flex'] } | { t: 'job'; job: GameState['job'] };
 export interface Decision { id: string; day: number; title: string; body: string; choices: Choice[] }
 
 export interface Rival { id: string; name: string; car: string; cls: ClassKey; skill: number; home: string; lat: number; lon: number; reliab: number; events: number; wins: number; national: boolean;
@@ -114,6 +119,8 @@ export interface Rally {
   ranFrom?: number; why?: string;
   /** Springs and dampers for this loop. */
   setup?: 'soft' | 'std' | 'stiff';
+  /** Crash damage so far at parts prices, for a car that has to go back. */
+  damage?: number;
   /** Minutes late on this leg, and whether an overnight return has been tried. */
   lateMin?: number; rejoined?: boolean; broke?: CompKey;
 }
@@ -127,6 +134,17 @@ export interface GameState {
   skills: Record<Skill, number>; fatigue: number; effort: 'light' | 'steady' | 'allin'; rep: number;
   gear: boolean; licenses: Record<string, number>; rig: boolean; borrows: number[];
   cars: Car[]; activeCar: string | null; tires: Tire[]; spares: Record<CompKey, number>; market: Listing[]; marketDay: number;
+  /** Day a passport is good from. Missing means you never applied. */
+  passport?: number | null;
+  loan?: { left: number; rate: number; monthly: number };
+  /** Rallies whose organizers owe you a discount, by the day you worked one. */
+  vols?: Record<string, number>;
+  /** Why rallies were called off, and which lost part of their route, by event:season. */
+  off?: Record<string, string>; cut?: string[];
+  /** First season in which events vary from year to year. Older careers finish the plans they had first. */
+  vary?: number;
+  /** Garage hours so far, and when you were last promoted. */
+  wrenched?: number; promoted?: number; asked?: number;
   /** Street cars worth building. */
   finds?: Listing[];
   people: Person[]; entries: Entry[]; tasks: Task[]; shop: ShopJob[]; sponsors: Sponsor[]; training: Training[]; trainingLog: { day: number; text: string }[];

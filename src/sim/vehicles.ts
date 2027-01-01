@@ -131,6 +131,32 @@ export function buyCar(g: GameState, id: string) {
   g.market = g.market.filter((x) => x.id !== id); g.finds = g.finds?.filter((x) => x.id !== id);
   g.milestones.firstCar ??= g.day;
 }
+/* ---------- Owning a car with somebody else ---------- */
+export interface Partner { id: string; name: string; share: number; pays: number; odds: number }
+/** Friends who might buy into the car, and what it is worth to them. */
+export function partners(g: GameState, c: Car): Partner[] {
+  if (c.coOwner || c.totalled) return [];
+  return g.people.filter((p) => p.rel >= 52).sort((a, b) => b.rel - a.rel).slice(0, 3).map((p) => { const share = p.rel > 70 ? 0.5 : 0.33; return { id: p.id, name: p.name, share, pays: Math.round((carValue(c) * share * 0.95) / 50) * 50, odds: clamp((p.rel - 42) / 60 - Math.max(0, carValue(c) * share - 5000) / 25000, 0.03, 0.85) }; });
+}
+export function offerShare(g: GameState, id: string, who: string): boolean {
+  atHome(g);
+  const c = getCar(g, id) ?? refuse('No such car.'), p = partners(g, c).find((x) => x.id === who) ?? refuse('They are not interested.'), f = g.people.find((x) => x.id === who)!;
+  if ((g.asked ?? 0) > g.day) refuse('Let it rest for a while before you ask anybody else.');
+  g.asked = g.day + 45;
+  if (!chance(g, p.odds)) { f.rel = clamp(f.rel - 2); mail(g, f.name, 'About the car', 'I thought about it for two days. I like you, and I would like to keep liking you. No.'); return false; }
+  c.coOwner = { person: who, share: p.share }; f.rel = clamp(f.rel + 6); f.reliable = clamp(f.reliable + 4);
+  post(g, 'Car sale', p.pays, `${f.name} bought ${Math.round(p.share * 100)}% of the ${model(c).short}`, { car: c.id });
+  c.history.push({ day: g.day, text: `${f.name} bought in for ${Math.round(p.share * 100)}%.` });
+  mail(g, f.name, 'We own a rally car', `I have sent the money. I get a vote on the color, and ${Math.round(p.share * 100)}% of every repair.`, 'good');
+  return true;
+}
+export const buyoutPrice = (c: Car) => Math.round((carValue(c) * (c.coOwner?.share ?? 0) * 1.05) / 50) * 50;
+export function buyOut(g: GameState, id: string) {
+  atHome(g);
+  const c = getCar(g, id) ?? refuse('No such car.'), o = c.coOwner ?? refuse('You own all of it.'), f = g.people.find((x) => x.id === o.person);
+  pay(g, 'Car purchase', buyoutPrice(c), `Bought back ${Math.round(o.share * 100)}% of the ${model(c).short}`, { car: id }); delete c.coOwner;
+  if (f) f.rel = clamp(f.rel - 3);
+}
 export const quickOffer = (c: Car) => Math.round((carValue(c) * 0.8) / 50) * 50;
 export function removeCar(g: GameState, id: string) {
   g.cars = g.cars.filter((c) => c.id !== id);
@@ -210,6 +236,11 @@ export function finishRepair(g: GameState, c: Car, k: CompKey, method: Method) {
   }
   if (method !== 'pro' && (k === 'suspension' || k === 'steering') && hasTool(g, 'align')) x.cond = x.known = Math.min(100, x.cond + 4);
   x.known = clamp(x.known, 5, 100);
+  const shell = c.comps.chassis;
+  if (method !== 'pro' && (k === 'suspension' || k === 'steering') && shell.known - shell.cond > 7) {
+    shell.known = shell.cond; shell.err = 4;
+    mail(g, 'Garage', 'Something behind the control arm', `With everything off you could finally see the mount. The chassis is at about ${Math.round(shell.cond)}, not what you thought. Better here than on a stage.`, 'bad');
+  }
   if (k === 'chassis') {
     const before = c.twist;
     if (method === 'pro') c.twist = Math.min(c.twist, int(g, 0, 4));

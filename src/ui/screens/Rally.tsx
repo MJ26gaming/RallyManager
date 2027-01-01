@@ -30,12 +30,12 @@ function Before({ g }: { g: GameState }) {
     const next = g.entries.find((x) => x.status === 'entered') ?? g.entries.find(live);
     return (
       <>
-        <div className="head"><div><h1>Rally weekend</h1><p>{next ? `${eventOf(next).name} starts ${fmtDay(next.start)}. This screen takes over on departure day, ${fmtDay(next.depart)}.` : 'Enter a rally and this screen takes over on departure day.'}</p></div>{!next && <button type="button" className="go" onClick={() => go('map')}>Find an event</button>}</div>
+        <div className="head"><div><h1>Rally weekend</h1><p>{next ? `${eventOf(g, next).name} starts ${fmtDay(next.start)}. This screen takes over on departure day, ${fmtDay(next.depart)}.` : 'Enter a rally and this screen takes over on departure day.'}</p></div>{!next && <button type="button" className="go" onClick={() => go('map')}>Find an event</button>}</div>
         <Panel title="Past events"><Reports g={g} /></Panel>
       </>
     );
   }
-  const ev = eventOf(e), bad = R.startProblems(g, e), noLeave = leaveDays(g, e) > 0 && e.pto !== 'approved', x = estimate(g, e);
+  const ev = eventOf(g, e), bad = R.startProblems(g, e), noLeave = leaveDays(g, e) > 0 && e.pto !== 'approved', x = estimate(g, e);
   return (
     <>
       <div className="head"><div><h1>{ev.name}</h1><p>Departure day, {fmtDay(g.day)}{e.afterWork ? ', after work' : ''}. {num(x.check.miles)} miles to {ev.town}, {ev.state}.</p></div></div>
@@ -46,7 +46,7 @@ function Before({ g }: { g: GameState }) {
         {!e.codriver && <p className="note bad">You have no co-driver. A stand-in from the organizers costs {money(K.standInCodriver)} and has never sat with you.</p>}
         <p>Co-driver {personOf(g, e.codriver)?.name ?? 'missing'}. Crew {e.crew.length ? e.crew.map((i) => personOf(g, i)!.name).join(', ') : 'none'}. You expect to spend {money(x.cash)} more on this trip.</p>
         <div className="row">
-          <button type="button" className="go" disabled={bad.length > 0} onClick={() => act((s) => startWeekend(s, s.entries.find((y) => y.id === e.id)!))}>{noLeave ? 'Go anyway' : 'Load the trailer'}</button>
+          <button type="button" className="go" disabled={bad.length > 0} onClick={() => act((s) => startWeekend(s, s.entries.find((y) => y.id === e.id)!))}>{noLeave ? 'Go anyway' : e.rental || e.transport === 'car' ? 'Leave for the rally' : e.transport === 'plated' ? 'Pack the back seat' : 'Load the trailer'}</button>
           {bad.length > 0 && <button type="button" onClick={() => go('garage')}>Open garage</button>}
           {sure ? <><button type="button" className="danger" onClick={() => { act((s) => withdraw(s, s.entries.find((y) => y.id === e.id)!)); toast('Withdrawn'); }}>Stay home and lose the entry fee</button><button type="button" className="quiet" onClick={() => setSure(false)}>Cancel</button></> : <button type="button" className="quiet" onClick={() => setSure(true)}>Withdraw</button>}
         </div>
@@ -59,7 +59,7 @@ const STEPS = ['loadout', 'tech', 'recce', 'loop'] as const;
 function Live({ g }: { g: GameState }) {
   // On a narrow screen the result of a button press is above it, so go back up to read it.
   useEffect(() => { if (innerWidth <= 860) scrollTo(0, 0); }, [g.rally!.phase, g.rally!.next]);
-  const r = g.rally!, e = R.entryOf(g), ev = eventOf(e), c = car(g, e.car)!, racing = !STEPS.slice(0, 3).includes(r.phase as 'loadout'), i = STEPS.indexOf(r.phase as 'loop'), myPos = r.results.length && !r.out ? R.standings(g, weekendClass(g)).findIndex((x) => x.you) + 1 : 0;
+  const r = g.rally!, e = R.entryOf(g), ev = eventOf(g, e), c = car(g, e.car)!, racing = !STEPS.slice(0, 3).includes(r.phase as 'loadout'), i = STEPS.indexOf(r.phase as 'loop'), myPos = r.results.length && !r.out ? R.standings(g, weekendClass(g)).findIndex((x) => x.you) + 1 : 0;
   return (
     <>
       <div className="head live"><div><h1>{ev.name}</h1><p className="keep">{fmtSpan(e.start, e.end)}, {ev.town}, {ev.state}. {e.level === 'national' ? 'National' : 'Regional'} entry, {CLASS_NAME[weekendClass(g)]}, with {r.codriver.name || 'nobody in the right seat'}.</p></div>{racing ? r.phase !== 'finish' && <Retire /> : <small>Step {i + 1} of 3 before the first stage</small>}</div>
@@ -84,7 +84,7 @@ function Retire() {
   return s ? <div className="row"><button type="button" className="danger" onClick={() => act(R.retire)}>Yes, retire from the rally</button><button type="button" className="quiet" onClick={() => setS(false)}>Keep going</button></div> : <button type="button" className="quiet" onClick={() => setS(true)}>Retire</button>;
 }
 function Ladder({ g }: { g: GameState }) {
-  const r = g.rally!, ev = eventOf(R.entryOf(g)), out: React.ReactNode[] = [];
+  const r = g.rally!, ev = eventOf(g, R.entryOf(g)), out: React.ReactNode[] = [];
   r.stages.forEach((s, i) => {
     if (i && r.stages[i - 1].loop !== s.loop) { const n = r.stages[i - 1].loop; out.push(<li key={`s${n}`} className={`svc ${r.next > i || (r.next === i && r.phase !== 'service') ? 'past' : ''}`}><span>Service {n + 1}</span><span>{ev.services[n]} min</span></li>); }
     const x = r.results[i];
@@ -119,7 +119,7 @@ function Tech({ g }: { g: GameState }) {
   const r = g.rally!, must = r.mustFix ?? [], soft = pleadable(g), to = openUp[weekendClass(g)], left = nightHours(r), e = R.entryOf(g), up = to && must.some((id) => FAULT[id].kind === 'class' && FAULT[id].cls && !FAULT[id].cls!.includes(to));
   const home = <button type="button" onClick={() => act((s) => R.retire(s))}>Go home</button>;
   return (
-    <Panel title="Scrutineering" side={<small>{strictWord(strictness(e))}</small>}>
+    <Panel title="Scrutineering" side={<small>{strictWord(strictness(g, e))}</small>}>
       {r.log.filter((l) => l.h === 'Scrutineering').map((l, i) => <p key={i} className={l.tone === 'bad' ? 'note board' : ''}>{l.t}</p>)}
       {must.length > 0 && <>
         <p>No sticker until these are right. You have about {num(left, 1)} hours of work left tonight{r.crew.length ? ', counting your crew' : ''}.</p>
@@ -151,7 +151,7 @@ function setWords(g: GameState) {
   return `${Math.abs(p).toFixed(1)}% ${p < 0 ? 'quicker' : 'slower'} on these stages, if the forecast holds, with ${Math.abs(w)}% ${w < 0 ? 'less' : 'more'} suspension and axle wear and ${w < 0 ? 'fewer' : 'more'} punctures.`;
 }
 function LoopSetup({ g }: { g: GameState }) {
-  const r = g.rally!, loop = R.loopOf(r), st = R.loopStages(r), pool = R.takenTires(g).filter((t) => t.status === 'ok').sort((a, b) => a.kind.localeCompare(b.kind) || b.tread - a.tread), miles = st.reduce((s, x) => s + x.miles, 0), winter = eventOf(R.entryOf(g)).surface.snow > 0.5;
+  const r = g.rally!, loop = R.loopOf(r), st = R.loopStages(r), pool = R.takenTires(g).filter((t) => t.status === 'ok').sort((a, b) => a.kind.localeCompare(b.kind) || b.tread - a.tread), miles = st.reduce((s, x) => s + x.miles, 0), winter = eventOf(g, R.entryOf(g)).surface.snow > 0.5;
   return (
     <>{r.why && <StageCard g={g} />}<Panel title={`Loop ${loop + 1}: SS${st[0].n} to SS${st[st.length - 1].n}, ${num(miles, 1)} miles`}>
       <Forecast g={g} loops={[loop]} />

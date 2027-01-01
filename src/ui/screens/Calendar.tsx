@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { EVENTS, EVENT_BY_ID } from '../../data/events';
 import { country } from '../../sim/core';
+import { calledOff, eventsIn } from '../../sim/editions';
 import { dayFrom, eventDates, fmtDay, fmtSpan, holidayOn, isWeekend, isWorkday, MONTHS, ymd } from '../../sim/dates';
 import { deadlines, estimate, eventOf, live } from '../../sim/plan';
 import { go, set, useGame, useUi } from '../store';
@@ -31,13 +31,13 @@ export function CalendarScreen() {
                 {hol && <span className="soft">{hol}</span>}
                 {g.entries.filter((e) => (live(e) || e.status === 'done') && d >= e.depart && d <= e.back).map((e) => {
                   const comp = d >= e.start && d <= e.end, work = isWorkday(d, c) && !(d === e.depart && e.afterWork);
-                  return <button key={e.id} type="button" className={`tag ${comp ? 'race' : work ? 'pto' : 'trip'}`} title={`${eventOf(e).name}${work ? ', needs time off' : ''}`} onClick={() => { const r = g.reports.find((x) => x.entry === e.id); if (r) set({ report: r.id }); else set({ plan: e.id }); }}>{comp ? eventOf(e).name : d === e.depart ? (e.afterWork ? 'Leave after work' : 'Leave') : d === e.back ? 'Drive home' : d < e.start ? 'Travel, recce' : 'Travel'}</button>;
+                  return <button key={e.id} type="button" className={`tag ${comp ? 'race' : work ? 'pto' : 'trip'}`} title={`${eventOf(g, e).name}${work ? ', needs time off' : ''}`} onClick={() => { const r = g.reports.find((x) => x.entry === e.id); if (r) set({ report: r.id }); else set({ plan: e.id }); }}>{comp ? eventOf(g, e).name : d === e.depart ? (e.afterWork ? 'Leave after work' : 'Leave') : d === e.back ? 'Drive home' : d < e.start ? 'Travel, recce' : 'Travel'}</button>;
                 })}
-                {plans.filter((e) => e.status === 'planned').flatMap((e) => { const dl = deadlines(eventOf(e), e.start); return [[dl.open, 'entries open'], [dl.late, 'late fee starts'], [dl.close, 'entries close']].filter((x) => x[0] === d).map((x) => <button key={`${e.id}${x[1]}`} type="button" className="tag due" onClick={() => set({ plan: e.id })}>{eventOf(e).name}: {x[1]}</button>); })}
+                {plans.filter((e) => e.status === 'planned').flatMap((e) => { const dl = deadlines(eventOf(g, e), e.start); return [[dl.open, 'entries open'], [dl.late, 'late fee starts'], [dl.close, 'entries close']].filter((x) => x[0] === d).map((x) => <button key={`${e.id}${x[1]}`} type="button" className="tag due" onClick={() => set({ plan: e.id })}>{eventOf(g, e).name}: {x[1]}</button>); })}
                 {g.training.filter((t) => d >= t.start - t.lead && d <= t.end).map((t) => <span key={t.id} className="tag train">{t.kind === 'rallycross' ? 'Rallycross' : t.kind === 'test' ? 'Test day' : t.kind === 'sprint' ? 'Rallysprint' : t.kind === 'volunteer' ? 'Volunteering' : 'Rally school'}</span>)}
                 {g.tasks.filter((t) => t.ready === d && d > g.day).map((t) => <span key={t.id} className="soft">Parts arrive</span>)}
                 {g.shop.filter((s) => s.done === d).map((s) => <span key={s.id} className="soft">Car back from shop</span>)}
-                {show === 'all' && inM && [y].flatMap((yr) => EVENTS.map((e) => ({ e, w: eventDates(e, yr) }))).filter(({ e, w }) => w.start === d && !g.entries.some((x) => x.event === e.id && x.season === y && (live(x) || x.status === 'done'))).map(({ e, w }) => <button key={e.id} type="button" className="tag avail" title={`${e.name}, ${fmtSpan(w.start, w.end)}`} onClick={() => go('map', { event: e.id })}>{e.name}</button>)}
+                {show === 'all' && inM && [y].flatMap((yr) => eventsIn(g, yr).filter((e) => !calledOff(g, e.id, yr)).map((e) => ({ e, w: eventDates(e, yr) }))).filter(({ e, w }) => w.start === d && !g.entries.some((x) => x.event === e.id && x.season === y && (live(x) || x.status === 'done'))).map(({ e, w }) => <button key={e.id} type="button" className="tag avail" title={`${e.name}, ${fmtSpan(w.start, w.end)}`} onClick={() => go('map', { event: e.id })}>{e.name}</button>)}
               </div>);
           })}
         </div>
@@ -45,9 +45,9 @@ export function CalendarScreen() {
       </Panel>
       <div className="cols c32">
         <div className="stack" id="trip">
-          {sel ? <Panel key={sel.id} title={`${EVENT_BY_ID[sel.event].name}, ${fmtSpan(sel.start, sel.end)}`} side={<small>{sel.start - g.day} days away</small>}><TripEditor g={g} e={sel} /></Panel> : <Panel title="No trips planned"><Empty>Pick a rally on the event map and add it to your plan.</Empty><div><button type="button" className="go" onClick={() => go('map')}>Open event map</button></div></Panel>}
+          {sel ? <Panel key={sel.id} title={`${eventOf(g, sel).name}, ${fmtSpan(sel.start, sel.end)}`} side={<small>{sel.start - g.day} days away</small>}><TripEditor g={g} e={sel} /></Panel> : <Panel title="No trips planned"><Empty>Pick a rally on the event map and add it to your plan.</Empty><div><button type="button" className="go" onClick={() => go('map')}>Open event map</button></div></Panel>}
           <Panel title="Planned trips" fold="c-trips" hint={plans.length}>
-            {plans.length ? <div className="scroll"><table><thead><tr><th>Event</th><th className="hm">Status</th><th>Leave</th><th className="hm">Home</th><th className="r hm">PTO</th><th className="r">Still to spend</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e); return <tr key={e.id} className={e === sel ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { set({ plan: e.id }); jump('trip'); }}>{eventOf(e).name}</button></td><td className="hm">{e.status === 'entered' ? 'Entered' : e.status === 'active' ? 'Under way' : 'Planned'}</td><td className="nowrap">{fmtDay(e.depart)}</td><td className="nowrap hm">{fmtDay(e.back)}</td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td></tr>; })}</tbody></table></div> : <Empty>Nothing planned.</Empty>}
+            {plans.length ? <div className="scroll"><table><thead><tr><th>Event</th><th className="hm">Status</th><th>Leave</th><th className="hm">Home</th><th className="r hm">PTO</th><th className="r">Still to spend</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e); return <tr key={e.id} className={e === sel ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { set({ plan: e.id }); jump('trip'); }}>{eventOf(g, e).name}</button></td><td className="hm">{e.status === 'entered' ? 'Entered' : e.status === 'active' ? 'Under way' : 'Planned'}</td><td className="nowrap">{fmtDay(e.depart)}</td><td className="nowrap hm">{fmtDay(e.back)}</td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td></tr>; })}</tbody></table></div> : <Empty>Nothing planned.</Empty>}
           </Panel>
         </div>
         <div className="stack">{sel && <Panel title="Expected cost" fold="c-cost" hint={money(estimate(g, sel).total)}><CostTable g={g} e={sel} /></Panel>}<WorkList fold /></div>

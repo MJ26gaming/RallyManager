@@ -1,7 +1,10 @@
 import { pack, type MediaKind } from '../data/media';
 import { bookMedia } from '../sim/media';
 import { strictness, strictWord } from '../sim/tech';
+import { offWhy, settleDay, unsettled } from '../sim/editions';
 import { nationalWeekend } from '../sim/tires';
+import { carTrip, haulMate, host, lodgingBlock, transportBlock } from '../sim/travel';
+import { PassportNote, RentalPanel } from './Rental';
 import { hasBunk, lender } from '../sim/towing';
 import { boss, dayRate } from '../sim/core';
 import { CHAMP_BY_ID, champOf, pointsFor } from '../data/championships';
@@ -10,7 +13,7 @@ import { EVENTS, type RallyEvent } from '../data/events';
 import { K, LODGING, TRANSPORT, type Lodging, type Transport } from '../data/constants';
 import { car, country } from '../sim/core';
 import { fmtDay, fmtSpan, isWorkday, yearOf } from '../sim/dates';
-import { askPto, borrowsLeft, changeTrip, counted, deadlines, entryFee, estimate, eventOf, finishes, needsRestrictor, ptoBy, ptoHeld, ptoOdds, refundNow, register, restricted, route, setLevel, setupCost, withdraw } from '../sim/plan';
+import { askPto, borrowsLeft, changeTrip, counted, deadlines, entryFee, estimate, eventOf, live, finishes, needsRestrictor, ptoBy, ptoHeld, ptoOdds, refundNow, register, restricted, route, setLevel, setupCost, withdraw } from '../sim/plan';
 import { personOf } from '../sim/people';
 import { model } from '../sim/vehicles';
 import type { Entry, GameState } from '../sim/types';
@@ -34,15 +37,17 @@ export function CostTable({ g, e }: { g: GameState; e: Entry }) {
 }
 /** Everything about one trip: dates, transport, lodging, time off and registration. */
 export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
-  const ev = eventOf(e), x = estimate(g, e), c = x.check, dl = deadlines(ev, e.start), home = country(g), mine = car(g, e.car) ?? car(g);
+  const ev = eventOf(g, e), x = estimate(g, e), c = x.check, dl = deadlines(ev, e.start), home = country(g), mine = car(g, e.car) ?? car(g);
   const ch = (p: Parameters<typeof changeTrip>[2]) => act((s) => changeTrip(s, s.entries.find((y) => y.id === e.id)!, p));
   const on = (f: (s: GameState, y: Entry) => void) => act((s) => f(s, s.entries.find((y) => y.id === e.id)!));
   const [promo, setPromo] = useState(false), [sure, setSure] = useState(false);
-  const canPromo = nationalWeekend(e) && g.promoYear !== yearOf(e.start);
+  const mate = haulMate(g, e, ev), pal = host(g, ev);
+  const canPromo = nationalWeekend(g, e) && g.promoYear !== yearOf(e.start);
   const have = ptoBy(g, e.depart) - ptoHeld(g, e.id), short = x.ptoDays - have;
   const departs = Array.from({ length: 7 }, (_, i) => e.start - 1 - i).filter((d) => d >= g.day).reverse();
   return (
     <div className="stack">
+      <Unsettled g={g} e={e} />
       {ev.national && e.status === 'planned' && <div><small>Entry</small><br /><Seg label="Entry level" value={e.level} options={[{ id: 'regional', label: `Regional, ${ev.regional.miles} mi` }, { id: 'national', label: `National, ${ev.national.miles} mi` }]} onChange={(v) => on((s, y) => setLevel(s, y, v))} /></div>}
       <div className="fields">
         <label className="f">Leave
@@ -54,13 +59,14 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           <select value={e.back} onChange={(v) => ch({ back: Number(v.target.value) })}>{Array.from({ length: 6 }, (_, i) => e.end + i).map((d) => <option key={d} value={d}>{fmtDay(d)}{d === e.end ? ', drive after the finish' : ''}</option>)}</select>
         </label>
         <label className="f">Transport
-          <select value={e.transport} onChange={(v) => ch({ transport: v.target.value as Transport })}>{(Object.keys(TRANSPORT) as Transport[]).map((t) => <option key={t} value={t} disabled={(t === 'owned' && !g.rig) || (t === 'borrowed' && e.transport !== 'borrowed' && borrowsLeft(g, e.id) <= 0)}>{t === 'borrowed' ? `Borrow from your ${lender(g).who}` : TRANSPORT[t].name}</option>)}</select>
+          <select value={e.transport} onChange={(v) => ch({ transport: v.target.value as Transport })}>{(Object.keys(TRANSPORT) as Transport[]).map((t) => { const no = t === e.transport ? undefined : transportBlock(g, e, ev, t); return (t === 'car') !== !!e.rental ? null : <option key={t} value={t} title={no} disabled={!!no || (t === 'borrowed' && e.transport !== 'borrowed' && borrowsLeft(g, e.id) <= 0)}>{t === 'borrowed' ? `Borrow from your ${lender(g).who}` : t === 'shared' && mate ? `Share a trailer with ${mate.name}` : TRANSPORT[t].name}</option>; })}</select>
         </label>
         <label className="f">Lodging
-          <select value={e.lodging} onChange={(v) => ch({ lodging: v.target.value as Lodging })}>{(Object.keys(LODGING) as Lodging[]).map((t) => <option key={t} value={t}>{t === 'truck' && hasBunk(g, e) ? 'Bunk in your rig' : LODGING[t].name}</option>)}</select>
+          <select value={e.lodging} onChange={(v) => ch({ lodging: v.target.value as Lodging })}>{(Object.keys(LODGING) as Lodging[]).map((t) => <option key={t} value={t} title={t === e.lodging ? undefined : lodgingBlock(g, e, ev, t)} disabled={t !== e.lodging && !!lodgingBlock(g, e, ev, t)}>{t === 'truck' && hasBunk(g, e) ? 'Bunk in your rig' : t === 'friends' && pal ? `Stay with ${pal.name}` : LODGING[t].name}</option>)}</select>
         </label>
       </div>
-      <p>{num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way with {c.drivers === 1 ? 'you driving all of it' : `${c.drivers} drivers`}. {c.impossible ? <b className="neg">You cannot get there in time.</b> : c.late ? <b className="neg">You will miss part of recce.</b> : c.slack < 2 ? <b className="amb">You arrive just before recce.</b> : 'You arrive rested enough for recce.'} {c.backImpossible ? <b className="neg">You cannot be home by then.</b> : c.backTight ? <b className="neg">The drive home runs through the night.</b> : ''} {TRANSPORT[e.transport].note}. {LODGING[e.lodging].note}.</p>
+      <p>{num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way{carTrip(g, ev).fly && (e.transport === 'car' || e.transport === 'hauler') ? ' by air' : ''} with {c.drivers === 1 ? 'you driving all of it' : `${c.drivers} drivers`}. {c.impossible ? <b className="neg">You cannot get there in time.</b> : c.late ? <b className="neg">You will miss part of recce.</b> : c.slack < 2 ? <b className="amb">You arrive just before recce.</b> : 'You arrive rested enough for recce.'} {c.backImpossible ? <b className="neg">You cannot be home by then.</b> : c.backTight ? <b className="neg">The drive home runs through the night.</b> : ''} {TRANSPORT[e.transport].note}. {LODGING[e.lodging].note}.</p>
+      <PassportNote g={g} e={e} />
       <div className="row sb note">
         {boss(g) ? <div><b>Nobody to ask</b><br /><small>Each workday away costs you about {money(dayRate(g))} in lost work, and customers notice a locked door.</small></div> : <div><b>{x.ptoDays ? days(x.ptoDays) : 'No'} PTO</b>{x.workdays > 0 && <>. {ptoWord(e)}{e.pto === 'none' || e.pto === 'denied' ? `, ${Math.round(ptoOdds(g, e) * 100)}% likely if you ask today` : ''}</>}<br /><small className={short > 0 ? 'neg' : ''}>{short > 0 ? `About ${num(short, 1)} days more than you will have by then. Those would be unpaid.` : `You will have about ${num(have, 1)} days free by then.`}</small></div>}
         {x.workdays > 0 && (e.pto === 'none' || e.pto === 'denied') && <button type="button" onClick={() => on(askPto)}>{e.pto === 'denied' ? 'Ask again' : 'Request time off'}</button>}
@@ -69,20 +75,21 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
         <span>Co-driver: <b>{personOf(g, e.codriver)?.name ?? 'None yet'}</b>. Crew: <b>{e.crew.length ? e.crew.map((i) => personOf(g, i)!.name).join(', ') : 'None'}</b></span>
         <button type="button" onClick={() => go('team', { plan: e.id })}>Ask people</button>
       </div>
-      {g.cars.length > 1 && <label className="f">Car<select value={e.car ?? ''} onChange={(v) => ch({ car: v.target.value })}>{g.cars.map((k) => <option key={k.id} value={k.id}>{k.year} {model(k).name}</option>)}</select></label>}
+      <RentalPanel g={g} e={e} />
+      {!e.rental && g.cars.length > 1 && <label className="f">Car<select value={e.car ?? ''} onChange={(v) => ch({ car: v.target.value })}>{g.cars.map((k) => <option key={k.id} value={k.id}>{k.year} {model(k).name}</option>)}</select></label>}
       {e.status === 'planned' ? (
         <div className="tight">
-          <p>{g.day < dl.open ? `Entries open ${fmtDay(dl.open)}.` : g.day < dl.late ? `Early entry until ${fmtDay(dl.late - 1)}. Entries close ${fmtDay(dl.close)}.` : `Late fees apply. Entries close ${fmtDay(dl.close)}.`} {mine ? `You would run in ${CLASS_NAME[model(mine).cls]}.` : 'You need a car before you can enter.'}</p>
+          <p>{g.day < dl.open ? `Entries open ${fmtDay(dl.open)}.` : g.day < dl.late ? `Early entry until ${fmtDay(dl.late - 1)}. Entries close ${fmtDay(dl.close)}.` : `Late fees apply. Entries close ${fmtDay(dl.close)}.`} {mine ? `You would run in ${CLASS_NAME[model(mine).cls]}.` : 'You need a car before you can enter. Buy one or rent one.'}</p>
           {mine && needsRestrictor(g, mine, ev) && <p className="note">You have {counted(g)} of the four finishes that lift your restricted status. Until then SRU wants a 30 mm restrictor on this car, which costs about 2% in pace.</p>}
           {e.level === 'national' && finishes(g) === 0 && restricted(g) && <p className="note">SRU will take a first-timer at a national. It is a long, expensive weekend to learn on.</p>}
-          {canPromo && <label className="check"><input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} /><span>Register for the Crossroads Racing tire contingency this season. Free. <small>Up to three free tires for a class podium on their tires at SRU national weekends.</small></span></label>}
+          {canPromo && !e.rental && <label className="check"><input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} /><span>Register for the Crossroads Racing tire contingency this season. Free. <small>Up to three free tires for a class podium on their tires at SRU national weekends.</small></span></label>}
           <div className="row">
             <button type="button" className="go" disabled={g.day < dl.open || !mine} onClick={() => { if (act((s) => { register(s, s.entries.find((y) => y.id === e.id)!, promo); return true; })) toast(`Entry sent: ${ev.name}`); }}>Enter for {money(entryFee(g, ev, e.level, e.start) + setupCost(g, ev, e))}</button>
             <button type="button" onClick={() => on((s, y) => withdraw(s, y))}>Remove from plan</button>
           </div>
         </div>
       ) : e.status === 'entered' ? (
-        <div className="row sb"><span><b className="pos">Entered.</b> {money(e.fee)} paid{g.promoYear === yearOf(e.start) && nationalWeekend(e) ? ', Crossroads contingency registered' : ''}.</span>
+        <div className="row sb"><span><b className="pos">Entered.</b> {money(e.fee)} paid{g.promoYear === yearOf(e.start) && nationalWeekend(g, e) ? ', Crossroads contingency registered' : ''}.</span>
           {sure ? <span className="row"><button type="button" className="danger" onClick={() => { on((s, y) => withdraw(s, y)); setSure(false); }}>Withdraw, {money(refundNow(g, e))} back</button><button type="button" className="quiet" onClick={() => setSure(false)}>Keep entry</button></span> : <button type="button" className="quiet" onClick={() => setSure(true)}>Withdraw</button>}
         </div>
       ) : null}
@@ -99,13 +106,19 @@ function Media({ g, e, book }: { g: GameState; e: Entry; book: (k: MediaKind | n
     </div>
   );
 }
-export function EventFacts({ ev, level, start, end }: { ev: RallyEvent; level: 'regional' | 'national'; start: number; end: number }) {
-  const r = route(ev, level), est = (k: RallyEvent['est'][number]) => (ev.est.includes(k) ? '*' : '');
+export function Unsettled({ g, e }: { g: GameState; e: Entry }) {
+  const ev = eventOf(g, e); if (!live(e) || !unsettled(g, ev, e.season)) return null;
+  return <p className="note board">This rally is still waiting on permits. You will know by {fmtDay(settleDay(ev, e.season))}. If it is called off, your entry fee comes back in full.</p>;
+}
+export function EventFacts({ g, ev, level, start, end }: { g: GameState; ev: RallyEvent; level: 'regional' | 'national'; start: number; end: number }) {
+  const r = route(ev, level), est = (k: RallyEvent['est'][number]) => (ev.est.includes(k) ? '*' : ''), why = offWhy(g, ev.id, yearOf(start)), champ = champOf(ev, level);
   return (
     <div className="tight">
       <p>{ev.blurb}</p>
+      {ev.notes?.map((n) => <p key={n} className="note board">{n}</p>)}
       <table><tbody>
-        <tr><td>Inspectors</td><td className="r">{strictWord(strictness({ event: ev.id, level }))}</td></tr>
+        <tr><td>Status</td><td className="r">{why ?? (unsettled(g, ev, yearOf(start)) ? `Waiting on permits, known by ${fmtDay(settleDay(ev, yearOf(start)))}` : end < g.day ? 'Run' : 'Confirmed')}</td></tr>
+        <tr><td>Inspectors</td><td className="r">{strictWord(strictness(g, { event: ev.id, level, season: yearOf(start) }))}</td></tr>
         <tr><td>Dates</td><td className="r">{fmtSpan(start, end)}, {yearOf(start)}{yearOf(start) > 2027 || ev.est.includes('date') ? '*' : ''}</td></tr>
         <tr><td>Stages</td><td className="r">{r.stages}{est('stages')} over {r.days} day{r.days > 1 ? 's' : ''}, {r.miles} mi{est('miles')}{level === 'national' ? est('national') : ''}</td></tr>
         <tr><td>Transit</td><td className="r">{ev.transit} mi{est('transit')}</td></tr>
@@ -113,8 +126,8 @@ export function EventFacts({ ev, level, start, end }: { ev: RallyEvent; level: '
         <tr><td>Surface</td><td className="r">{surfaceText(ev)}</td></tr>
         <tr><td>Roughness</td><td className="r">{ev.rough <= 3 ? 'Smooth' : ev.rough <= 5 ? 'Average' : ev.rough <= 6 ? 'Rough' : 'Very rough'}*</td></tr>
         <tr><td>Service</td><td className="r">{ev.services.join(', ')} min{est('services')}</td></tr>
-        <tr><td>Entry fee</td><td className="r">{ev.country === 'CA' ? 'C$' : '$'}{num(r.fee)}{est('fee')}, late {ev.country === 'CA' ? 'C$' : '$'}{num(r.late)}{est('late')}</td></tr>
-        <tr><td>Counts toward</td><td className="r">{CHAMP_BY_ID[champOf(ev, level)].short}, {pointsFor(ev, level, 1)} points for a win{CHAMP_BY_ID[champOf(ev, level)].est ? '*' : ''}</td></tr>
+        <tr><td>Entry fee</td><td className="r">{ev.country === 'CA' ? 'C$' : '$'}{num(r.fee)}{est('fee')}{r.late > r.fee && <>, late {ev.country === 'CA' ? 'C$' : '$'}{num(r.late)}{est('late')}</>}</td></tr>
+        <tr><td>Counts toward</td><td className="r">{champ ? `${CHAMP_BY_ID[champ].short}, ${pointsFor(ev, level, 1)} points for a win${CHAMP_BY_ID[champ].est ? '*' : ''}` : 'Nothing. It is for fun'}</td></tr>
         <tr><td>Typical field</td><td className="r">About {ev.field}{est('field')}</td></tr>
       </tbody></table>
       <small>* Estimated for the game. This rally is fictional, and its other figures are modelled on real regulations. {ev.country === 'CA' ? `Converted at ${K.cadPerUsd} Canadian dollars.` : ''}</small>

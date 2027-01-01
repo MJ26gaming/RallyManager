@@ -29,6 +29,7 @@ The rallies and schools in the game are fictional. Their dates, routes, fees and
 | Rallye des Érables | `beauce` | Rallye Beauce-Appalaches | <https://carsrally.ca/crc-info/event-calendar/> |
 | Slash Pile Rally | `pfr` | Pacific Forest Rally | <https://carsrally.ca/crc-info/event-calendar/> |
 | Wet Fern Rally | `tourdeforest` | Tour de Forest Rally | <https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states> |
+| Old Friends Rallysprint | `mnrs` | Mike Nagle RallySprint | <https://www.americanrallyassociation.org/mike-nagle-rally>, with fees, stages and deadlines from the 2026 supplemental regulations and bulletins on its [notice board](http://webapp.sportity.com/channel/MNRS2026) |
 | Copper Gale Rally | `lspr` | Lake Superior Performance Rally | <https://www.americanrallyassociation.org/_files/ugd/247ab7_0158bbcdf08f4f6ba4ae7ccc67155a41.pdf> |
 | Rallye des Caps | `charlevoix` | Rallye de Charlevoix | <https://carsrally.ca/crc-info/event-calendar/> |
 | Prove It Rally | `showme` | Show-Me Rally | <https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states> |
@@ -91,13 +92,35 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | Checking the light bar before night stages | [Frog Racing](https://sites.google.com/site/lefrogracing/tech/rally-service-crew) |
 | Hot brakes, failed scrutineering and finishing just ahead of sweep on a first rally | [DirtFish](https://dirtfish.com/?p=32099) |
 
+## How rallies change
+
+| In the game | Source |
+|---|---|
+| The rallysprint: one 9.68 mile road run four times, a $600 entry with no late rate, $200 kept after two weeks out, nothing back in the last week, service for 45 minutes at half distance | 2026 Mike Nagle RallySprint supplemental regulations and Bulletin 1. The real event scores in a California series that is not in the game, so here it pays no points |
+| Rallies called off 13 days out when too few teams enter, with the whole fee refunded | The same regulations, 4.2 and 4.5: at least 20 entries by October 26 for a November 8 event |
+| Running the usual road in reverse some years | The same regulations. The 2026 event reversed the road used before |
+| Wet Fern Rally: 35 miles in four stages and a field of 44 | [ARA on the 2025 Tour de Forest](https://www.americanrallyassociation.org/post/huge-field-set-to-take-on-tour-de-forest-rally): 34.6 miles, four stages, 44 cars |
+
+Everything else about how events vary is an estimate: how far lengths, fees and dates move, how often permits fail, snow does not come or a road washes out, how often organizers take a year off, and how often a rally gains or loses its national round.
+
+## Renting, travel and paperwork
+
+| In the game | Source |
+|---|---|
+| A small hatchback from a rental team: $9,000 for a regional, $12,500 for a national, with car transport, tires, fuel and mechanics included and the entry fee not | [Pura Vida Rally](https://puravidarally.com/rally-cars-for-rent/), for a Fiesta ST. The page shows a second, unexplained figure beside each price |
+| $5,000 deposit, half the rent up front, damage paid by the driver, and a school course or rally experience first | The same page. It asks for a deposit of at least $5,000 |
+| A prepared AWD car for $15,000 to $19,500 | The same page lists its AWD car at $15,000 for a regional. [Argonaut Motor Club](https://argonautmotorclub.com/rally-rentals) starts a WRX STI at $19,500 |
+| A US passport costs $165, or $225 expedited. Four to six weeks routine or two to three expedited, plus up to two weeks in the mail each way | [US State Department fees](https://travel.state.gov/content/travel/en/passports/how-apply/fees.html), [processing times](https://www.travel.state.gov/content/travel/en/passports/need-passport/apply-in-person.html), both read as search summaries |
+
+Damage limits, the experience asked for the AWD car, a competitor's spare car, transporters, houses, tolls, loans, Canadian passport fees and fire cancellations are estimates.
+
 ## Builds
 
 | In the game | Source |
 |---|---|
 | Limited cars may take an engine from the same model range, free cams, any gearbox and a limited-slip diff. Anything further runs in Open | RTR 4.4.15, 4.4.17, 4.6.10 and 4.6.11 |
 | Naturally Aspirated 4WD is an open class, so a bigger engine without a turbo stays in it | RTR 4.1 and 4.3 |
-| Mustangs, Neons, a Camaro, a Geo Metro, a Colorado pickup, 240SXs, Volvo 940s and a V8 Chevrolet Sonic in the field | The same 2026 results as the entry lists. The Crown Victoria and the Outback were not in them |
+| Mustangs, Neons, a Camaro, a Geo Metro, a Colorado pickup, 240SXs, Volvo 940s and a V8 Chevrolet Sonic in the field | The same 2026 results as the entry lists. The Crown Victoria, the Outback, the Integra and the Mazda2 were not in them |
 | A V8 in a small hatchback is a real thing people rally | [LSX Magazine](https://www.lsxmag.com/?p=1052215), [Car Throttle](https://carthrottle.com/news/ls-v8-chevrolet-sonic-brilliant-rally-madness?page=0) |
 | A 1988 Mustang among the unusual cars at a national rally | [DirtFish](https://dirtfish.com/rally/ara/the-unique-cars-that-turned-up-for-aras-show-me-rally/) |
 | A first build costs roughly $10,000 to $20,000 | [Flow Racers](https://flowracers.com/blog/cost-to-build-a-rally-car/), [NASA Rally Sport](https://nasarallysport.com/main/node/791) |

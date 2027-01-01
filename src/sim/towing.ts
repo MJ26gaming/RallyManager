@@ -50,10 +50,10 @@ export function serviceRig(g: GameState) {
 export function wearRig(g: GameState, miles: number, extra = 0) { const t = tow(g); if (t) g.tow = { ...t, cond: clamp(t.cond - (miles / 1000) * 2.6 - extra, 5, 100) }; }
 
 /* ---------- How each way of towing behaves ---------- */
-export function towMpg(g: GameState, t: Transport) { const r = tow(g); return t === 'owned' && r ? Math.round(truckOf(r).mpg * trailerOf(r).mpg * 10) / 10 : t === 'owned' ? K.towMpg.owned : K.towMpg[t]; }
+export function towMpg(g: GameState, t: Transport) { const r = tow(g); return t === 'owned' && r ? Math.round(truckOf(r).mpg * trailerOf(r).mpg * 10) / 10 : t === 'owned' || t === 'borrowed' || t === 'rented' ? K.towMpg[t] : K.transitMpg; }
 export const upkeep = (g: GameState) => { const r = tow(g); return r ? truckOf(r).upkeep : K.rigUpkeepPerMile; };
 /** Chance of roadside trouble per 1,000 miles. */
-export function towTrouble(g: GameState, t: Transport) { const r = tow(g); return t === 'rented' ? 0.05 : t === 'borrowed' ? 0.16 : r ? truckOf(r).trouble * trailerOf(r).trouble * (1.9 - r.cond * 0.011) : 0.13; }
+export function towTrouble(g: GameState, t: Transport) { const r = tow(g); return t === 'rented' ? 0.05 : t === 'shared' ? 0.08 : t === 'plated' ? 0.12 : t === 'car' || t === 'hauler' ? 0 : t === 'borrowed' ? 0.16 : r ? truckOf(r).trouble * trailerOf(r).trouble * (1.9 - r.cond * 0.011) : 0.13; }
 /** True when sleeping in the rig means a real bunk. */
 export function hasBunk(g: GameState, e: Pick<Entry, 'transport'>) { const r = tow(g); return !!r && e.transport === 'owned' && (truckOf(r).bunk || r.trailer === 'enclosed'); }
 export const benchMinutes = (g: GameState, e: Pick<Entry, 'transport'>) => (e.transport === 'owned' && tow(g)?.trailer === 'enclosed' ? 4 : 0);

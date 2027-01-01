@@ -14,10 +14,11 @@ export function hireOdds(g: GameState, j: Job): { p: number; why: string } {
   if (j.id === 'tech') { p = same ? 0.5 : clamp((m - 25) / 75, 0.05, 0.75); why = m < 45 ? 'They want someone who can wrench' : 'Your wrenching speaks for itself'; }
   if (j.id === 'engineer' && !same) { p = g.job.id === 'student' ? 0.5 : g.job.id === 'dev' ? 0.35 : 0.16; why = g.job.id === 'student' ? 'They hire graduates' : 'Most want a degree on the wall'; }
   if (j.id === 'dev' && !same) { p = g.job.id === 'engineer' ? 0.24 : g.job.id === 'student' ? 0.2 : 0.07; why = 'Hundreds of people applied'; }
+  if (j.id === 'pro' && !same) { p = g.job.id === 'engineer' || g.job.id === 'dev' ? 0.08 : 0.02; why = 'They want somebody who already has the job'; }
   if (moved(g) < 365) { p *= 0.5; why = 'You only just changed jobs'; }
   return { p, why };
 }
-export const openings = () => JOBS.filter((j) => j.id !== 'student');
+export const openings = () => JOBS.filter((j) => j.id !== 'student' && j.id !== 'shop');
 export function apply(g: GameState, id: string) {
   if (g.tasks.some((t) => t.kind === 'apply')) refuse('One application at a time. Your evenings are full enough.');
   if ((g.jobCool ?? 0) > g.day) refuse('You have sent out enough résumés for now.');

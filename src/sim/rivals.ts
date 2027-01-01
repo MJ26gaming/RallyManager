@@ -1,11 +1,12 @@
 import { CARS, type ClassKey } from '../data/cars';
 import { CITIES, crow } from '../data/geo';
-import { EVENTS, type RallyEvent } from '../data/events';
+import type { RallyEvent } from '../data/events';
 import { CLASS_W, FIELD, fieldCar, WORKS } from '../data/entries';
 import { FIRST, LAST } from '../data/names';
 import { YOU } from './champ';
 import { mail, uid } from './core';
-import { eventDates, yearOf } from './dates';
+import { calledOff, datesIn, eventIn } from './editions';
+import { yearOf } from './dates';
 import { chance, clamp, hash, int, norm, pick, rand, range, type HasRng } from './rng';
 import { newListing } from './vehicles';
 import type { EventReport, GameState, Rival, Round } from './types';
@@ -54,16 +55,13 @@ export function record(g: GameState, round: Round) {
   const by = new Map(g.rivals.map((r) => [r.id, r])), won = new Set<ClassKey>();
   for (const [id, cls, out] of round.rows) { const r = by.get(id); if (r) r.events++; if (!out && !won.has(cls)) { won.add(cls); if (r) r.wins++; } }
 }
-const ends = new Map<number, Map<number, RallyEvent[]>>();
-function endingOn(day: number): RallyEvent[] {
-  const y = yearOf(day); let m = ends.get(y);
-  if (!m) { m = new Map(); for (const ev of EVENTS) { const d = eventDates(ev, y).end; m.set(d, [...(m.get(d) ?? []), ev]); } ends.set(y, m); }
-  return m.get(day) ?? [];
+function endingOn(g: GameState, day: number): RallyEvent[] {
+  const y = yearOf(day); return datesIn(g, y).filter((x) => x.end === day).map((x) => x.ev);
 }
 /** Results arrive from every rally that ends today, except the one the player is at. */
 export function dailyRounds(g: GameState) {
-  for (const ev of endingOn(g.day)) for (const level of ['national', 'regional'] as const) {
-    if (level === 'national' && !ev.national) continue;
+  for (const ev of endingOn(g, g.day)) for (const level of ['national', 'regional'] as const) {
+    if ((level === 'national' && !ev.national) || calledOff(g, ev.id, yearOf(g.day))) continue;
     const e = g.rally && g.entries.find((x) => x.id === g.rally!.entry);
     if (e && e.event === ev.id && e.level === level) continue;
     record(g, simulateRound(g, ev, level, yearOf(g.day)));
@@ -71,7 +69,7 @@ export function dailyRounds(g: GameState) {
 }
 /** Turn the player's finished weekend into a championship round and update head-to-head records. */
 export function recordPlayer(g: GameState, rep: EventReport) {
-  const r = g.rally!, ev = EVENTS.find((x) => x.id === rep.event)!;
+  const r = g.rally!, ev = eventIn(g, rep.event, rep.season);
   if (rep.result === 'dns') { record(g, simulateRound(g, ev, rep.level, rep.season)); return; }
   const fin = rep.result === 'finished', rows = r.field.map((x) => ({ id: x.id, cls: x.cls, out: x.out, t: x.total }));
   rows.push({ id: YOU, cls: rep.cls, out: !fin, t: r.total + r.penalties });

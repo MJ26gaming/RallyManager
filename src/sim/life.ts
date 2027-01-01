@@ -1,17 +1,19 @@
 import { K } from '../data/constants';
-import { COMP, COMPS, type CompKey } from '../data/cars';
+import { CARS, COMP, COMPS, type CompKey } from '../data/cars';
 import { boss, car as getCar, mail, uid } from './core';
 import { fmtDay } from './dates';
-import { eventOf } from './plan';
-import { chance, int, pick, range } from './rng';
+import { eventOf, lodgingNight } from './plan';
+import { host } from './travel';
+import { chance, clamp, int, pick, range } from './rng';
 import { firstName } from './people';
 import { tow } from './towing';
-import { model } from './vehicles';
+import { carName, carValue, model, newListing } from './vehicles';
 import type { Choice, GameState } from './types';
 
 const decide = (g: GameState, title: string, body: string, choices: Choice[]) => g.decisions.push({ id: uid(g, 'd'), day: g.day, title, body, choices });
 
 interface LifeEvent { w: (g: GameState) => number; run: (g: GameState) => void }
+const wrongPart = (g: GameState) => g.tasks.find((t) => t.kind === 'repair' && t.car && (t.comp === 'steering' || t.comp === 'drivetrain') && (t.method === 'used' || t.method === 'new') && !t.done && t.ready >= g.day);
 const upcoming = (g: GameState, within = 60) => g.entries.find((e) => e.status === 'entered' && e.depart > g.day + 3 && e.depart - g.day < within);
 
 /** Context-sensitive interruptions. Weights come from the current state, so most of them have a visible cause. */
@@ -20,7 +22,7 @@ const EVENTS: LifeEvent[] = [
     w: (g) => (boss(g) ? (upcoming(g, 30) ? 1.8 : 1) : 0),
     run: (g) => {
       const e = upcoming(g, 30), pay = Math.round((g.job.takeHome * range(g, 0.16, 0.34)) / 25) * 25, who = pick(g, ['A farmer with a broken loader', 'A vintage racer', 'The county roads crew', 'Somebody restoring a boat trailer', 'Another rally team']);
-      decide(g, `${who} needs it this week`, `It is a rush job worth $${pay}.${e ? ` You leave for ${eventOf(e).name} on ${fmtDay(e.depart)} and the rally car is not going to prepare itself.` : ''}`, [
+      decide(g, `${who} needs it this week`, `It is a rush job worth $${pay}.${e ? ` You leave for ${eventOf(g, e).name} on ${fmtDay(e.depart)} and the rally car is not going to prepare itself.` : ''}`, [
         { label: `Work late and take it, $${pay}`, note: 'Costs energy', fx: [{ t: 'cash', amt: pay, cat: 'Bonus', memo: 'Rush job' }, { t: 'fatigue', d: 18 }, { t: 'clients', d: 4 }] },
         { label: 'Send them to somebody else', note: 'They may not come back', fx: [{ t: 'clients', d: -4 }] },
       ]);
@@ -39,7 +41,7 @@ const EVENTS: LifeEvent[] = [
   { // Employer pressure lands during busy periods.
     w: (g) => (upcoming(g) && !boss(g) ? (g.job.flex === 'Low' ? 1.1 : 0.55) : 0),
     run: (g) => {
-      const e = upcoming(g)!, name = eventOf(e).name;
+      const e = upcoming(g)!, name = eventOf(g, e).name;
       decide(g, 'Mandatory training that week', `Your manager has scheduled a training day for the day you leave for ${name}, ${fmtDay(e.depart)}. Your time off ${e.pto === 'approved' ? 'was already approved' : 'is not approved yet'}.`, [
         { label: 'Hold firm', note: e.pto === 'approved' ? 'Costs some goodwill' : 'Costs a lot of goodwill', fx: [{ t: 'standing', d: e.pto === 'approved' ? -6 : -14 }] },
         { label: 'Offer to cover the next two Saturdays', note: 'Costs energy', fx: [{ t: 'fatigue', d: 14 }, { t: 'standing', d: 3 }] },
@@ -80,7 +82,7 @@ const EVENTS: LifeEvent[] = [
       if (isCo) e.codriver = null; else e.crew = e.crew.filter((x) => x !== id);
       e.invites[id] = { state: 'no', day: g.day, why: baby ? 'Expecting a child' : 'Time off denied' };
       if (baby) p.blackout = g.day + 240;
-      mail(g, p.name, `About ${eventOf(e).name}`, baby ? 'We are having a baby, so I am out for a while. Name the next shell after them.' : `My time off just got denied. I am really sorry. You need to find another ${isCo ? 'co-driver' : 'pair of hands'}.`, 'bad');
+      mail(g, p.name, `About ${eventOf(g, e).name}`, baby ? 'We are having a baby, so I am out for a while. Name the next shell after them.' : `My time off just got denied. I am really sorry. You need to find another ${isCo ? 'co-driver' : 'pair of hands'}.`, 'bad');
     },
   },
   { // Loose ends on the tow rig.
@@ -101,6 +103,67 @@ const EVENTS: LifeEvent[] = [
         { label: `Buy it, $${price}`, fx: [{ t: 'cash', amt: -price, cat: 'Spares', memo: `Spares from ${r.name}` }, { t: 'spare', comp: k, n: 1 }] },
         { label: 'Pass', fx: [] },
       ]);
+    },
+  },
+  { // Motels in rally towns overbook.
+    w: (g) => { const e = upcoming(g, 30); return e && (e.lodging === 'motel' || e.lodging === 'hotel') ? 0.55 : 0; },
+    run: (g) => {
+      const e = upcoming(g, 30)!, ev = eventOf(g, e), more = Math.round((lodgingNight(e.lodging, 2 + e.crew.length) * (e.back - e.depart) * 0.5) / 10) * 10 + 20, h = host(g, ev);
+      decide(g, 'The motel gave your rooms away', `A road crew booked the whole place in ${ev.town} for the month. The next one over has rooms, and knows it.`, [
+        { label: `Pay the difference, $${more}`, fx: [{ t: 'cash', amt: -more, cat: 'Lodging', memo: `New rooms in ${ev.town}` }] },
+        ...(h ? [{ label: `Ask ${h.name} for the spare room`, note: `They live in ${h.home}`, fx: [{ t: 'lodging' as const, entry: e.id, to: 'friends' as const }] }] : []),
+        { label: 'Bring the tent', note: 'Free, and everybody will mention it', fx: [{ t: 'lodging', entry: e.id, to: 'camp' }] },
+      ]);
+    },
+  },
+  { // Parts counters make mistakes.
+    w: (g) => (wrongPart(g) ? 1.2 : 0),
+    run: (g) => {
+      const t = wrongPart(g)!, c = getCar(g, t.car!)!, what = t.comp === 'steering' ? 'axle' : 'input shaft', cost = int(g, 70, 160);
+      decide(g, `The ${what} has the wrong spline count`, `The box says ${model(c).short}. The part says otherwise. You counted twice, then counted the old one.`, [
+        { label: `Pay for overnight shipping, $${cost}`, fx: [{ t: 'cash', amt: -cost, cat: 'Repairs', memo: `The right ${what}, overnight` }] },
+        { label: 'Send it back and wait', note: 'Nine more days', fx: [{ t: 'delay', task: t.id, d: 9 }] },
+      ]);
+    },
+  },
+  { // A shop that likes having a rally car on the rack.
+    w: (g) => { const c = getCar(g); return c && !c.totalled && !c.project?.length && c.twist > 6 && g.rep > 6 ? 0.9 : 0; },
+    run: (g) => {
+      const c = getCar(g)!, s = pick(g, g.sponsors);
+      decide(g, `${s.name} has a free hour on the rack`, `They will align the ${model(c).short} for nothing if their sticker goes somewhere people can see.`, [
+        { label: 'Put the sticker on the door', note: 'The car comes back straighter', fx: [{ t: 'twist', car: c.id, d: -int(g, 4, 7) }, { t: 'rep', d: 0.3 }] },
+        { label: 'No thanks', fx: [] },
+      ]);
+    },
+  },
+  { // Work sends you somewhere with a lanyard.
+    w: (g) => (boss(g) || g.job.id === 'student' ? 0 : g.job.id === 'pro' ? 1.4 : 0.5),
+    run: (g) => {
+      const e = upcoming(g, 21), amt = int(g, 12, 26) * 10;
+      decide(g, 'A work trip', `Four days at a conference center in ${pick(g, ['Orlando', 'Columbus', 'Phoenix', 'Winnipeg'])}.${e ? ` You get back just before ${eventOf(g, e).name}, with no evenings left to get ready.` : ''}`, [
+        { label: 'Go', note: `$${amt} of meal money you will not spend on meals`, fx: [{ t: 'cash', amt, cat: 'Bonus', memo: 'Leftover per diem' }, { t: 'fatigue', d: 13 }, { t: 'standing', d: 7 }] },
+        { label: 'Suggest a colleague', note: 'Your manager notices', fx: [{ t: 'standing', d: -7 }] },
+      ]);
+    },
+  },
+  { // Doing well at work has a price.
+    w: (g) => (!boss(g) && g.job.id !== 'student' && g.standing > 74 && g.day - Math.max(g.promoted ?? -999, g.jobSince ?? -250) > 420 ? 1.2 : 0),
+    run: (g) => {
+      const k = range(g, 1.07, 1.12), up = Math.round((g.job.takeHome * (k - 1)) / 5) * 5, less = g.job.flex === 'High' ? 'Moderate' : 'Low';
+      decide(g, 'They want to promote you', `About $${up} more a month after tax. You would run a team, and people who run teams do not vanish on Thursdays.`, [
+        { label: 'Take it', note: g.job.flex === less ? 'More money' : `More money, ${less.toLowerCase()} flexibility`, fx: [{ t: 'raise', k, flex: less }] },
+        { label: 'Say you like what you do', note: 'You keep your Thursdays', fx: [{ t: 'standing', d: -3 }, { t: 'raise', k: 1, flex: g.job.flex }] },
+      ]);
+    },
+  },
+  { // Word of mouth finds the good ones.
+    w: (g) => (g.people.some((p) => p.rel > 45) && g.cash > 7000 ? 0.45 : 0),
+    run: (g) => {
+      const p = pick(g, g.people.filter((x) => x.rel > 45)), l = newListing(g, pick(g, CARS.filter((m) => !m.odd && m.price < g.cash * 1.3 + 2000)));
+      for (const k of COMPS) { const x = l.car.comps[k]; x.cond = clamp(x.cond + 14, 0, 96); x.known = clamp(x.known + 10, 5, 98); }
+      l.price = Math.round((carValue(l.car) * range(g, 0.72, 0.84)) / 100) * 100; l.expires = g.day + 8; l.blurb = `${p.name} knows the owner. The parts list is longer than the ad.`;
+      g.market.push(l); g.market.sort((a, b) => a.price - b.price);
+      mail(g, p.name, 'You should see this car', `A ${carName(l.car)} in ${l.city}, $${l.price.toLocaleString()}. It is not advertised yet. It will be by next weekend.`, 'good');
     },
   },
   { // You neglected an inspection. The car tells you.

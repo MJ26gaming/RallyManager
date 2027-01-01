@@ -27,14 +27,16 @@ export const inCat = (cat: Cat, cls: ClassKey) => cat === 'overall' || cat === c
 
 const NATIONAL = [22, 17, 14, 12, 10, 8, 6, 5, 4, 3, 2], SUPER = [17, 14, 12, 10, 8, 6, 5, 4, 3, 2, 2], BASIC = [12, 10, 8, 6, 5, 4, 3, 2, 1, 1, 1], TNR = [20, 15, 12, 10, 8, 6, 4, 3, 2, 1];
 
-/** The championship an entry scores in. */
-export function champOf(ev: RallyEvent, level: 'regional' | 'national'): ChampId {
+/** The championship an entry scores in, or null when it is run for fun. */
+export function champOf(ev: RallyEvent, level: 'regional' | 'national'): ChampId | null {
+  if (ev.sprint) return null;
   if (ev.series === 'NRS') return 'nrs';
   if (ev.series === 'CRC') return level === 'national' ? 'crc' : ev.region.includes('West') ? 'wcrc' : 'ecrc';
   return level === 'national' ? 'ara-nat' : ev.region.includes('West') ? 'ara-west' : ev.region.includes('Central') ? 'ara-central' : 'ara-east';
 }
 /** Points for finishing `pos` (1-based) in a category. `pos` 0 means started but did not finish. */
 export function pointsFor(ev: RallyEvent, level: 'regional' | 'national', pos: number): number {
+  if (ev.sprint) return 0;
   if (ev.series === 'CRC') return 1 + (pos ? 1 + (TNR[pos - 1] ?? 0) : 0);
   if (!pos) return 0;
   const t = level === 'national' ? NATIONAL : ev.national ? SUPER : BASIC;

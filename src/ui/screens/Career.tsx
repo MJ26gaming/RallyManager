@@ -53,7 +53,7 @@ function RecordBook() {
   );
 }
 export function Career() {
-  const g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g), [tab, setTab] = useState<'you' | 'work' | 'history'>('you');
+  const g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g), [train, setTrain] = useState<'near' | 'car' | 'school'>('near'), [tab, setTab] = useState<'you' | 'work' | 'history'>('you');
   return (
     <>
       <div className="head"><div><h1>Career</h1><p>{g.driver}, {g.job.title.toLowerCase()} on {boss(g) ? 'about ' : ''}{money(g.job.salary)} a year. {boss(g) ? <>Customers: {clientWord(g.clients ?? 0).toLowerCase()}.</> : <>Your manager's patience: {g.standing > 75 ? 'plenty' : g.standing > 55 ? 'fine' : g.standing > 35 ? 'wearing thin' : 'nearly gone'}.</>}</p></div><Seg label="Career section" value={tab} options={[{ id: 'you', label: 'Driver' }, { id: 'work', label: 'Work and sponsors' }, { id: 'history', label: 'History' }]} onChange={setTab} /></div>
@@ -65,7 +65,8 @@ export function Career() {
         </div>
         <Panel title="Training" fold="k-train" hint={g.training.length ? `${g.training.length} booked` : 'Courses and volunteering'}>
           {g.training.map((t) => <div key={t.id} className="note board row sb"><span>{t.kind === 'rallycross' ? 'Rallycross' : t.kind === 'test' ? 'Test day' : t.kind === 'sprint' ? 'Rallysprint' : t.kind === 'volunteer' ? 'Volunteering' : 'Rally school'} booked for {fmtDay(t.start)}</span><button type="button" className="small" onClick={() => act((s) => cancelTraining(s, t.id))}>Cancel, {money(t.start - g.day > 14 ? t.cost * 0.75 : 0)} back</button></div>)}
-          <ul className="list">{ops.map((o) => { const d = o.block ? -1 : trainingSlot(g, o); return (
+          <Seg label="Kind of training" value={train} options={[{ id: 'near' as const, label: 'Near home' }, { id: 'car' as const, label: 'In the rally car' }, { id: 'school' as const, label: 'Schools' }]} onChange={setTrain} />
+          <ul className="list">{ops.filter((o) => (o.kind === 'school' ? 'school' : ['test', 'sprint', 'coach'].includes(o.kind) ? 'car' : 'near') === train).map((o) => { const d = o.block ? -1 : trainingSlot(g, o); return (
             <li key={o.name} className="tight"><div className="row sb"><b>{o.name}</b><button type="button" disabled={!!o.block || d < 0 || g.training.some((t) => t.kind === o.kind)} onClick={() => act((s) => { bookTraining(s, trainingOptions(s).find((x) => x.name === o.name)!); return true; }) && toast(`Booked for ${fmtDay(d)}`)}>Book, {money(o.cost)}</button></div>
               <p>{o.where}. {o.detail}</p><small>{boss(g) ? (o.pto ? `Shop closed ${o.pto} days. ` : '') : o.pto ? `${g.job.flex === 'High' ? o.pto - 0.5 : o.pto} days of PTO. ` : 'No PTO. '}{o.block ? `${o.block.replace(/\.$/, '')}.` : (d >= 0 ? `Next date ${fmtDay(d)}.` : 'No free dates soon.')} Improves {(Object.entries(o.gains) as [Skill, number][]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => SKILL_NAME[k].toLowerCase()).join(', ')}.</small></li>); })}</ul>
           {g.trainingLog.length > 0 && <details><summary>Past training</summary><ul className="list">{g.trainingLog.map((t, i) => <li key={i}>{t.text} <small>{fmtShort(t.day)}</small></li>)}</ul></details>}

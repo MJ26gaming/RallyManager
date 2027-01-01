@@ -108,6 +108,30 @@ export const CARS: CarModel[] = [
     blurb: 'Modern, light and dependable. You pay up front, then it just keeps finishing.',
   },
   {
+    id: 'golf3', name: 'Volkswagen Golf Mk3', short: 'Golf', years: [1994, 1998], cls: 'L2WD', drive: 'FWD', engine: '2.0L ABA 8V', price: 8200,
+    pace: { gravel: 15.8, tarmac: 16.2, snow: 13.8, sand: 17 }, frail: 0.9, weak: { chassis: 1.15, cooling: 1.1 },
+    parts: { engine: 1100, drivetrain: 700, suspension: 950, brakes: 280, cooling: 230, steering: 330, chassis: 1400 }, shell: 2700, stageMpg: 8.4, tireWear: 0.82, partsDays: [2, 6], rare: true,
+    blurb: 'A Jetta without the trunk. Swaps nearly everything with one, except the rust, which is its own.',
+  },
+  {
+    id: 'mazda2', name: 'Mazda2', short: 'Mazda2', years: [2011, 2014], cls: 'L2WD', drive: 'FWD', engine: '1.5L MZR', price: 11500,
+    pace: { gravel: 15.1, tarmac: 14, snow: 13, sand: 16.9 }, frail: 0.82, weak: { engine: 0.75, suspension: 1.1 },
+    parts: { engine: 1300, drivetrain: 1100, suspension: 1500, brakes: 380, cooling: 280, steering: 420, chassis: 1700 }, shell: 3400, stageMpg: 9.4, tireWear: 0.78, partsDays: [3, 9], rare: true,
+    blurb: 'Related to the Fiesta, a hundred pounds lighter and a little slower. Hardly anybody stocks rally parts for it.',
+  },
+  {
+    id: 'integra', name: 'Acura Integra', short: 'Integra', years: [1994, 2001], cls: 'L2WD', drive: 'FWD', engine: '1.8L B-series', price: 12800,
+    pace: { gravel: 13.8, tarmac: 12.1, snow: 13.3, sand: 15.7 }, frail: 0.93, weak: { suspension: 1.2, engine: 0.8 },
+    parts: { engine: 1900, drivetrain: 1250, suspension: 1350, brakes: 380, cooling: 260, steering: 430, chassis: 1800 }, shell: 3700, stageMpg: 7.7, tireWear: 0.97, partsDays: [2, 7], rare: true,
+    blurb: 'A Civic in a nicer jacket. Clean ones get stolen or collected, sometimes in that order.',
+  },
+  {
+    id: 'celica', name: 'Toyota Celica GT', short: 'Celica', years: [1982, 1985], cls: 'O2WD', drive: 'RWD', engine: '2.4L 22R', price: 9800,
+    pace: { gravel: 15.2, tarmac: 14.6, snow: 18.3, sand: 16.2 }, frail: 0.85, weak: { engine: 0.7, steering: 1.15 },
+    parts: { engine: 1200, drivetrain: 850, suspension: 1150, brakes: 360, cooling: 240, steering: 460, chassis: 1700 }, shell: 3000, stageMpg: 7.3, tireWear: 1, partsDays: [4, 14], rare: true,
+    blurb: 'A truck engine in a coupe with flip-up headlights. Nothing breaks, and nothing for the body has been made since 1986.',
+  },
+  {
     id: 'e30', name: 'BMW E30 325i', short: 'E30', years: [1987, 1991], cls: 'O2WD', drive: 'RWD', engine: '2.5L M20', price: 13000,
     pace: { gravel: 13.4, tarmac: 10.5, snow: 18.2, sand: 15.4 }, frail: 0.98, weak: { cooling: 1.25, chassis: 1.15 },
     parts: { engine: 2100, drivetrain: 1350, suspension: 1500, brakes: 420, cooling: 360, steering: 440, chassis: 1900 }, shell: 4200, stageMpg: 7, tireWear: 1.1, partsDays: [3, 10],

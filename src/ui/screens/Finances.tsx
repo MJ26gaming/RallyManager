@@ -3,9 +3,10 @@ import { K } from '../../data/constants';
 import { boss, dayRate, disposable } from '../../sim/core';
 import { dayFrom, fmtFull, fmtShort, MONTHS, yearOf, ymd } from '../../sim/dates';
 import { careerStats, forecast, type Forecast } from '../../sim/forecast';
+import { clearLoan, LOAN_MONTHS, loanBlock, loanPayment, loanRate, LOANS, takeLoan } from '../../sim/loan';
 import { estimate, eventOf, live } from '../../sim/plan';
 import { RALLY_CATS } from '../../sim/tick';
-import { go, useGame } from '../store';
+import { act, go, useGame } from '../store';
 import { count, Empty, money, num, Panel, Seg, signed, Stat } from '../bits';
 
 export function Finances() {
@@ -20,19 +21,33 @@ export function Finances() {
       <Panel>
         <div className="stats">
           <Stat label="Savings" value={money(g.cash)} bad={g.cash < 0} note={g.cash < 0 ? `On credit at ${(K.creditMonthly * 1200).toFixed(0)}% a year` : `Plus ${money(K.creditLimit)} credit line`} />
-          <Stat label="Left each month" value={money(disposable(g))} note={`${money(g.job.takeHome)} in, ${money(g.job.living)} out`} />
+          <Stat label="Left each month" value={money(disposable(g))} note={`${money(g.job.takeHome)} in, ${money(g.job.living)} out${g.loan ? `, ${money(g.loan.monthly)} loan` : ''}`} />
           <Stat label={`Savings, Dec 31, ${y}`} value={money(ye.end)} bad={ye.end < 0} note="Projected from your plan" /><Stat label="Committed" value={money(ye.committed)} note="Trips you have entered" />
           {boss(g) ? <Stat label="A day off costs" value={money(dayRate(g))} note="You are the boss" /> : <Stat label="PTO available" value={num(g.pto, 1)} note={`${num(ye.ptoEnd, 1)} left at year end`} bad={ye.ptoLow < 0} />}<Stat label={`Rally spending, ${y}`} value={money(st.year)} note="Net of refunds and sales" />
           <Stat label="Cost per stage mile" value={st.miles ? money(st.perMile) : 'No miles yet'} note={st.miles ? `${money(st.eventPerMile)} counting event costs only` : undefined} /><Stat label="Repairs and spares" value={money(st.repairs)} note="Career total" /><Stat label="Entered, finished" value={`${st.entered}, ${st.finished}`} />
         </div>
       </Panel>
+      <div className="cols c11">
+        <Panel title="What it all adds up to" fold="f-sums" hint={st.hours ? `${money(st.perHour)} an hour` : undefined}>
+          <table className="cost"><tbody>
+            <tr><td>Cost per hour on stage</td><td className="r">{st.hours ? money(st.perHour) : 'No hours yet'}</td></tr>
+            <tr><td>Cost per championship point<small>{num(st.points, 0)} class points so far</small></td><td className="r">{st.points ? money(st.perPoint) : 'No points yet'}</td></tr>
+            <tr><td>Days off used for rallies</td><td className="r">{num(st.pto, 1)}</td></tr>
+            <tr><td>Hours in the garage<small>Nobody pays you for these</small></td><td className="r">{num(st.prep, 0)}</td></tr>
+            <tr><td>Tires and spares on the shelf<small>What you could sell them for</small></td><td className="r">{money(st.stock)}</td></tr>
+            <tr><td>Repairs you are putting off<small>New parts for anything below 55</small></td><td className={`r ${st.due > 1500 ? 'neg' : ''}`}>{money(st.due)}</td></tr>
+            {g.cars.length > 0 && <tr><td>Put into the cars you own<small>They would sell for {money(st.worth)}</small></td><td className="r">{money(st.into)}</td></tr>}
+          </tbody></table>
+        </Panel>
+        <Bank />
+      </div>
       <Panel title="Savings forecast" side={<Seg label="Forecast length" value={span} options={[{ id: 'year', label: `To end of ${y}` }, { id: 'next', label: `To end of ${y + 1}` }]} onChange={setSpan} />}>
         <Chart f={f} />
         {f.low.cash < 0 ? <p className="note bad">This plan runs {money(-f.low.cash)} into credit around {fmtShort(f.low.day)}. Drop a trip, pick cheaper lodging or wait.</p> : <p>Lowest point: {money(f.low.cash)} around {fmtShort(f.low.day)}. {f.ptoLow < 0 && <b className="neg">You run out of PTO. {num(-f.ptoLow, 1)} days would be unpaid.</b>} This leaves out crashes, household surprises and anything you have not planned.</p>}
       </Panel>
       <div className="cols c11">
         <Panel title="Season plan" fold="f-plan" hint={`${plans.length} trip${plans.length === 1 ? '' : 's'}`} side={<button type="button" className="small" onClick={() => go('map')}>Add a rally</button>}>
-          {plans.length ? <div className="scroll"><table><thead><tr><th>Date</th><th>Trip</th><th className="r hm">PTO</th><th className="r">Still to spend</th><th className="r">Cash after</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e), after = [...f.points].reverse().find((p) => p.day <= Math.min(until, e.back + 10))?.cash ?? g.cash; return <tr key={e.id}><td className="nowrap">{fmtShort(e.start)}</td><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => go('calendar', { plan: e.id })}>{eventOf(e).name}</button><small> {e.status === 'entered' ? 'Entered' : 'Planned'}</small></td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td><td className={`r ${after < 0 ? 'neg' : ''}`}>{money(after)}</td></tr>; })}</tbody><tfoot><tr><td colSpan={2}>{plans.length} trip{plans.length > 1 ? 's' : ''}</td><td className="r hm">{num(plans.reduce((s, e) => s + estimate(g, e).ptoDays, 0), 1)}</td><td className="r">{money(plans.reduce((s, e) => s + estimate(g, e).cash, 0))}</td><td /></tr></tfoot></table></div> : <Empty>Add rallies to your plan to see whether the season is affordable. Planning costs nothing.</Empty>}
+          {plans.length ? <div className="scroll"><table><thead><tr><th>Date</th><th>Trip</th><th className="r hm">PTO</th><th className="r">Still to spend</th><th className="r">Cash after</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e), after = [...f.points].reverse().find((p) => p.day <= Math.min(until, e.back + 10))?.cash ?? g.cash; return <tr key={e.id}><td className="nowrap">{fmtShort(e.start)}</td><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => go('calendar', { plan: e.id })}>{eventOf(g, e).name}</button><small> {e.status === 'entered' ? 'Entered' : 'Planned'}</small></td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td><td className={`r ${after < 0 ? 'neg' : ''}`}>{money(after)}</td></tr>; })}</tbody><tfoot><tr><td colSpan={2}>{plans.length} trip{plans.length > 1 ? 's' : ''}</td><td className="r hm">{num(plans.reduce((s, e) => s + estimate(g, e).ptoDays, 0), 1)}</td><td className="r">{money(plans.reduce((s, e) => s + estimate(g, e).cash, 0))}</td><td /></tr></tfoot></table></div> : <Empty>Add rallies to your plan to see whether the season is affordable. Planning costs nothing.</Empty>}
         </Panel>
         <Panel title={`Where rally money went in ${y}`} fold="f-spend">
           {spend.length ? <table><tbody>{spend.map(([k, v]) => <tr key={k} title={`${k}: ${money(v)}`}><td className="nowrap">{k}</td><td style={{ width: '55%' }}><span style={{ display: 'block', height: 12, width: `${Math.max(1, (v / top) * 100)}%`, background: 'var(--pine2)', borderRadius: '0 3px 3px 0' }} /></td><td className="r">{money(v)}</td></tr>)}</tbody></table> : <Empty>Nothing spent yet this year.</Empty>}
@@ -43,6 +58,16 @@ export function Finances() {
         <div className="row sb"><small>{rows.length} transactions totalling {signed(rows.reduce((s, t) => s + t.amt, 0))}. The full ledger adds up to {money(sum)}, {sum === g.cash ? 'matching your savings' : 'which does not match your savings'}.</small>{rows.length > page * 25 && <button type="button" className="small" onClick={() => setPage(page + 1)}>Show more</button>}</div>
       </Panel>
     </>
+  );
+}
+function Bank() {
+  const g = useGame(), rate = loanRate(g), l = g.loan;
+  return (
+    <Panel title="The bank" fold="f-bank" hint={l ? `${money(l.left)} owed` : 'No loan'}>
+      {l ? <><p>You owe {money(l.left)} at {(l.rate * 100).toFixed(1)}%, paid off at {money(l.monthly)} a month.</p><div className="row"><button type="button" disabled={g.cash < l.left} onClick={() => act((s) => clearLoan(s))}>Pay it all off, {money(l.left)}</button></div></>
+        : <><p>A personal loan at {(rate * 100).toFixed(1)}% over {LOAN_MONTHS} months. Your credit line costs {(K.creditMonthly * 1200).toFixed(0)}%. Neither of them cares how the rally went.</p>
+          <table className="cost"><tbody>{LOANS.map((a) => { const no = loanBlock(g, a); return <tr key={a}><td>{money(a)}<small>{money(loanPayment(a, rate))} a month{no ? `. ${no}` : ''}</small></td><td className="r"><button type="button" className="small" disabled={!!no} onClick={() => act((s) => takeLoan(s, a))} aria-label={`Borrow ${money(a)}`}>Borrow</button></td></tr>; })}</tbody></table></>}
+    </Panel>
   );
 }
 /** Step line of projected savings. One series, so no legend. */

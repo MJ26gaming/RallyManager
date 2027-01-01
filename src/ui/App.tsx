@@ -1,3 +1,4 @@
+import { Lab } from './Lab';
 import { useEffect, useState } from 'react';
 import { boss, dayRate, disposable } from '../sim/core';
 import { fmtFull, fmtDay, fmtSpan, yearOf } from '../sim/dates';
@@ -34,7 +35,7 @@ export function App() {
   );
 }
 function Play() {
-  const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [more, setMore] = useState(false);
+  const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [lab, setLab] = useState(false), [more, setMore] = useState(false);
   useEffect(() => { scrollTo(0, 0); }, [ui.screen]);
   const todo = outstanding(g).length;
   const rep = ui.report ? g.reports.find((r) => r.id === ui.report) : null;
@@ -76,12 +77,14 @@ function Play() {
             <button type="button" onClick={() => { setMore(false); setMenu(true); }}>Save and menu</button></div>
         </Modal>
       )}
+      {lab && <Lab onClose={() => setLab(false)} />}
       {menu && (
         <Modal title="Save and menu" onClose={() => setMenu(false)}>
           <p>The game saves itself in this browser after every action.</p>
           <div className="row">
             <button type="button" onClick={() => exportGame(g)}>Export save file</button>
             <button type="button" onClick={async () => { await flush(); toast('Saved'); }}>Save now</button>
+            <button type="button" onClick={() => { setMenu(false); setLab(true); }}>Developer view</button>
             <button type="button" onClick={() => void closeGame()}>Save and quit to title</button>
           </div>
           <small>Difficulty: {g.settings.label}. Career seed {g.seed >>> 0}. All money is in US dollars.</small>
@@ -115,7 +118,7 @@ function TopBar() {
         <div><dt>Cash</dt><dd className={g.cash < 0 ? 'neg' : ''}>{money(g.cash)}</dd></div>
         <div className="lo"><dt>Left each month</dt><dd className={disposable(g) < 0 ? 'neg' : ''}>{money(disposable(g))}</dd></div>
         {boss(g) ? <div><dt>A day off costs</dt><dd>{money(dayRate(g))}</dd></div> : <div><dt>PTO{held ? ', after booked' : ''}</dt><dd>{num(g.pto, 1)}{held ? ` → ${num(g.pto - held, 1)}` : ''}</dd></div>}
-        <div className="lo next"><dt>Next event</dt><dd>{g.rally ? eventOf(g.entries.find((e) => e.id === g.rally!.entry)!).name : next ? `${eventOf(next).name}, ${next.depart > g.day ? `${next.depart - g.day}d` : 'now'}` : 'None planned'}</dd></div>
+        <div className="lo next"><dt>Next event</dt><dd>{g.rally ? eventOf(g, g.entries.find((e) => e.id === g.rally!.entry)!).name : next ? `${eventOf(g, next).name}, ${next.depart > g.day ? `${next.depart - g.day}d` : 'now'}` : 'None planned'}</dd></div>
         <div><dt>Car</dt><dd className={ready === null ? '' : { ok: 'pos', warn: 'amb', bad: 'neg' }[tone(ready)]}>{ready === null ? 'None' : ready === 0 ? (car(g)?.project?.length ? 'In build' : 'Not fit') : `${ready}% ready`}</dd></div>
         <div className="lo"><dt>To do</dt><dd>{todo || 'Clear'}</dd></div>
       </dl>

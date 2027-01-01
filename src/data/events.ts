@@ -49,6 +49,13 @@ export interface RallyEvent {
   field: number;
   est: EstField[];
   blurb: string;
+  /** One road run several times. Scores toward no championship. */
+  sprint?: boolean;
+  /** Set on a season's own version of the event. See src/sim/editions.ts. */
+  at?: { start: number; end: number };
+  notes?: string[];
+  dark?: boolean;
+  tbc?: boolean;
 }
 
 
@@ -248,9 +255,9 @@ export const EVENTS: RallyEvent[] = [
   {
     id: 'tourdeforest', name: 'Wet Fern Rally', series: 'ARA', region: 'SRU West', town: 'Shelton', state: 'WA', country: 'US', lat: 47.2151, lon: -123.1007,
     start: '2027-10-03', end: '2027-10-03',
-    regional: { miles: 70, stages: 7, days: 1, fee: 750, late: 900 }, transit: 110, services: [30, 45],
+    regional: { miles: 35, stages: 4, days: 1, fee: 750, late: 900 }, transit: 75, services: [45],
     surface: { gravel: 1, tarmac: 0, snow: 0, sand: 0 }, rough: 6, speed: 53, weather: { dry: 0.42, wet: 0.58, snow: 0, ice: 0 }, temp: [44, 60],
-    lateDays: 21, closeDays: 7, refundDays: 8, refundFee: 150, field: 48, est: ['fee', 'late', 'miles', 'stages', 'transit', 'services', 'refund', 'deadlines'],
+    lateDays: 21, closeDays: 7, refundDays: 8, refundFee: 150, field: 44, est: ['fee', 'late', 'transit', 'services', 'refund', 'deadlines'],
     blurb: 'Rain Shadow roads, one day, regional money. The season closer for half of Washington.',
   },
   {
@@ -308,6 +315,14 @@ export const EVENTS: RallyEvent[] = [
     surface: { gravel: 0.35, tarmac: 0, snow: 0.65, sand: 0 }, rough: 5, speed: 47, weather: { dry: 0.12, wet: 0.08, snow: 0.45, ice: 0.35 }, temp: [8, 28],
     lateDays: 18, closeDays: 5, refundDays: 5, refundFee: 100, field: 8, est: ['date', 'stages', 'services'],
     blurb: 'Short winter sprint on frozen gravel and ice. Bring a battery that works.',
+  },
+  {
+    id: 'mnrs', name: 'Old Friends Rallysprint', series: 'ARA', region: 'SRU West, no points', town: 'St. Helens', state: 'OR', country: 'US', lat: 45.864, lon: -122.8064,
+    start: '2027-11-07', end: '2027-11-07', sprint: true,
+    regional: { miles: 39, stages: 4, days: 1, fee: 600, late: 600 }, transit: 138, services: [45],
+    surface: { gravel: 1, tarmac: 0, snow: 0, sand: 0 }, rough: 5, speed: 46, weather: { dry: 0.3, wet: 0.68, snow: 0.02, ice: 0 }, temp: [38, 54],
+    lateDays: 14, closeDays: 6, refundDays: 7, refundFee: 200, field: 36, est: [],
+    blurb: 'One ten-mile forest road, run four times. A rallysprint in name only, and nobody is here for points.',
   },
 ];
 

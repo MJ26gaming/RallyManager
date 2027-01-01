@@ -92,7 +92,7 @@ function Create({ onBack }: { onBack: () => void }) {
       </div>
       <Panel title="Work">
         <div className="pickjob">{JOBS.map((j) => { const p = localPay(j.id, s.home); return (
-          <button key={j.id} type="button" aria-pressed={s.job === j.id} onClick={() => up({ job: j.id, ...p, wrench: j.id === 'tech' ? 'experienced' : j.id === 'dev' ? 'novice' : 'intermediate' })}><h3>{j.title}</h3><span>{money(p.salary)} a year, {j.pto} days off</span><span>{j.flex} flexibility</span><small>{j.note}</small></button>); })}</div>
+          <button key={j.id} type="button" aria-pressed={s.job === j.id} onClick={() => up({ job: j.id, ...p, wrench: j.id === 'tech' || j.id === 'shop' ? 'experienced' : j.id === 'dev' || j.id === 'pro' ? 'novice' : 'intermediate' })}><h3>{j.title}</h3><span>{money(p.salary)} a year, {j.pto ? `${j.pto} days off` : 'days off unpaid'}</span><span>{j.flex} flexibility</span><small>{j.note}</small></button>); })}</div>
         <div className="fields">
           {n('salary', 'Gross salary', 500000)}{n('takeHome', 'Monthly take-home', 40000)}{n('living', 'Monthly living expenses', 40000)}{n('pto', 'PTO days a year', 60)}
           <label className="f">Schedule flexibility<select value={s.flex} onChange={(e) => up({ flex: e.target.value as Setup['flex'] })}><option>Low</option><option>Moderate</option><option>High</option></select></label>
@@ -104,6 +104,7 @@ function Create({ onBack }: { onBack: () => void }) {
           <div className="fields">{n('savings', 'Savings', 500000)}<label className="f">Career seed, optional<input value={s.seed} maxLength={24} placeholder="Random" onChange={(e) => up({ seed: e.target.value })} /></label></div>
           {!sc && <label className="f">Where you wrench<select value={s.place ?? 'garage'} onChange={(e) => up({ place: e.target.value as HomePlace })}>{HOMES.map((h) => <option key={h} value={h}>{PLACES[h].name}</option>)}</select></label>}
           <label className="check"><input type="checkbox" checked={s.rig} onChange={(e) => up({ rig: e.target.checked })} />You own a truck and trailer</label>
+          <label className="check"><input type="checkbox" checked={!!s.passport} onChange={(e) => up({ passport: e.target.checked })} />You have a passport</label>
           <small>Without one you borrow or rent.{sc ? '' : ' You start without a rally car either way.'}</small>
         </Panel>
         <Panel title="Difficulty">

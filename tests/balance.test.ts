@@ -17,7 +17,7 @@ describe('balance targets', () => {
     expect(per(w)).toBeGreaterThan(per(ref) * 2);
   });
   it('scarce PTO limits starts', () => {
-    const few = seeds.map((seed) => career({ seed, home: 'Corvallis|OR', pto: 4 }, {})), many = seeds.map((seed) => career({ seed, home: 'Corvallis|OR', pto: 20 }, {}));
+    const few = seeds.map((seed) => career({ seed, pto: 4 }, {})), many = seeds.map((seed) => career({ seed, pto: 20 }, {}));
     expect(avg(few.map((g) => g.reports.length))).toBeLessThan(avg(many.map((g) => g.reports.length)) - 1);
   });
   it('geography changes which rallies make sense', () => {

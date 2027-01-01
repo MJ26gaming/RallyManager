@@ -12,6 +12,8 @@ export const K = {
   campNight: 28,
   motelRoom: 98,
   hotelRoom: 142,
+  houseNight: 245,
+  hostGift: 25,
   foodPerDay: 38,
   safetyGear: 1650,
   license: { ARA: 175, NRS: 110, CRC: 150 } as Record<string, number>,
@@ -39,18 +41,26 @@ export const JOBS: Job[] = [
   { id: 'engineer', title: 'Mechanical engineer', salary: 75000, takeHome: 4700, living: 3500, pto: 15, flex: 'Moderate', mech: 0, overtime: 26, note: 'Regular hours and a manager who thinks rally is a kind of protest.' },
   { id: 'tech', title: 'Automotive technician', salary: 55000, takeHome: 3650, living: 2700, pto: 10, flex: 'Low', mech: 18, overtime: 34, note: 'Real wrenching skill and a lift after hours. Very little time off, and none of it at short notice.' },
   { id: 'dev', title: 'Remote software developer', salary: 115000, takeHome: 6850, living: 5250, pto: 20, flex: 'High', mech: -12, overtime: 45, note: 'Travel days cost half, because you can work from the passenger seat. You own one screwdriver.' },
+  { id: 'pro', title: 'Established professional', salary: 150000, takeHome: 8700, living: 6900, pto: 25, flex: 'Moderate', mech: -12, overtime: 0, note: 'Money is not the problem. Your calendar belongs to other people, and your hands have gone soft.' },
+  { id: 'shop', title: 'Self-employed fabricator', salary: 58000, takeHome: 3750, living: 2750, pto: 0, flex: 'High', mech: 25, overtime: 0, note: 'Nobody can refuse you a day off and nobody pays for one. Income moves every month.' },
   { id: 'student', title: 'Engineering student, part-time work', salary: 24000, takeHome: 1850, living: 1350, pto: 12, flex: 'High', mech: 10, overtime: 17, note: 'Classes bend more than bosses do. There is a welder, and there is no money.' },
 ];
-export type Lodging = 'camp' | 'truck' | 'motel' | 'hotel';
-export type Transport = 'owned' | 'borrowed' | 'rented';
+export type Lodging = 'camp' | 'truck' | 'friends' | 'motel' | 'house' | 'hotel';
+export type Transport = 'owned' | 'borrowed' | 'rented' | 'shared' | 'hauler' | 'plated' | 'car';
 export const LODGING: Record<Lodging, { name: string; rest: number; mood: number; note: string }> = {
   camp: { name: 'Camping', rest: 3, mood: -2, note: 'Cheap, fun once, cold in February' },
   truck: { name: 'Sleep in the tow vehicle', rest: 6, mood: -7, note: 'Free, and it feels like it' },
+  friends: { name: 'Stay with a competitor', rest: 1, mood: 2, note: 'A spare room, an air mattress, and bench racing until midnight' },
   motel: { name: 'Shared motel', rest: 0.5, mood: 1, note: 'Three to a room' },
+  house: { name: 'Rent a house', rest: -1, mood: 4, note: 'One price for everybody, with a kitchen and a driveway. Books out early' },
   hotel: { name: 'Private hotel rooms', rest: -2, mood: 4, note: 'Everyone sleeps, you pay' },
 };
 export const TRANSPORT: Record<Transport, { name: string; note: string }> = {
   owned: { name: 'Your truck and trailer', note: 'Fuel plus upkeep' },
   borrowed: { name: 'Borrowed truck and trailer', note: 'Depends on how they feel about you' },
   rented: { name: 'Rented truck and trailer', note: 'Daily rate plus mileage' },
+  shared: { name: 'Share a trailer with another team', note: 'Half the diesel, all of their music' },
+  hauler: { name: 'Pay a transporter', note: 'They take the rally car. You follow in a normal one, rested' },
+  plated: { name: 'Drive the rally car there', note: 'No trailer, six tires and a few spares. If it breaks you are walking' },
+  car: { name: 'Meet the car there', note: 'The rental team brings it' },
 };

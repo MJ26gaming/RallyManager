@@ -8,7 +8,7 @@ import type { Entry, EventReport, GameState } from './types';
 const who = (g: GameState) => `${pick(g, FIRST)} ${pick(g, LAST)}`;
 /** Bigger events bring more cameras. Called once, when an entry is paid. */
 export function pitchMedia(g: GameState, e: Entry) {
-  const ev = eventOf(e), big = e.level === 'national' ? 0.3 : ev.field >= 50 ? 0.15 : 0, kinds: MediaKind[] = [];
+  const ev = eventOf(g, e), big = e.level === 'national' ? 0.3 : ev.field >= 50 ? 0.15 : 0, kinds: MediaKind[] = [];
   for (const [k, p] of [['amateur', 0.9], ['pro', 0.6 + big], ['posts', 0.3 + big + g.rep / 250], ['film', 0.15 + big + g.rep / 250]] as const) if (chance(g, p)) kinds.push(k);
   if (!kinds.length) return;
   e.media = { offers: kinds.map((k) => { const m = pack(k); return { kind: k, who: who(g), price: int(g, ...m.price), pitch: pick(g, m.pitch) }; }), book: null };
@@ -27,7 +27,7 @@ export const audience = (rep: number) => 0.15 + (rep / 100) ** 1.3 * 1.6;
 /** Queue the delivery once the rally is over. */
 export function shootRally(g: GameState, e: Entry, result: EventReport['result'], pos: number, of: number, stages: number) {
   const b = booked(e); if (!b) return;
-  (g.footage ??= []).push({ due: g.day + int(g, b.kind === 'amateur' ? 2 : 5, b.kind === 'film' ? 24 : 12), kind: b.kind, who: b.who, event: eventOf(e).name, result, podium: result === 'finished' && pos <= 3 && of >= 4, national: e.level === 'national', stages });
+  (g.footage ??= []).push({ due: g.day + int(g, b.kind === 'amateur' ? 2 : 5, b.kind === 'film' ? 24 : 12), kind: b.kind, who: b.who, event: eventOf(g, e).name, result, podium: result === 'finished' && pos <= 3 && of >= 4, national: e.level === 'national', stages });
 }
 type Shoot = NonNullable<GameState['footage']>[number];
 function deliver(g: GameState, f: Shoot) {

@@ -15,7 +15,7 @@ import type { GameState, Skill } from './types';
 export type Level = 'novice' | 'intermediate' | 'experienced';
 export interface Setup {
   driver: string; team: string; home: string; job: string; salary: number; takeHome: number; living: number; pto: number; flex: 'Low' | 'Moderate' | 'High';
-  savings: number; driving: Level; wrench: Level; rig: boolean; place?: HomePlace; friends: number; difficulty: 'relaxed' | 'realistic' | 'brutal'; seed: string; scenario?: string;
+  savings: number; driving: Level; wrench: Level; rig: boolean; place?: HomePlace; friends: number; difficulty: 'relaxed' | 'realistic' | 'brutal'; seed: string; scenario?: string; passport?: boolean;
 }
 export const DIFFICULTY = {
   relaxed: { label: 'Relaxed', risk: 0.7, cost: 0.7, note: 'Fewer accidents, kinder bills' },
@@ -45,9 +45,11 @@ export function newGame(s: Setup): GameState {
     skills: { ...DRIVE[s.driving], mechanic: WRENCH[s.wrench] }, fatigue: 12, effort: 'steady', rep: s.driving === 'novice' ? 4 : s.driving === 'intermediate' ? 14 : 28,
     gear: s.driving !== 'novice', licenses: {}, rig: s.rig, borrows: [], cars: [], activeCar: null, tires: [], spares: Object.fromEntries(COMPS.map((k) => [k, 0])) as GameState['spares'],
     market: [], marketDay: 0, people: [], entries: [], tasks: [], shop: [], sponsors: [], training: [], trainingLog: [], promoYear: 0, mail: [], decisions: [], rally: null, reports: [], rivals: [],
-    milestones: {}, seasons: [], over: null, lifeDay: 38, rounds: [], titles: [], goal: null, limited: true, prior: s.driving === 'novice' ? 0 : s.driving === 'intermediate' ? 4 : 12,
+    milestones: {}, seasons: [], over: null, lifeDay: 38, rounds: [], titles: [], goal: null, limited: true, vary: 2027, prior: s.driving === 'novice' ? 0 : s.driving === 'intermediate' ? 4 : 12,
   };
   g.place = { home: s.place ?? 'garage', rent: null, tools: s.wrench === 'novice' ? [] : s.wrench === 'intermediate' ? ['impact'] : ['impact', 'welder', 'scan'] };
+  if (job.id === 'shop') { g.clients = 42; g.closed = 0; }
+  g.passport = s.passport ? 0 : null;
   post(g, 'Opening balance', s.savings, 'Savings');
   seedPeople(g, s.friends);
   seedRivals(g);

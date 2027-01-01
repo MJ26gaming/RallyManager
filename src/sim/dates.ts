@@ -49,8 +49,9 @@ export function holidays(y: number, country: 'US' | 'CA'): Map<number, string> {
 export const holidayOn = (day: number, country: 'US' | 'CA') => holidays(yearOf(day), country).get(day);
 export const isWorkday = (day: number, country: 'US' | 'CA') => !isWeekend(day) && !holidayOn(day, country);
 
-/** Published 2027 dates, or the same weekend of the year in later seasons. */
+/** Published 2027 dates, or the same weekend of the year in later seasons, unless that season's version moved. */
 export function eventDates(e: RallyEvent, season: number): { start: number; end: number } {
+  if (e.at && yearOf(e.at.start) === season) return e.at;
   const s = toDay(e.start), len = toDay(e.end) - s;
   if (season === 2027) return { start: s, end: s + len };
   const b = ymd(s);

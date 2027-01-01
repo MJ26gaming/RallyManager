@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import outline from '../../data/geo/outline.json';
-import { EVENTS, EVENT_BY_ID, SERIES_CODE, SERIES_NAME, type Series } from '../../data/events';
+import { EVENTS, SERIES_CODE, SERIES_NAME, type Series } from '../../data/events';
 import { cityOf } from '../../data/geo';
 import { project, MAP_VIEW } from '../../data/projection';
 import { fmtSpan, yearOf, ymd } from '../../sim/dates';
-import { addPlan, deadlines, draft, estimate, live } from '../../sim/plan';
+import { eventIn, eventsIn, offWhy, unsettled } from '../../sim/editions';
+import { calledOff, addPlan, deadlines, draft, estimate, live } from '../../sim/plan';
 import { act, go, set, useGame, useUi } from '../store';
 import { jump, days, Modal, money, num, Panel, Seg, toggle } from '../bits';
 import { CostTable, EventFacts, entryOf, surfaceText, TripEditor } from '../Trip';
@@ -17,58 +18,63 @@ export function MapScreen() {
   const g = useGame(), ui = useUi(), yr = yearOf(g.day);
   const [season, setSeason] = useState(() => (ymd(g.day).m >= 10 ? yr + 1 : yr)), [series, setSeries] = useState<Series | 'all'>('all'), [sort, setSort] = useState<Sort>('date');
   const [level, setLevel] = useState<'regional' | 'national'>('regional'), [cmp, setCmp] = useState<string[]>([]), [comparing, setComparing] = useState(false);
-  const rows = useMemo(() => EVENTS.filter((e) => series === 'all' || e.series === series).map((ev) => {
-    const mine = entryOf(g, ev.id, season), e = mine ?? draft(g, ev.id, season), x = estimate(g, e), closed = !mine && g.day > deadlines(ev, e.start).close;
+  const all = useMemo(() => eventsIn(g, season).filter((e) => series === 'all' || e.series === series).map((ev) => {
+    const mine = entryOf(g, ev.id, season), e = mine ?? draft(g, ev.id, season), x = estimate(g, e), closed = !mine && (g.day > deadlines(ev, e.start).close || calledOff(g, ev.id, season));
     const rep = g.reports.find((r) => r.event === ev.id && r.season === season);
     return { ev, e, x, mine, closed, rep, permile: x.total / (e.level === 'national' ? ev.national!.miles : ev.regional.miles) };
   }).sort((a, b) => sort === 'date' ? a.e.start - b.e.start : sort === 'miles' ? a.x.roundTrip - b.x.roundTrip : sort === 'total' ? a.x.total - b.x.total : sort === 'pto' ? a.x.ptoDays - b.x.ptoDays || a.x.total - b.x.total : a.permile - b.permile), [g, season, series, sort]);
-  const selId = ui.event ?? rows.find((r) => r.mine && live(r.mine))?.ev.id ?? rows.filter((r) => !r.closed).sort((a, b) => a.x.roundTrip - b.x.roundTrip)[0]?.ev.id ?? EVENTS[0].id;
-  const ev = EVENT_BY_ID[selId], mine = entryOf(g, selId, season), lv = mine ? mine.level : ev.national ? level : 'regional', e = mine ?? draft(g, selId, season, lv);
+  // Rallies that have been run stay out of the way until asked for.
+  const over = (r: { e: { end: number }; mine?: { status: string } }) => r.e.end < g.day && r.mine?.status !== 'active';
+  const gone = all.filter(over).length, rows = ui.past ? all : all.filter((r) => !over(r)), picks = cmp.filter((id) => rows.some((r) => r.ev.id === id)), asked = all.find((r) => r.ev.id === ui.event);
+  const selId = (asked && over(asked) && !ui.past ? null : ui.event) ?? rows.find((r) => r.mine && live(r.mine))?.ev.id ?? rows.filter((r) => !r.closed).sort((a, b) => a.x.roundTrip - b.x.roundTrip)[0]?.ev.id ?? rows[0]?.ev.id ?? EVENTS[0].id;
+  const ev = eventIn(g, selId, season), mine = entryOf(g, selId, season), lv = mine ? mine.level : ev.national ? level : 'regional', e = mine ?? draft(g, selId, season, lv);
   const closed = !mine && g.day > deadlines(ev, e.start).close, rep = g.reports.find((r) => r.event === selId && r.season === season);
   const Th = ({ k, children }: { k: Sort; children: string }) => <button type="button" className="quiet" aria-pressed={sort === k} onClick={() => setSort(k)}>{children}</button>;
   return (
     <>
       <div className="head"><div><h1>Event map</h1><p>Every estimate starts at your door in {cityOf(g.home).name}, with your car, your rig and your calendar.</p></div>
         <div className="row">
+          {gone > 0 && <button type="button" aria-pressed={ui.past} onClick={() => set({ past: !ui.past })}>{ui.past ? 'Hide finished' : `Show ${gone} finished`}</button>}
           <Seg label="Season" value={String(season)} options={[yr, yr + 1].map((v) => ({ id: String(v), label: String(v) }))} onChange={(v) => setSeason(Number(v))} />
           <Seg label="Sanctioning body" value={series} options={[{ id: 'all' as const, label: 'All' }, ...(['ARA', 'NRS', 'CRC'] as const).map((id) => ({ id, label: SERIES_CODE[id], title: SERIES_NAME[id] }))]} onChange={setSeries} />
         </div></div>
       <div className="cols c32 mapcols">
         <div className="stack first">
           <MapView rows={rows} sel={selId} onPick={(id) => set({ event: id })} />
-          <Panel title="Compare events" fold="m-list" hint={`${rows.length} rallies`} side={<button type="button" disabled={cmp.length < 2} onClick={() => setComparing(true)}>{cmp.length < 2 ? 'Tick two to compare' : `Compare ${cmp.length} side by side`}</button>}>
-            <div className="scroll" style={{ maxHeight: 900 }} tabIndex={0} aria-label="Event list"><table>
+          <Panel title="Compare events" fold="m-list" hint={`${rows.length} rallies`} side={<button type="button" disabled={picks.length < 2} onClick={() => setComparing(true)}>{picks.length < 2 ? 'Tick two to compare' : `Compare ${picks.length} side by side`}</button>}>
+            {!rows.length && <p className="note">Every {season} rally here has been run. Look at {season + 1}, or show the finished ones.</p>}
+            <div className="scroll" hidden={!rows.length} style={{ maxHeight: 900 }} tabIndex={0} aria-label="Event list"><table>
               <thead><tr><th><span className="soft">Pick</span></th><th>Event</th><th><Th k="date">Date</Th></th><th className="hm">Surface</th><th className="r hm"><Th k="miles">Tow, round trip</Th></th><th className="r hm"><Th k="pto">PTO</Th></th><th className="r"><Th k="total">Total</Th></th><th className="r hm"><Th k="permile">Per stage mile</Th></th></tr></thead>
               <tbody>{rows.map(({ ev: v, e: d, x, mine: m, closed: cl, rep: rr, permile }) => (
                 <tr key={v.id} className={v.id === selId ? 'you' : ''}>
-                  <td><input type="checkbox" aria-label={`Compare ${v.name}`} checked={cmp.includes(v.id)} disabled={!cmp.includes(v.id) && cmp.length >= 4} onChange={() => setCmp(toggle(cmp, v.id))} /></td>
-                  <td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { set({ event: v.id }); jump('event'); }}>{v.name}</button>{(m || rr || cl) && <small> {rr ? 'Done' : m ? (m.status === 'planned' ? 'Planned' : 'Entered') : 'Closed'}</small>}</td>
+                  <td><input type="checkbox" aria-label={`Compare ${v.name}`} checked={picks.includes(v.id)} disabled={!picks.includes(v.id) && picks.length >= 4} onChange={() => setCmp(toggle(picks, v.id))} /></td>
+                  <td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { set({ event: v.id }); jump('event'); }}>{v.name}</button>{(m || rr || cl || calledOff(g, v.id, season) || unsettled(g, v, season)) && <small> {calledOff(g, v.id, season) ? (v.dark ? 'Not running' : 'Called off') : rr ? 'Done' : m ? (m.status === 'planned' ? 'Planned' : 'Entered') : cl ? 'Closed' : 'Permits pending'}</small>}</td>
                   <td className="nowrap">{fmtSpan(d.start, d.end)}</td><td className="hm">{surfaceText(v)}</td><td className="r hm">{num(x.roundTrip)}</td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.total)}</td><td className="r hm">{money(permile)}</td>
                 </tr>))}</tbody></table></div>
           </Panel>
         </div>
-        <div className="stack" id="event">
+        {(rows.length > 0 || series !== 'all') && <div className="stack" id="event">
           <Panel title={ev.name} side={<small>{ev.region}</small>}>
             <p className="soft">{ev.town}, {ev.state}. {SERIES_NAME[ev.series]}.</p>
             {!mine && ev.national && <Seg label="Entry level" value={lv} options={[{ id: 'regional', label: 'Regional' }, { id: 'national', label: 'National' }]} onChange={setLevel} />}
             <div className="stats"><div className="stat"><span>Expected total</span><strong>{money(estimate(g, e).total)}</strong></div><div className="stat"><span>PTO</span><strong>{days(estimate(g, e).ptoDays)}</strong></div><div className="stat"><span>Towing</span><strong>{num(estimate(g, e).check.hours)} h each way</strong></div></div>
-            {rep && !mine ? <div className="row"><button type="button" onClick={() => set({ report: rep.id })}>See your result</button></div> : mine ? <TripEditor g={g} e={mine} /> : closed ? <p className="note">{e.start < g.day ? `The ${season} event has been run.` : `Entries for ${season} have closed.`}</p> : (
+            {rep && !mine ? <div className="row"><button type="button" onClick={() => set({ report: rep.id })}>See your result</button></div> : mine ? <TripEditor g={g} e={mine} /> : closed || calledOff(g, selId, season) ? <p className="note">{calledOff(g, selId, season) ? offWhy(g, selId, season) : e.start < g.day ? `The ${season} event has been run.` : `Entries for ${season} have closed.`}</p> : (
               <div className="row"><button type="button" className="go" onClick={() => { const n = act((s) => addPlan(s, selId, season, lv).id); if (n) set({ plan: n }); }}>Add to plan</button><small>Free until you enter. You can change dates, lodging and transport next.</small></div>
             )}
           </Panel>
           <Panel title="Cost from your door" fold="m-cost" hint={money(estimate(g, e).total)}><CostTable g={g} e={e} /></Panel>
-          <Panel title="The event" fold="m-event" hint={surfaceText(ev)}><EventFacts ev={ev} level={e.level} start={e.start} end={e.end} /></Panel>
-        </div>
+          <Panel title="The event" fold="m-event" hint={surfaceText(ev)}><EventFacts g={g} ev={ev} level={e.level} start={e.start} end={e.end} /></Panel>
+        </div>}
       </div>
-      {comparing && <Compare ids={cmp} season={season} onClose={() => setComparing(false)} />}
+      {comparing && <Compare ids={picks} season={season} onClose={() => setComparing(false)} />}
     </>
   );
 }
 function Compare({ ids, season, onClose }: { ids: string[]; season: number; onClose: () => void }) {
-  const g = useGame(), cols = ids.map((id) => { const ev = EVENT_BY_ID[id], e = entryOf(g, id, season) ?? draft(g, id, season); return { ev, e, x: estimate(g, e), miles: e.level === 'national' ? ev.national!.miles : ev.regional.miles }; });
+  const g = useGame(), cols = ids.map((id) => { const ev = eventIn(g, id, season), e = entryOf(g, id, season) ?? draft(g, id, season); return { ev, e, x: estimate(g, e), miles: e.level === 'national' ? ev.national!.miles : ev.regional.miles }; });
   const rows: [string, (c: (typeof cols)[number]) => number, (n: number) => string, boolean][] = [
     ['Stage miles', (c) => c.miles, (n) => num(n), true], ['Tow, round trip miles', (c) => c.x.roundTrip, (n) => num(n), false], ['Hours each way', (c) => c.x.check.hours, (n) => num(n), false], ['PTO days', (c) => c.x.ptoDays, (n) => num(n, n % 1 ? 1 : 0), false], ['Nights away', (c) => c.x.nights, (n) => num(n), false],
-    ...(['entry', 'fuel', 'rig', 'lodging', 'food', 'rallyfuel', 'tires', 'maintenance', 'crew', 'other', 'setup'] as const).map((k) => [({ entry: 'Entry', fuel: 'Towing fuel', rig: 'Tow rig', lodging: 'Lodging', food: 'Food', rallyfuel: 'Rally fuel', tires: 'Tires', maintenance: 'Maintenance', crew: 'Crew', other: 'Sundries', setup: 'License and gear' })[k], (c: (typeof cols)[number]) => c.x.lines.filter((l) => l.key === k).reduce((s, l) => s + l.amt, 0), money, false] as [string, (c: (typeof cols)[number]) => number, (n: number) => string, boolean]),
+    ...(['entry', 'rental', 'fuel', 'rig', 'lodging', 'food', 'rallyfuel', 'tires', 'maintenance', 'crew', 'other', 'setup'] as const).map((k) => [({ entry: 'Entry', rental: 'Car rental', fuel: 'Towing fuel', rig: 'Tow rig', lodging: 'Lodging', food: 'Food', rallyfuel: 'Rally fuel', tires: 'Tires', maintenance: 'Maintenance', crew: 'Crew', other: 'Sundries', setup: 'License and gear' })[k], (c: (typeof cols)[number]) => c.x.lines.filter((l) => l.key === k).reduce((s, l) => s + l.amt, 0), money, false] as [string, (c: (typeof cols)[number]) => number, (n: number) => string, boolean]),
     ['Total', (c) => c.x.total, money, false], ['Per stage mile', (c) => c.x.total / c.miles, money, false],
   ];
   return (

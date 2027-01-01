@@ -64,12 +64,12 @@ export function finishFix(g: GameState, c: Car, ref: string) {
 
 /* ---------- At the rally ---------- */
 /** How hard the inspectors look, 0 to 1. */
-export function strictness(e: Pick<Entry, 'event' | 'level'>) { const ev = eventOf(e as Entry); return e.level === 'national' ? 0.95 : nationalWeekend(e) ? 0.72 : ev.series === 'NRS' ? 0.3 : (ev.series === 'CRC' ? 0.55 : 0.48) - (ev.field < 40 ? 0.1 : 0); }
+export function strictness(g: GameState, e: Pick<Entry, 'event' | 'level' | 'season'>) { const ev = eventOf(g, e); return e.level === 'national' ? 0.95 : nationalWeekend(g, e) ? 0.72 : ev.series === 'NRS' ? 0.3 : (ev.series === 'CRC' ? 0.55 : 0.48) - (ev.field < 40 ? 0.1 : 0); }
 export const strictWord = (s: number) => (s > 0.9 ? 'National standard, with scales' : s > 0.65 ? 'Thorough' : s > 0.42 ? 'Reasonable' : 'Relaxed');
 export const weekendClass = (g: GameState): ClassKey => g.rally!.cls ?? model(getCar(g, g.entries.find((e) => e.id === g.rally!.entry)!.car)!).cls;
 /** The check before the start. Returns what has to be right before you get a sticker. */
 export function scrutineer(g: GameState, e: Entry, c: Car): { must: FaultId[]; noted: FaultId[] } {
-  const s = strictness(e), full = !certified(c, yearOf(e.start)), must: FaultId[] = [], noted: FaultId[] = [];
+  const s = strictness(g, e), full = !certified(c, yearOf(e.start)), must: FaultId[] = [], noted: FaultId[] = [];
   for (const x of faultsOf(c)) {
     const f = FAULT[x.id];
     if (f.kind === 'class' && !applies(f, model(c).cls)) continue;
@@ -97,7 +97,7 @@ export function fixAtRally(g: GameState, id: FaultId) {
 }
 const soft = (c: Car, id: FaultId) => !FAULT[id].must && FAULT[id].kind === 'safety' && !faultsOf(c).find((f) => f.id === id)?.due;
 export const pleadable = (g: GameState) => { const { r, c } = now(g); return r.pleaded ? [] : (r.mustFix ?? []).filter((id) => soft(c, id)); };
-export const pleadOdds = (g: GameState) => clamp(0.85 - strictness(g.entries.find((e) => e.id === g.rally!.entry)!) * 0.8 + g.rep / 300, 0.05, 0.85);
+export const pleadOdds = (g: GameState) => clamp(0.85 - strictness(g, g.entries.find((e) => e.id === g.rally!.entry)!) * 0.8 + g.rep / 300, 0.05, 0.85);
 /** Promise to fix it before the next one. */
 export function plead(g: GameState) {
   const { r, c } = now(g), ids = pleadable(g);
@@ -121,7 +121,7 @@ export function moveUp(g: GameState) {
 /** After the finish, somebody may want a closer look. Returns why you were thrown out. */
 export function teardown(g: GameState, e: Entry, c: Car, pos: number): string | null {
   const bad = illegal(c, weekendClass(g)); if (!bad.length) return null;
-  const s = strictness(e), base = s > 0.9 ? 0.2 : s > 0.65 ? 0.08 : 0.025;
+  const s = strictness(g, e), base = s > 0.9 ? 0.2 : s > 0.65 ? 0.08 : 0.025;
   if (!chance(g, Math.min(0.8, base * (pos <= 3 ? 2.3 : 1) * (1 + 0.4 * (bad.length - 1))))) return null;
   const f = bad[0], meant = f.known, name = FAULT[f.id].name.toLowerCase(), hit = (s > 0.9 ? 12 : s > 0.65 ? 7 : 3) * (meant ? 1 : 0.4);
   f.known = true; f.due = true; g.rep = clamp(g.rep - hit);
@@ -129,7 +129,7 @@ export function teardown(g: GameState, e: Entry, c: Car, pos: number): string | 
   if (meant) {
     const n = (g.strikes = (g.strikes ?? 0) + 1);
     if (s > 0.65) { const fine = Math.round(e.fee * (s > 0.9 ? 1 : 0.4)); post(g, 'Safety & license', -fine, 'Fine from the stewards', { entry: e.id }); more += ` The stewards fined you $${fine}.`; }
-    if (n > 1 && eventOf(e).series === 'ARA') { const y = yearOf(g.day); g.suspended = dayFrom(n > 2 ? y + 2 : y, 11, 31); more += n > 2 ? ' Your SRU license is revoked. They will hear an appeal in two years.' : ' Your SRU license is suspended for the rest of the season.'; }
+    if (n > 1 && eventOf(g, e).series === 'ARA') { const y = yearOf(g.day); g.suspended = dayFrom(n > 2 ? y + 2 : y, 11, 31); more += n > 2 ? ' Your SRU license is revoked. They will hear an appeal in two years.' : ' Your SRU license is suspended for the rest of the season.'; }
   } else more = ' You told them it came with the car. They wrote that down, and believed about half of it.';
   mail(g, 'Stewards', 'Excluded from the results', `Post-event inspection found this: ${name}. Your result is removed.${more}${s < 0.65 ? ' At an event this size, people mostly just stopped saying hello.' : ''}`, 'bad');
   return `Excluded after the finish, ${name}`;

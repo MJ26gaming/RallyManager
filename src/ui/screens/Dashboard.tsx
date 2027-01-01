@@ -23,7 +23,7 @@ export function outstanding(g: GameState): Todo[] {
   else if (c.project?.length) { if (!g.tasks.some((t) => t.kind === 'build' && t.car === c.id)) out.push({ text: 'Start the next step of your build', to: 'garage' }); }
   else if (c.hold) out.push({ text: 'Repair the chassis so the logbook can be signed', to: 'garage', urgent: true });
   for (const e of g.entries.filter((x) => x.status === 'planned' || x.status === 'entered')) {
-    const ev = eventOf(e), dl = deadlines(ev, e.start), left = e.depart - g.day;
+    const ev = eventOf(g, e), dl = deadlines(ev, e.start), left = e.depart - g.day;
     if (e.status === 'planned' && g.day >= dl.open) out.push({ text: `Enter ${ev.name} by ${fmtShort(g.day < dl.late ? dl.late - 1 : dl.close)}`, to: 'calendar', plan: e.id, urgent: dl.close - g.day < 7 });
     if (e.status === 'entered' && left < 75) {
       if (leaveDays(g, e) > 0 && (e.pto === 'none' || e.pto === 'denied')) out.push({ text: `${e.pto === 'denied' ? 'Time off was denied' : 'Request time off'} for ${ev.name}`, to: 'calendar', plan: e.id, urgent: left < 21 });
@@ -32,8 +32,8 @@ export function outstanding(g: GameState): Todo[] {
   }
   const next = g.entries.find((e) => e.status === 'entered');
   if (next && c && !c.totalled && !c.project?.length) {
-    const kind = eventOf(next).surface.snow > 0.5 ? 'winter' : 'gravel', n = bestTires(g, kind, 8).filter((t) => t.tread > 30).length;
-    if (n < 6) out.push({ text: `Only ${n} good ${kind} tires for ${eventOf(next).name}`, to: 'garage', urgent: n < 4 });
+    const kind = eventOf(g, next).surface.snow > 0.5 ? 'winter' : 'gravel', n = bestTires(g, kind, 8).filter((t) => t.tread > 30).length;
+    if (n < 6) out.push({ text: `Only ${n} good ${kind} tires for ${eventOf(g, next).name}`, to: 'garage', urgent: n < 4 });
     const weak = COMPS.filter((k) => c.comps[k].known < 40);
     if (weak.length) out.push({ text: `Look at the ${weak.map((k) => COMP[k].name.toLowerCase()).join(', ')}`, to: 'garage' });
   }
@@ -50,14 +50,14 @@ export function SeasonStrip({ g, year }: { g: GameState; year: number }) {
       {MONTHS.map((m) => <span key={m}>{m.slice(0, 3)}</span>)}
       {yearOf(g.day) === year && <div className="now" style={{ left: x(g.day) }} />}
       {es.map((e) => { const r = g.reports.find((y) => y.entry === e.id); return (
-        <button key={e.id} type="button" className={r ? (r.result === 'finished' ? 'done' : 'out') : e.status === 'entered' ? 'in' : ''} style={{ left: x(e.start) }} title={`${eventOf(e).name}, ${fmtDay(e.start)}`} aria-label={`${eventOf(e).name}, ${r ? r.result : e.status}`} onClick={() => (r ? set({ report: r.id }) : go('calendar', { plan: e.id }))}>{r ? (r.result === 'finished' ? `P${r.pos}` : 'DNF') : ymd(e.start).d}</button>); })}
+        <button key={e.id} type="button" className={r ? (r.result === 'finished' ? 'done' : 'out') : e.status === 'entered' ? 'in' : ''} style={{ left: x(e.start) }} title={`${eventOf(g, e).name}, ${fmtDay(e.start)}`} aria-label={`${eventOf(g, e).name}, ${r ? r.result : e.status}`} onClick={() => (r ? set({ report: r.id }) : go('calendar', { plan: e.id }))}>{r ? (r.result === 'finished' ? `P${r.pos}` : 'DNF') : ymd(e.start).d}</button>); })}
     </div>
   );
 }
 export function Dashboard() {
   const g = useGame(), c = car(g), y = yearOf(g.day), todo = outstanding(g), f = forecast(g), st = careerStats(g);
   const next: Entry | undefined = g.entries.find((e) => live(e) && e.status !== 'planned') ?? g.entries.find(live);
-  const ev = next && eventOf(next), est = next && estimate(g, next);
+  const ev = next && eventOf(g, next), est = next && estimate(g, next);
   const tables = useMemo(() => myTables(g), [g]);
   return (
     <>

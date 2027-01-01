@@ -14,6 +14,9 @@ import { ageCars, clean, finishFix } from './tech';
 import { fileClaim, tireDay } from './tires';
 import { lockUp, payday, resolveApply, takeJob } from './work';
 import { maybeLife } from './life';
+import { payLoan } from './loan';
+import { cancelRental } from './rental';
+import { organizers } from './calls';
 import { closeSeason } from './champ';
 import { dailyRounds, rivalWinter } from './rivals';
 import { checkGoal } from './goals';
@@ -60,7 +63,7 @@ function work(g: GameState) {
     const c = t.car ? getCar(g, t.car) : undefined;
     if (t.car && (!c || c.shopUntil > g.day || c.readyDay > g.day)) continue;
     const use = Math.min(h, t.hours - t.done);
-    t.done += use; h -= use;
+    t.done += use; h -= use; g.wrenched = Math.round(((g.wrenched ?? 0) + use) * 10) / 10;
     if (t.done >= t.hours - 0.01) { g.tasks = g.tasks.filter((x) => x !== t); finishTask(g, t); }
   }
 }
@@ -93,7 +96,7 @@ function newYear(g: GameState, y: number) {
   for (const p of g.people) { p.rel = clamp(p.rel + (40 - p.rel) * 0.08); if (p.events === 0 && p.rel < 20) p.rel += 4; }
   closeSeason(g, y - 1); checkGoal(g); rivalWinter(g, y);
 }
-export const RALLY_CATS = ['Car purchase', 'Tow rig', 'Safety & license', 'Entry fee', 'Towing', 'Lodging', 'Food', 'Rally fuel', 'Crew', 'Tires', 'Spares', 'Repairs', 'Build', 'Training', 'Event sundries', 'Medical', 'Unpaid leave'];
+export const RALLY_CATS = ['Car purchase', 'Tow rig', 'Safety & license', 'Entry fee', 'Towing', 'Lodging', 'Food', 'Rally fuel', 'Crew', 'Tires', 'Spares', 'Repairs', 'Build', 'Car rental', 'Training', 'Event sundries', 'Medical', 'Unpaid leave'];
 /** Net rally spending for a calendar year, after refunds, resale and sponsor cash. */
 export function rallySpend(g: GameState, y: number): number {
   return -g.ledger.filter((t) => ymd(t.day).y === y && (RALLY_CATS.includes(t.cat) || ['Refund', 'Car sale', 'Tire sale', 'Sponsor'].includes(t.cat))).reduce((s, t) => s + t.amt, 0);
@@ -109,6 +112,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     if (g.lender && g.lender.mood < 65) moodLender(g, 1.5);
     post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
     if (rentNow(g)) post(g, 'Workshop', -rentNow(g), `Rent, ${where(g).name.toLowerCase()}`);
+    payLoan(g);
     if (g.cash < 0) post(g, 'Interest', Math.min(-1, g.cash * K.creditMonthly), 'Credit card interest');
     g.pto = Math.round((g.pto + g.job.pto / 12) * 100) / 100;
     g.standing = clamp(g.standing + (72 - g.standing) * 0.07);
@@ -140,18 +144,20 @@ export function tick(g: GameState, away: Entry | null = null): number {
       c.saleListed = null;
     }
   }
-  dailyRounds(g);
+  organizers(g); dailyRounds(g);
+  if (g.passport === g.day) mail(g, 'Passport office', 'Your passport is here', 'The photo makes you look like a customs problem. You can cross the border to rally now.', 'good');
   processInvites(g); processPto(g); runTraining(g); checkDeals(g);
   if (g.day >= g.marketDay) refreshMarket(g);
   for (const e of g.entries) {
-    const ev = eventOf(e), dl = deadlines(ev, e.start);
+    const ev = eventOf(g, e), dl = deadlines(ev, e.start);
     if (e.status === 'planned') {
       if (g.day === dl.open) mail(g, ev.name, 'Entries are open', `The early rate runs until ${fmtDay(dl.late - 1)}.`, 'info');
       if (g.day === dl.late - 2) mail(g, ev.name, 'Early entry closes in two days', 'After that the late fee applies.', 'bad');
       if (g.day === dl.close - 1) mail(g, ev.name, 'Entries close tomorrow', 'You are planning this rally but have not entered.', 'bad');
-      if (g.day > dl.close) { e.status = 'missed'; mail(g, ev.name, 'Entries closed', 'You did not enter in time, so the plan was dropped.', 'bad'); }
+      if (g.day > dl.close) { if (e.rental) cancelRental(g, e); e.status = 'missed'; mail(g, ev.name, 'Entries closed', 'You did not enter in time, so the plan was dropped.', 'bad'); }
     }
     if (e.status === 'entered' && g.day > e.depart && !away) {
+      if (e.rental) cancelRental(g, e);
       e.status = 'missed'; g.rep = clamp(g.rep - 2);
       mail(g, ev.name, 'Did not start', 'You never left home. The entry fee is gone.', 'bad');
     }
@@ -182,22 +188,22 @@ export function advanceTime(g: GameState, max: number, untilNews: boolean): Adva
   if (g.rally) refuse('Finish the rally weekend first.');
   if (g.decisions.length) return { days: 0, why: 'A decision is waiting' };
   const dep = departing(g);
-  if (dep) return { days: 0, why: `Today is departure day for ${eventOf(dep).name}` };
+  if (dep) return { days: 0, why: `Today is departure day for ${eventOf(g, dep).name}` };
   for (let i = 1; i <= max; i++) {
     const top = g.mail[0]?.id ?? 0;
     const busy = g.tasks.length + g.shop.length > 0;
     tick(g);
     if (g.decisions.length) return { days: i, why: g.decisions[0].title };
     const dd = departing(g);
-    if (dd) return { days: i, why: `Departure day for ${eventOf(dd).name}` };
+    if (dd) return { days: i, why: `Departure day for ${eventOf(g, dd).name}` };
     if (untilNews) {
       const fresh = g.mail.filter((m) => m.id > top && m.tone !== 'info');
       if (fresh.length) return { days: i, why: fresh[fresh.length - 1].subject };
-      const open = g.entries.find((e) => e.status === 'planned' && g.day === deadlines(eventOf(e), e.start).open);
-      if (open) return { days: i, why: `Entries open for ${eventOf(open).name}` };
+      const open = g.entries.find((e) => e.status === 'planned' && g.day === deadlines(eventOf(g, e), e.start).open);
+      if (open) return { days: i, why: `Entries open for ${eventOf(g, open).name}` };
       if (busy && g.tasks.length + g.shop.length === 0) return { days: i, why: 'The work list is empty' };
       const soon = g.entries.find((e) => e.status === 'entered' && e.depart - g.day === 7);
-      if (soon) return { days: i, why: `${eventOf(soon).name} is a week away` };
+      if (soon) return { days: i, why: `${eventOf(g, soon).name} is a week away` };
     }
   }
   return { days: max, why: '' };
@@ -237,6 +243,10 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
     if (f.t === 'rep') g.rep = clamp(g.rep + f.d);
     if (f.t === 'pto') { if (boss(g)) lockUp(g, -f.d, 'Shop closed for family'); else g.pto += f.d; }
     if (f.t === 'clients' && boss(g)) g.clients = clamp((g.clients ?? 0) + f.d, 0, 92);
+    if (f.t === 'twist') { const c = getCar(g, f.car); if (c) { c.twist = clamp(c.twist + f.d, 0, 60); c.history.push({ day: g.day, text: 'Put on an alignment rack by a friendly shop.' }); } }
+    if (f.t === 'delay') { const t = g.tasks.find((x) => x.id === f.task); if (t) t.ready += f.d; }
+    if (f.t === 'lodging') { const e = g.entries.find((x) => x.id === f.entry); if (e && e.status === 'entered') { e.lodging = f.to; e.bookedDay = g.day; } }
+    if (f.t === 'raise') { const j = g.job; j.salary = Math.round((j.salary * f.k) / 100) * 100; j.takeHome = Math.round((j.takeHome * f.k) / 5) * 5; j.flex = f.flex; g.promoted = g.day; }
     if (f.t === 'job') takeJob(g, f.job);
     if (f.t === 'tires') addTires(g, f.n, f.kind, 'used', f.tread, 0);
     if (f.t === 'claim') fileClaim(g, f.pos, f.ahead);

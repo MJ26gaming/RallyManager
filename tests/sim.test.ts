@@ -66,7 +66,7 @@ describe('event data', () => {
       const s = e.surface; expect(s.gravel + s.tarmac + s.snow + s.sand).toBeCloseTo(1);
       const w = e.weather; expect(w.dry + w.wet + w.snow + w.ice).toBeCloseTo(1);
       expect(toDay(e.end)).toBeGreaterThanOrEqual(toDay(e.start));
-      expect(e.regional.late).toBeGreaterThan(e.regional.fee);
+      if (e.sprint) expect(e.regional.late).toBe(e.regional.fee); else expect(e.regional.late).toBeGreaterThan(e.regional.fee);
     }
   });
   it('has a road distance from every city to every event', () => {
@@ -158,7 +158,7 @@ describe('vehicles and trips', () => {
 
 describe('names and entry lists', () => {
   it('uses invented names for rallies and schools', () => {
-    const real = /sno\*?drift|perce-neige|sandblast|wild west|acre wood|olympus|mccreary|oregon trail|headwaters|black river|susquehannock|ozark rally|rally colorado|black bear|ojibwe|beauce|pacific forest|tour de forest|lake superior|charlevoix|show-me|tall pines|big white|nemadji|o'neil|dirtfish|rally ready/i;
+    const real = /sno\*?drift|perce-neige|sandblast|wild west|acre wood|olympus|mccreary|oregon trail|headwaters|black river|susquehannock|ozark rally|rally colorado|black bear|ojibwe|beauce|pacific forest|tour de forest|nagle|lake superior|charlevoix|show-me|tall pines|big white|nemadji|o'neil|dirtfish|rally ready/i;
     for (const e of EVENTS) { expect(e.name).not.toMatch(real); expect(e.blurb).not.toMatch(real); }
     for (const s of SCHOOLS) expect(s.name).not.toMatch(real);
     const series = /\bARA\b|\bW?E?CRC\b|\bNRS\b|NASA|American Rally|Canadian Rally|\bCARS\b/;
@@ -194,8 +194,8 @@ describe('championships', () => {
     expect([1, 10, 11, 0].map((p) => pointsFor(ev('pines'), 'national', p))).toEqual([22, 3, 2, 1]);
   });
   it('puts every rally in exactly one table per level', () => {
-    for (const e of EVENTS) { expect(CHAMPS.some((c) => c.id === champOf(e, 'regional'))).toBe(true); if (e.national) expect(['ara-nat', 'crc']).toContain(champOf(e, 'national')); }
-    for (const c of CHAMPS) expect(calendar(c.id, 2027).length).toBeGreaterThan(1);
+    for (const e of EVENTS) { expect(CHAMPS.some((c) => c.id === champOf(e, 'regional'))).toBe(!e.sprint); if (e.national) expect(['ara-nat', 'crc']).toContain(champOf(e, 'national')); }
+    for (const c of CHAMPS) expect(calendar(blank(), c.id, 2027).length).toBeGreaterThan(1);
   });
   it('keeps the best five and allows one round from another region', () => {
     const g = blank(); g.rounds = ['wildwest', 'prescott', 'ridge', 'tourdeforest', 'colorado', 'olympus'].map((e) => round(e, 'regional', [YOU])).concat(round('acre', 'regional', [YOU]), round('sofr', 'regional', [YOU]));

@@ -13,6 +13,7 @@ import { boss } from '../src/sim/core';
 import { openShop, SHOP } from '../src/sim/work';
 import type { FaultId } from '../src/data/faults';
 import { certified, certify, faultsOf, fixAtRally, moveUp, orderFix, plead } from '../src/sim/tech';
+import { applyPassport, needsPassport } from '../src/sim/travel';
 import { buyTool, weldBlock } from '../src/sim/workshop';
 import { joinWheel } from '../src/sim/tires';
 import type { BrandId } from '../src/data/tires';
@@ -96,8 +97,9 @@ export function step(g: GameState, p: Policy) {
     choose(g, p);
   }
   for (const e of g.entries.filter(live)) {
-    if (e.status === 'planned') { if (c && c.readyDay <= g.day + 20 && g.day >= deadlines(eventOf(e), e.start).open) attempt(() => register(g, e, true)); }
+    if (e.status === 'planned') { if (c && c.readyDay <= g.day + 20 && g.day >= deadlines(eventOf(g, e), e.start).open) attempt(() => register(g, e, true)); }
     if (e.pto === 'none') attempt(() => askPto(g, e));
+    if (g.passport == null && needsPassport(g, eventOf(g, e))) attempt(() => applyPassport(g, e.depart - g.day < 75));
     if (e.status === 'entered') {
       if (e.lodging !== 'motel') changeTrip(g, e, { lodging: 'motel' });
       if (!e.codriver && !Object.entries(e.invites).some(([id, i]) => i.state === 'asked' && g.people.find((x) => x.id === id)!.role === 'codriver')) { const o = g.people.filter((x) => x.role === 'codriver' && !e.invites[x.id]).sort((a, b) => willing(g, b, e).p - willing(g, a, e).p)[0]; if (o) attempt(() => ask(g, e, o.id)); }

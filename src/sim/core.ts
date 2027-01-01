@@ -20,10 +20,10 @@ export const country = (g: GameState) => cityOf(g.home).country;
 export const costIndex = (g: GameState) => COST_INDEX[cityOf(g.home).state] ?? 1;
 export const spendable = (g: GameState) => g.cash + K.creditLimit;
 export const canPay = (g: GameState, amt: number) => spendable(g) >= amt;
-export const car = (g: GameState, id = g.activeCar): Car | undefined => g.cars.find((c) => c.id === id);
+export const car = (g: GameState, id = g.activeCar): Car | undefined => g.cars.find((c) => c.id === id) ?? (id ? g.entries.find((e) => e.rental?.car.id === id)?.rental!.car : undefined);
 /** This month's workshop rent. */
 export const rentNow = (g: GameState) => { const r = g.place?.rent; return r && !boss(g) ? Math.round((PLACES[r].rent * (0.4 + 0.6 * costIndex(g))) / 5) * 5 : 0; };
-export const disposable = (g: GameState) => g.job.takeHome - g.job.living - rentNow(g);
+export const disposable = (g: GameState) => g.job.takeHome - g.job.living - rentNow(g) - (g.loan?.monthly ?? 0);
 export const dayRate = (g: GameState) => Math.round((g.job.takeHome * 12) / 260);
 /** True when the player runs their own shop, so nobody approves or pays for days off. */
 export const boss = (g: GameState) => g.job.id === 'shop';

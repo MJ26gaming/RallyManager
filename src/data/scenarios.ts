@@ -38,7 +38,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'regional', name: 'The regional regular', tag: 'Duluth, Minnesota', story: 'You have done this for years. The car is sorted, the crew knows where everything is, and the same three people keep beating you.',
     has: ['A well-developed Civic', 'A crew that turns up', 'A parts discount', 'Seasons of experience'],
-    setup: { driver: 'Jordan Aho', team: 'North Shore Rally', home: 'Duluth|MN', job: 'engineer', savings: 14000, driving: 'experienced', wrench: 'intermediate', rig: true, friends: 78 },
+    setup: { driver: 'Jordan Aho', team: 'North Shore Rally', home: 'Duluth|MN', job: 'engineer', savings: 14000, driving: 'experienced', wrench: 'intermediate', rig: true, friends: 78, passport: true },
     car: { model: 'civic', year: 1999, level: 86, err: 4, text: 'Six seasons with you. You know every bolt.' }, gear: true, rep: 34, place: { home: 'garage', rent: null, tools: ['impact', 'welder', 'hoist', 'align', 'scan'] }, tow: { truck: 'gas', trailer: 'alum', cond: 78 },
     tires: [{ n: 4, tread: 100 }, { n: 6, tread: 60 }], spares: ['steering', 'brakes', 'cooling'], deal: 'parts', goal: { id: 'title', text: 'Win a regional class championship' },
   },

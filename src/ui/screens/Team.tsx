@@ -18,7 +18,7 @@ export function Team() {
   return (
     <>
       <div className="head"><div><h1>Team</h1><p>People have jobs and limits. Good lodging, finishing, and not asking every month keeps them around.</p></div><Seg label="Role" value={role} options={[{ id: 'codriver', label: 'Co-drivers' }, { id: 'crew', label: 'Crew' }]} onChange={setRole} /></div>
-      <Panel title={e ? `Who is coming to ${eventOf(e).name}` : 'No trip to staff'} side={trips.length > 1 && e && <select aria-label="Trip" style={{ width: 'auto' }} value={e.id} onChange={(x) => set({ plan: x.target.value })}>{trips.map((t) => <option key={t.id} value={t.id}>{eventOf(t).name}, {fmtShort(t.start)}</option>)}</select>}>
+      <Panel title={e ? `Who is coming to ${eventOf(g, e).name}` : 'No trip to staff'} side={trips.length > 1 && e && <select aria-label="Trip" style={{ width: 'auto' }} value={e.id} onChange={(x) => set({ plan: x.target.value })}>{trips.map((t) => <option key={t.id} value={t.id}>{eventOf(g, t).name}, {fmtShort(t.start)}</option>)}</select>}>
         {e ? (
           <>
             <p>Leaving {fmtShort(e.depart)}, back {fmtShort(e.back)}. {LODGING[e.lodging].name}. {e.status === 'planned' ? 'You can ask before you have entered.' : ''}</p>

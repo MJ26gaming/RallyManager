@@ -10,7 +10,9 @@ import { YOU } from './champ';
 export const SAVE_VERSION = 2;
 /** Bring an older save up to date in place. Returns null when it is from a newer or unknown version. */
 export function migrate(g: GameState): GameState | null {
-  if (g.version === SAVE_VERSION) { splitClasses(g); if (!g.finds) refreshFinds(g); return g; }
+  // Plans already made keep the events they were made for.
+  g.vary ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season)) + 1;
+  if (g.version === SAVE_VERSION) { splitClasses(g); g.passport = g.passport === undefined ? 0 : g.passport; if (!g.finds) refreshFinds(g); return g; }
   if (g.version !== 1) return null;
   const h = { rng: hash(`${g.seed}|v2`) }, season = yearOf(g.day);
   g.rounds = []; g.titles = []; g.scenario = 'custom'; g.goal = null;
@@ -28,7 +30,7 @@ export function migrate(g: GameState): GameState | null {
     }
     record(g, round);
   }
-  g.version = SAVE_VERSION;
+  g.version = SAVE_VERSION; g.passport ??= 0;
   splitClasses(g); refreshFinds(g);
   return g;
 }

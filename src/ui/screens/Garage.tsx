@@ -13,7 +13,7 @@ import { K } from '../../data/constants';
 import { CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
 import { atHome, boss, car, disposable, rentNow } from '../../sim/core';
 import { fmtShort, yearOf } from '../../sim/dates';
-import { buyCar, buySpare, buyTires, carName, carValue, failChance, inspectListing, listForSale, model, orderRepair, patchTire, proInspect, quickOffer, quotes, readiness, reshell, sellNow, sellTire, sparePrice, symptom, tirePrice, tireResale, wearRate, type TireDeal } from '../../sim/vehicles';
+import { buyOut, buyoutPrice, offerShare, partners, buyCar, buySpare, buyTires, carName, carValue, failChance, inspectListing, listForSale, model, orderRepair, patchTire, proInspect, quickOffer, quotes, readiness, reshell, sellNow, sellTire, sparePrice, symptom, tirePrice, tireResale, wearRate, type TireDeal } from '../../sim/vehicles';
 import type { Car, Listing, Tire } from '../../sim/types';
 import { act, toast, useGame } from '../store';
 import { count, Bar, condWord, Empty, money, num, jump, Panel, Seg, Stat, useShort } from '../bits';
@@ -69,6 +69,7 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
           <PaintPanel c={c} />
           <WorkList fold />
           <Panel title="History" fold="g-hist" hint={count(c.history.length, 'entry', 'entries')}><ul className="list" style={{ maxHeight: 210, overflowY: 'auto' }} tabIndex={0} aria-label="Car history">{[...c.history].reverse().map((h, i) => <li key={i}>{h.text} <small>{fmtShort(h.day)}, {yearOf(h.day)}</small></li>)}</ul></Panel>
+          <Shared c={c} />
           <Panel title="Sell this car" fold="g-sell" hint={`${money(quickOffer(c))} today`}>{c.coOwner && <p><b>{g.people.find((p) => p.id === c.coOwner!.person)?.name} owns {Math.round(c.coOwner.share * 100)}% of this car</b>, pays that share of repairs, and gets it back when you sell.</p>}
             <p>A dealer would give you {money(quickOffer(c))} today. Advertising it takes two to six weeks and usually brings more.</p>
             <div className="row"><button type="button" onClick={() => act((s) => listForSale(s, c.id))}>{c.saleListed ? `Listed at ${money(c.saleListed.ask)}. Take it down` : 'Advertise it'}</button>{sell ? <><button type="button" className="danger" onClick={() => { act((s) => sellNow(s, c.id)); setSell(false); }}>Yes, sell for {money(quickOffer(c))}</button><button type="button" className="quiet" onClick={() => setSell(false)}>Keep it</button></> : <button type="button" className="quiet" onClick={() => setSell(true)}>Sell today</button>}</div>
@@ -76,6 +77,19 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
         </div>
       </div>
     </>
+  );
+}
+/** Half a car costs half as much to fix. */
+function Shared({ c }: { c: Car }) {
+  const g = useGame(), list = partners(g, c), o = c.coOwner, who = o && g.people.find((p) => p.id === o.person)?.name, wait = (g.asked ?? 0) > g.day;
+  if (c.totalled || (!o && !list.length)) return null;
+  return (
+    <Panel title="Share the car" fold="g-share" hint={o ? `${who} owns ${Math.round(o.share * 100)}%` : undefined}>
+      {o ? <><p>{who} pays {Math.round(o.share * 100)}% of repairs.</p><div className="row"><button type="button" onClick={() => act((s) => buyOut(s, c.id))}>Buy them out, {money(buyoutPrice(c))}</button></div></>
+        : <><p>Sell part of it to a friend. They pay now, and pay their part of every repair after that.</p>
+          <table className="cost"><tbody>{list.map((p) => <tr key={p.id}><td>{p.name}<small>{Math.round(p.share * 100)}% of the car, {Math.round(p.odds * 100)}% likely</small></td><td className="r"><button type="button" className="small" disabled={wait} aria-label={`Offer ${p.name} a share for ${money(p.pays)}`} onClick={() => { const yes = act((s) => offerShare(s, c.id, p.id)); if (yes !== undefined) toast(yes ? `${p.name} is in` : `${p.name} said no`, !yes); }}>Offer, {money(p.pays)}</button></td></tr>)}</tbody></table>
+          {wait && <small>You asked recently. Try again on {fmtShort(g.asked!)}.</small>}</>}
+    </Panel>
   );
 }
 export function TireCard({ t, cls = '', onClick, children }: { t: Tire; cls?: string; onClick?: () => void; children?: React.ReactNode }) {

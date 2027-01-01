@@ -23,7 +23,7 @@ export const brandPunct = (ts: Tire[]) => mean(ts, (t) => (t.kind === 'winter' ?
 export const brandWear = (t: Tire) => (t.kind === 'winter' ? (t.brand === 'kitano' ? 0.9 : 1) : brandOf(t).wear);
 
 /* ---------- Contingency ---------- */
-export const nationalWeekend = (e: Pick<Entry, 'event'>) => { const ev = eventOf(e as Entry); return ev.series === 'ARA' && !!ev.national; };
+export const nationalWeekend = (g: GameState, e: Pick<Entry, 'event' | 'season'>) => { const ev = eventOf(g, e); return ev.series === 'ARA' && !!ev.national; };
 /** Your four tires' brand, if they match and each still has an invoice that counts. */
 export function matched(g: GameState, ids: string[]): { id: BrandId; ok: boolean } | null {
   const ts = ids.map((id) => g.tires.find((t) => t.id === id)).filter((t): t is Tire => !!t && t.kind === 'gravel');
@@ -36,7 +36,7 @@ type Row = { name: string; id?: string; you: boolean; time: number | null };
 export function contingency(g: GameState, e: Entry, result: EventReport['result'], cls: Row[], all: Row[]): string | null {
   const m = matched(g, g.rally!.mounted);
   if (result !== 'finished' || !m || m.id === 'mt') return null;
-  const b = brand(m.id), pos = cls.findIndex((x) => x.you) + 1, nat = nationalWeekend(e), year = yearOf(e.start), no = (why: string) => `${b.name} contingency: no award, ${why}.`;
+  const b = brand(m.id), pos = cls.findIndex((x) => x.you) + 1, nat = nationalWeekend(g, e), year = yearOf(e.start), no = (why: string) => `${b.name} contingency: no award, ${why}.`;
   const award = (n: number, why: string) => {
     addTires(g, n, 'gravel', 'award', 100, 0, false, m.id);
     for (const id of g.rally!.mounted.slice(0, n)) g.tires.find((t) => t.id === id)!.promo = false;
@@ -92,7 +92,7 @@ function settleClaim(g: GameState, c: { pos: number; ahead: string }) {
 /* ---------- The snow tire auctions ---------- */
 const HANDLES = ['snowbelt_subie', 'icenotes_ray', 'studs4sale', 'yooper_garage', 'frozenlake88', 'last3seconds'];
 const DESC = ['Used one winter. Stored in a basement, next to the furnace.', 'From my late co-driver\'s collection. He is fine, he moved to Arizona.', 'Some nicks. Do not ask about the fourth one.', 'I know what I have.'];
-export const snowAhead = (g: GameState) => g.entries.some((e) => (e.status === 'planned' || e.status === 'entered') && eventOf(e).surface.snow > 0.5 && e.start - g.day < 60);
+export const snowAhead = (g: GameState) => g.entries.some((e) => (e.status === 'planned' || e.status === 'entered') && eventOf(g, e).surface.snow > 0.5 && e.start - g.day < 60);
 /** What the page shows today. The real money turns up in the last few seconds. */
 export function askingNow(g: GameState) { const a = g.auction!, f = Math.max(0, Math.min(1, (g.day - a.start) / (a.end - a.start))); return Math.round((a.top * (0.16 + 0.46 * f)) / 5) * 5; }
 export function bidOn(g: GameState, max: number) {
