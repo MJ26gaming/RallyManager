@@ -1,3 +1,4 @@
+import { linkedNow, runLinked } from './linked';
 import { an } from './knack';
 import { K } from '../data/constants';
 import { CARS, COMP, COMPS, type CompKey } from '../data/cars';
@@ -83,14 +84,12 @@ const EVENTS: LifeEvent[] = [
     },
   },
   { // A confirmed crew member has a life of their own.
-    w: (g) => { const e = upcoming(g, 45); return e && e.crew.length + (e.codriver ? 1 : 0) ? 0.8 : 0; },
+    w: (g) => { const e = upcoming(g, 45); return e && e.crew.length ? 0.6 : 0; },
     run: (g) => {
-      const e = upcoming(g, 45)!, id = pick(g, [...e.crew, ...(e.codriver ? [e.codriver] : [])]), p = g.people.find((x) => x.id === id)!;
-      const isCo = id === e.codriver, baby = p.role === 'crew' && chance(g, 0.25);
-      if (isCo) e.codriver = null; else e.crew = e.crew.filter((x) => x !== id);
-      e.invites[id] = { state: 'no', day: g.day, why: baby ? 'Expecting a child' : 'Time off denied' };
+      const e = upcoming(g, 45)!, id = pick(g, e.crew), p = g.people.find((x) => x.id === id)!, baby = chance(g, 0.25);
+      e.crew = e.crew.filter((x) => x !== id); e.invites[id] = { state: 'no', day: g.day, why: baby ? 'Expecting a child' : 'Time off denied' };
       if (baby) p.blackout = g.day + 240;
-      mail(g, p.name, `About ${eventOf(g, e).name}`, baby ? 'We are having a baby, so I am out for a while. Name the next shell after them.' : `My time off just got denied. I am really sorry. You need to find another ${isCo ? 'co-driver' : 'pair of hands'}.`, 'bad');
+      mail(g, p.name, `About ${eventOf(g, e).name}`, baby ? 'We are having a baby, so I am out for a while. Name the next shell after them.' : 'My time off just got denied. I am really sorry. You need to find another pair of hands.', 'bad');
     },
   },
   { // Loose ends on the tow rig.
@@ -219,9 +218,9 @@ const EVENTS: LifeEvent[] = [
 
 export function maybeLife(g: GameState) {
   if (g.day < g.lifeDay || g.rally) return;
-  const ws = EVENTS.map((e) => e.w(g)), sum = ws.reduce((a, b) => a + b, 0);
+  const links = linkedNow(g), ws = [...EVENTS.map((e) => e.w(g)), ...links.map((x) => x.w)], sum = ws.reduce((a, b) => a + b, 0);
   let x = range(g, 0, sum);
-  for (let i = 0; i < EVENTS.length; i++) { x -= ws[i]; if (x < 0) { EVENTS[i].run(g); break; } }
+  for (let i = 0; i < ws.length; i++) { x -= ws[i]; if (x < 0) { if (i < EVENTS.length) EVENTS[i].run(g); else runLinked(g, links[i - EVENTS.length].x); break; } }
   g.lifeDay = g.day + int(g, 24, 52);
 }
 export const creditLimit = K.creditLimit;

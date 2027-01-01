@@ -1,3 +1,4 @@
+import { covers } from '../../sim/linked';
 import { useState } from 'react';
 import { country, laid } from '../../sim/core';
 import { calledOff, datesIn } from '../../sim/editions';
@@ -67,6 +68,7 @@ function itemsOn(g: GameState, d: number, all: boolean): Item[] {
     for (const [on, t] of [[dl.open, 'entries open'], [dl.late, 'late fee starts'], [dl.close, 'entries close']] as const) if (on === d) out.push({ key: `${e.id}${t}`, cls: 'due', short: `${name}: ${t}`, text: `${name}: ${t}`, go: () => set({ plan: e.id }) });
   }
   for (const t of g.training) if (d >= t.start - t.lead && d <= t.end) out.push({ key: t.id, trip: t.id, cls: 'train', short: TRAINING[t.kind] ?? 'Training', text: TRAINING[t.kind] ?? 'Training' });
+  if (covers(g).includes(d) || g.duty === d) out.push({ key: `duty${d}`, cls: 'pto', short: 'Covering at work', text: 'You promised to work this Saturday' });
   if (d > g.day) for (const t of g.tasks) if (t.ready === d) out.push({ key: t.id, cls: 'plain', short: 'Parts arrive', text: `Parts arrive: ${t.title}` });
   for (const x of g.shop) if (x.done === d) out.push({ key: x.id, cls: 'plain', short: 'Car back from shop', text: 'Car back from the shop' });
   if (all) for (const { ev, start, end } of datesIn(g, y)) if (start === d && !calledOff(g, ev.id, y) && !g.entries.some((x) => x.event === ev.id && x.season === y && (live(x) || x.status === 'done'))) out.push({ key: ev.id, cls: 'avail', short: ev.name, text: ev.name, title: `${ev.name}, ${fmtSpan(start, end)}`, go: () => go('map', { event: ev.id, season: y, past: end < g.day }) });

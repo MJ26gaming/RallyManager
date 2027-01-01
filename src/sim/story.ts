@@ -53,7 +53,7 @@ export function farewell(g: GameState, c: Car): string {
   return `${spanWord(l.days)}, ${bits.join(', ')}.${l.best ? ` It took you to P${l.best.pos} of ${l.best.of} at ${l.best.name}.` : l.starts ? ' It never got you to a finish, and it did try.' : ''} The money will be gone by spring.`.replace(/^./, (x) => x.toUpperCase());
 }
 /** A car you sold, kept so you can look back. */
-export interface Gone { id: string; name: string; nick: string; model: string; bought: number; sold: number; got: number; into: number; starts: number; fins: number; miles: number; hours?: number; best: string; to: string; seen?: boolean }
+export interface Gone { id: string; name: string; nick: string; model: string; bought: number; sold: number; got: number; into: number; starts: number; fins: number; miles: number; hours?: number; best: string; to: string; seen?: boolean; echo?: boolean }
 export function letGo(g: GameState, c: Car, got: number) {
   const l = lifeOf(g, c), h = { rng: hash(`${g.seed}|${c.id}|gone`) };
   (g.gone ??= []).push({ id: c.id, name: carName(c), nick: c.nick, model: c.model, bought: c.bought, sold: g.day, got, into: l.into, starts: l.starts, fins: l.fins, miles: Math.round(l.miles), ...(l.hours !== undefined ? { hours: l.hours } : {}), best: l.best ? `P${l.best.pos} of ${l.best.of}, ${l.best.name} ${l.best.season}` : '', to: `${pick(h, FIRST)} ${pick(h, LAST)}` });

@@ -1,3 +1,4 @@
+import type { Later, LinkedFx } from './linked';
 import type { Closing } from './review';
 import type { Gone } from './story';
 import type { StepId, UpId } from '../data/builds';
@@ -48,6 +49,8 @@ export interface Car {
   /** Things an inspector could object to, and the year the logbook was last signed. */
   faults?: { id: FaultId; known: boolean; due?: boolean }[]; cert?: number; certPaid?: number;
   coOwner?: { person: string; share: number };
+  /** Parked outside a sponsor, wrecked, on purpose. */
+  shown?: { at: string; until: number };
   /** Its life before you, how it was the day you got it, and your hours on it since. */
   before?: { events: number; owners: number }; fresh?: Record<CompKey | 'twist', number>; worked?: { h: number; from: number };
   /** Last season the belts are accepted, and the day the bottle service runs out. */
@@ -100,6 +103,7 @@ export interface Training { id: string; kind: 'rallycross' | 'test' | 'school' |
 export interface Mail { id: number; day: number; from: string; subject: string; body: string; read: boolean; tone: 'info' | 'good' | 'bad' }
 export interface Choice { label: string; note?: string; fx: Fx[] }
 export type Fx =
+  | LinkedFx
   | { t: 'cash'; amt: number; cat: LedgerCat; memo: string }
   | { t: 'rel'; id: string; d: number } | { t: 'fatigue'; d: number } | { t: 'standing'; d: number } | { t: 'rep'; d: number } | { t: 'pto'; d: number }
   | { t: 'tires'; n: number; tread: number; kind: 'gravel' | 'winter' } | { t: 'spare'; comp: CompKey; n: number }
@@ -211,6 +215,8 @@ export interface GameState {
   wrenched?: number; wrenchedAt?: number;
   /** Cars you used to own, and the season whose review is waiting to be read. */
   gone?: Gone[]; review?: number;
+  /** Things on their way back to you, when each linked story last ran, and a Saturday you are at work. */
+  later?: Later[]; stories?: Record<string, number>; duty?: number;
   promoted?: number; asked?: number;
   /** Street cars worth building. */
   finds?: Listing[];

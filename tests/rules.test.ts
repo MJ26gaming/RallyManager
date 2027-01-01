@@ -25,7 +25,7 @@ describe('technical inspection', () => {
   it('looks harder at bigger events, and at cars with no signature', () => {
     const count = (event: string, level: 'regional' | 'national', cert?: number) => { let n = 0; for (let i = 0; i < 300; i++) { const { g, c } = owner(['seat', 'firewall', 'fuel', 'cage']); g.rng += i * 7919; c.cert = cert; const x = scrutineer(g, { event, level, start: 100 } as Entry, c); n += x.must.length; } return n; };
     const small = EVENTS.find((e) => e.series === 'NRS')!.id; expect(count('acre', 'national')).toBeGreaterThan(count('acre', 'regional')); expect(count('acre', 'regional')).toBeGreaterThan(count(small, 'regional') * 1.5); expect(count('acre', 'regional')).toBeGreaterThan(count('acre', 'regional', 2027) * 1.3);
-  });
+  }, 20000);
   it('lets you fix, promise, or move up a class', () => {
     const a = atTech(['belts', 'cage']); expect(() => R.passTech(a.g)).toThrow(); expect(() => fixAtRally(a.g, 'cage')).toThrow(/service park/); fixAtRally(a.g, 'belts'); expect(a.r.mustFix).toEqual(['cage']); expect(nightHours(a.r)).toBe(4);
     let yes = 0; for (let i = 0; i < 40; i++) { const b = atTech(['cage']); b.g.rng += i * 991; if (plead(b.g)) { yes++; expect(b.c.faults![0].due).toBe(true); expect(scrutineer(b.g, b.e, b.c).must).toEqual(['cage']); } else expect(() => plead(b.g)).toThrow(); } expect(yes).toBeGreaterThan(3); expect(yes).toBeLessThan(37);

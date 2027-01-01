@@ -27,7 +27,7 @@ export function carFor(h: HasRng, cls: ClassKey, national: boolean) {
   for (const f of from) { x -= f[1]; if (x < 0) return f[0]; }
   return from[0][0];
 }
-function makeRival(g: GameState, names: () => string, rookie: boolean): Rival {
+export function makeRival(g: GameState, names: () => string, rookie: boolean): Rival {
   let x = rand(g), cls: ClassKey = 'L2WD';
   for (const [k, w] of CLASS_W) { x -= w; if (x < 0) { cls = k; break; } }
   const h = pick(g, HOMES), national = !rookie && !!WORKS[cls] && chance(g, cls === 'O4WD' ? 0.5 : 0.2);

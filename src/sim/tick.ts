@@ -1,3 +1,4 @@
+import { applyLinked, isLinked, laterDay } from './linked';
 import { closing, review } from './review';
 import { clockIn, seenAgain } from './story';
 import { presence } from './look';
@@ -47,6 +48,7 @@ export const EFFORT = {
 /** Hours available for the garage and everything else rally on a given day. */
 export function freeHours(g: GameState, day: number): number {
   if (g.training.some((t) => day >= t.start - t.lead && day <= t.end)) return 0;
+  if (g.duty === day) return 0;
   const base = isWeekend(day) || holidayOn(day, country(g)) ? 7 : laid(g) ? 5 : 2.1;
   return Math.round(base * EFFORT[g.effort].mult * (1 - Math.max(0, g.fatigue - 40) / 130) * 10) / 10;
 }
@@ -196,7 +198,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     }
   }
   g.entries = g.entries.filter((e) => !(e.status === 'missed' && e.paidDay < 0 && g.day - e.start > 30));
-  if (!away) maybeLife(g);
+  if (!away) { laterDay(g); maybeLife(g); }
   if (!boss(g) && !laid(g) && g.standing < 22 && g.standingWarn < g.day) { g.standingWarn = g.day + 90; g.standing = 30; mail(g, 'Your manager', 'Formal warning', 'We need to talk about your attendance. I will not be approving much time off for the next three months.', 'bad'); }
   if (g.feats) earn(g);
   if (g.cash < -K.creditLimit && !g.decisions.some((x) => x.title === 'The bank has called')) collapse(g);
@@ -271,6 +273,7 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
   const d = g.decisions.find((x) => x.id === id)!;
   g.decisions = g.decisions.filter((x) => x !== d);
   for (const f of d.choices[choice].fx) {
+    if (isLinked(f)) { applyLinked(g, f); continue; }
     if (f.t === 'cash') { if (f.cat === 'Tow rig' && f.memo === 'rig') dropRig(g, 'Forced sale of the truck and trailer'); else post(g, f.cat, f.amt, f.memo); }
     if (f.t === 'rel') { const p = g.people.find((x) => x.id === f.id); if (p) p.rel = clamp(p.rel + f.d); }
     if (f.t === 'fatigue') g.fatigue = clamp(g.fatigue + f.d);

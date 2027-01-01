@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.30**: a car you get attached to, and seasons told back to you. Every car has a page of its own: who had it before, what the two of you have done, how it was the day you got it, and everything you have spent on it, in money and in evenings. Selling it says what you are letting go, and now and then you hear how it is doing. On January 1 you read a short review of the season, which you can copy and send to a friend. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.31**: decisions that lead somewhere. A co-driver drops out two weeks before a rally, and a stranger will do it for $750. A rival sells you a transmission for half price if you help with their differential tonight, and remembers it. A manager who turned down your days off may trade them for a Saturday next month, which will be the weekend of something. Lend out the truck, park the wreck outside a sponsor, or hand a student a broom and see who they are in two years. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Run it
 

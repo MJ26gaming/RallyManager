@@ -1,3 +1,4 @@
+import { offerDeal } from './linked';
 import type { CarModel } from '../data/cars';
 import { rentalPlan } from '../data/rentals';
 import { cancelRental } from './rental';
@@ -278,7 +279,7 @@ export function processPto(g: GameState) {
       mail(g, 'Your manager', `Time off approved: ${fmtDay(e.depart)}`, short > 0 ? `Approved for ${name}. You will be about ${short.toFixed(1)} days short, so those will be unpaid.` : `Approved for ${name}. Is this the car thing again?`, short > 0 ? 'info' : 'good');
       if (short > 0) g.standing = clamp(g.standing - short * 2);
     } else {
-      e.pto = 'denied';
+      e.pto = 'denied'; if (offerDeal(g, e)) continue;
       mail(g, 'Your manager', `Time off denied: ${fmtDay(e.depart)}`, `We need you here that week. You can ask again, move your dates, or make other plans for ${name}.`, 'bad');
     }
   }

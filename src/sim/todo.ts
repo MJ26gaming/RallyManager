@@ -1,7 +1,8 @@
 import { COMP, COMPS } from '../data/cars';
 import type { Screen } from '../ui/store';
 import { car } from './core';
-import { fmtShort } from './dates';
+import { fmtDay, fmtShort } from './dates';
+import { covers, tripOn } from './linked';
 import { dated, WORN, WORNS } from './gear';
 import { lapsed, LABELS, onList } from './labels';
 import { deadlines, eventOf, nextEntry } from './plan';
@@ -38,6 +39,7 @@ export function outstanding(g: GameState): Todo[] {
     const weak = COMPS.filter((k) => own.comps[k].known < 40);
     if (weak.length) out.push({ text: `Look at the ${weak.map((k) => COMP[k].name.toLowerCase()).join(', ')}`, to: 'garage' });
   }
+  for (const d of covers(g)) { const e = tripOn(g, d); if (e && e.status !== 'active') out.push({ text: `You promised to work ${fmtDay(d)}, during ${eventOf(g, e).name}`, to: 'calendar', plan: e.id, urgent: d - g.day < 14 }); }
   return out.sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent));
 }
 
