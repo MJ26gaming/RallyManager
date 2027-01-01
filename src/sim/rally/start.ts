@@ -1,3 +1,5 @@
+import { YOU } from '../champ';
+import { startOrder } from '../seeding';
 import { type CompKey, COMPS } from '../../data/cars';
 import { K } from '../../data/constants';
 import { FAULT } from '../../data/faults';
@@ -19,7 +21,7 @@ import { checkTrip, counted, estimate, eventOf, haulCost, needsRestrictor, route
 import { dirty, EDGE } from '../protest';
 import { shelf } from '../reckon';
 import { collectRental, rentalDue, rentalShort, rentalTires } from '../rental';
-import { fieldFor, mainGround, rivalPace } from '../rivals';
+import { fieldFor, mainGround, rivalPace, otherList } from '../rivals';
 import { chance, clamp, hash, int, pick, rand, range } from '../rng';
 import { faultsOf, scrutineer } from '../tech';
 import { borrowed, hasBunk, ROAD, roadCrash, semi, towTrouble, wearRig, wreckLoan } from '../towing';
@@ -252,6 +254,9 @@ export function beginRally(g: GameState, e: Entry) {
       'good',
     );
   }
+  const field = g.rally.field.map((x) => x.id);
+  g.rally.others = otherList(g, ev, e.level, e.season, field);
+  g.rally.order = startOrder(g, [YOU, ...field], e.id);
   g.rally.pit = neighbor(g, g.rally.field, ev.id);
   for (const n of lost) say(g.rally, 'Load-out', `${n} is not coming. A text at 6 a.m., no details.`, 'bad');
 }

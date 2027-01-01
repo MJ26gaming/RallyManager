@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.38**: speed factor. Every stage and every rally now shows how quick you were against everybody there, whatever they were driving, worked out the way real seeding does it. 50 is average. It is on the stage card, the route, the standings and the rally report, and the standings have a view of the last stage on its own. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.39**: speed factors that follow you around. Everybody has an official one, from their best three national results in three seasons, or an alternative one if they have never done a national event. It is on their card when you press their name, with the results behind it, and yours is under Career. It sets the start order, so there is a start list now, and you are probably at the bottom of it. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

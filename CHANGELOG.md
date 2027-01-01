@@ -1,5 +1,9 @@
 # What changed
 
+## v0.39
+
+Speed factors that follow you around. Everybody has an official one, from their best three national results in three seasons, or an alternative one if they have never done a national event. It is on their card when you press their name, with the results behind it, and yours is under Career. It sets the start order, so there is a start list now, and you are probably at the bottom of it.
+
 ## v0.38
 
 Speed factor. Every stage and every rally now shows how quick you were against everybody there, whatever they were driving, worked out the way real seeding does it. 50 is average. It is on the stage card, the route, the standings and the rally report, and the standings have a view of the last stage on its own.

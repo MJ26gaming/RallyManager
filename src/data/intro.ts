@@ -24,6 +24,7 @@ export const TERMS: [string, string][] = [
   ['Rallysprint', 'A small, cheap event on one road or a few short ones, run several times in a day.'],
   ['Contingency', 'Money or tires from a manufacturer if you finish well on their product, with their sticker on the car.'],
   ['DNF', 'Did not finish. It happens to about one car in four.'],
+  ['Speed factor', 'How quick you are against everybody, in any car. 50 is average. It sets the start order.'],
   ['Sweep', 'The last vehicle through a stage. They collect whoever is left.'],
   ['PTO', 'Paid time off. Most rallies start on a Friday, and you have a job.'],
   [

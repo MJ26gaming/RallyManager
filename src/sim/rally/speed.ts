@@ -1,3 +1,5 @@
+import { chance, hash, norm, range } from '../rng';
+import { going, skyOf } from './pace';
 import type { GameState } from '../types';
 
 /* Speed factor: how quick you were against everybody who was there, whatever they were driving. 50 is an average
@@ -47,11 +49,31 @@ export function eventFactor(stages: number[]): number {
   const n = stages.filter((x) => x > 0).sort((a, b) => b - a);
   return n.length < 4 ? 0 : mean(n.slice(0, Math.floor(n.length * 0.75)));
 }
-/** Every stage so far, for everybody at the rally. */
+/** What the clocks said for the entry list you are not on. The same every time it is asked. */
+function awayTimes(g: GameState, i: number): Ran[] {
+  const r = g.rally!,
+    st = r.stages[i],
+    after = r.stages.slice(0, i).reduce((s, x) => s + x.miles, 0),
+    slow = going(skyOf(r, st));
+  if (!r.others || r.results[i].note === 'cancelled' || r.results[i].note === 'given') return [];
+  return r.others.cars.map((c) => {
+    const h = { rng: hash(`${g.seed}|${r.entry}|${c.id}|${i}`) },
+      far = c.miles * (c.out ? (hash(`${r.entry}|${c.id}|far`) >>> 0) / 4294967296 : 1);
+    return {
+      id: c.id,
+      time:
+        after + st.miles > far + 0.5
+          ? null
+          : st.base * slow * (1 + (c.pace + norm(h) * (1.8 - c.skill / 110)) / 100) +
+            (chance(h, st.miles * 0.0042) ? range(h, 10, 260) : 0),
+    };
+  });
+}
+/** Every stage so far, for everybody at the rally, on either entry list. */
 export function speedFactors(g: GameState) {
   const r = g.rally!,
     stages = r.results.map((x, i) =>
-      stageFactors([...r.field.map((y) => ({ id: y.id, time: y.times[i] ?? null })), { id: 'you', time: x.time }]),
+      stageFactors([...r.field.map((y) => ({ id: y.id, time: y.times[i] ?? null })), { id: 'you', time: x.time }, ...awayTimes(g, i)]),
     ),
     of = (id: string) => stages.flatMap((s) => s.get(id) ?? []);
   return { stages, event: (id: string) => eventFactor(of(id)) };

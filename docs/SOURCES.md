@@ -185,4 +185,10 @@ The calculation follows the public seeding procedure, https://sneakattackrally.c
 
 The published numbers differ from the written procedure in two places, and the game does what the numbers do: the cutoff for slow times is two standard deviations from the mean, not the median, and the best 75% is taken from the stages that counted, not every stage completed. The standard deviation is the sample one.
 
-Event speed factors in the game are raw. Scaling for regional rallies, and the official and alternative speed factors used for seeding, are not done.
+Scaling, the official and alternative speed factors, and seeding are in `src/sim/seeding.ts` and follow the same procedure. Two things come from the published data, because the procedure does not say them: rallysprints count for nothing, and a regional rally counts for nothing when nobody there had a speed factor over 50.
+
+At a national weekend everybody on either entry list is scored together, as in real life. Drivers on the list you are not on, and every rally you are not at, get stage times from the same model as the people you race.
+
+Made up for the game: what the other drivers had done before your career starts, and drivers with no speed factor starting at the back in a random order, where the procedure leaves it to the organizers.
+
+Check, on two test careers of six seasons: the middle official speed factor stayed between 43 and 48 and the top one between 96 and 101. In the published list for January 2027, for drivers who competed in 2026, they were 48 and 107 (the 99th percentile).

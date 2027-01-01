@@ -342,8 +342,10 @@ function scratchTime(g: GameState, st: Stage, aggro: Aggro): boolean {
     w = skyOf(r, st),
     mult = going(w),
     mine = paceFactors(g, st, 'normal').reduce((s, f) => s + f.v, 0);
-  const alive = r.field.filter((x) => !x.out).sort((a, b) => a.pace - b.pace),
-    ahead = alive.filter((x) => x.pace < mine).length;
+  // Cars go in seeded order, so who was waiting depends on who started behind the trouble.
+  const at = (id: string) => r.order?.indexOf(id) ?? -1,
+    alive = r.field.filter((x) => !x.out).sort((a, b) => (r.order ? at(a.id) - at(b.id) : a.pace - b.pace)),
+    ahead = alive.filter((x) => (r.order ? at(x.id) < at('you') : x.pace < mine)).length;
   if (ahead < 2) return false;
   const ran = alive
       .slice(0, int(g, 2, ahead))

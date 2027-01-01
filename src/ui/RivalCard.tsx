@@ -1,3 +1,6 @@
+import { sf } from '../sim/rally';
+import { marksOf } from '../sim/seeding';
+import { SpeedFrom, SpeedStat } from './Speed';
 import { CHAMP_BY_ID, CAT_NAME } from '../data/championships';
 import { CLASS_NAME } from '../data/cars';
 import { yearOf } from '../sim/dates';
@@ -27,7 +30,8 @@ export function RivalView({ g, r }: { g: GameState; r: Rival }) {
     like = taste(r),
     fav = favorite(g, r, y),
     won = g.titles.filter((t) => t.top[0].name === r.name),
-    pal = r.pal ?? 0;
+    pal = r.pal ?? 0,
+    quick = new Map(marksOf(g, r.id).flatMap((m) => (m[0] === y ? [[m[1], m[2]] as const] : [])));
   const terms = r.grudge
     ? 'Has not forgotten the protest'
     : pal > 40
@@ -47,6 +51,7 @@ export function RivalView({ g, r }: { g: GameState; r: Rival }) {
         {r.caught ? ` Excluded in ${r.caught} for an illegal car.` : ''}
       </p>
       <div className="stats">
+        <SpeedStat g={g} id={r.id} />
         <Stat label="Starts" value={String(r.events)} note="Since your career began" />
         <Stat label="Class wins" value={String(r.wins)} />
         <Stat
@@ -107,11 +112,20 @@ export function RivalView({ g, r }: { g: GameState; r: Rival }) {
               )}
             </tbody>
           </table>
+          <h3>Where the speed factor comes from</h3>
+          <SpeedFrom g={g} id={r.id} />
         </div>
         <div className="tight">
           <h3>{y} so far</h3>
           {rounds.length ? (
             <table>
+              <thead>
+                <tr>
+                  <th>Rally</th>
+                  <th className="r">Speed factor</th>
+                  <th className="r">Class</th>
+                </tr>
+              </thead>
               <tbody>
                 {rounds.map((x) => {
                   const row = x.rows.find((w) => w[0] === r.id)!,
@@ -123,6 +137,7 @@ export function RivalView({ g, r }: { g: GameState; r: Rival }) {
                         <br />
                         <small>{x.level === 'national' ? 'National' : 'Regional'}</small>
                       </td>
+                      <td className="r">{quick.get(x.event) ? sf(quick.get(x.event)) : ''}</td>
                       <td className="r">{p ? `P${p}` : 'DNF'}</td>
                     </tr>
                   );

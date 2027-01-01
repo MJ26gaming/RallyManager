@@ -1,3 +1,4 @@
+import { YourSpeed } from '../Speed';
 import { green, isOpen } from '../../sim/unfold';
 import { StillToCome } from '../Later';
 import { closed, moveName, placed, podiumPay, type Spot, SPOTS, spotOf, wantsTop } from '../../sim/decals';
@@ -585,6 +586,7 @@ export function Career() {
               <RallyHistory g={g} />
             </Panel>
           )}
+          <YourSpeed />
           <RecordBook />
           <Panel title="Every rally" fold="k-all" hint={g.reports.length}>
             <Reports g={g} />

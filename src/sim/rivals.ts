@@ -10,8 +10,10 @@ import { calledOff, datesIn, eventIn, eventsIn } from './editions';
 import { yearOf } from './dates';
 import { bankOf, broke, refill, spend } from './purse';
 import { chance, clamp, hash, int, norm, pick, rand, range, type HasRng } from './rng';
+import { speedFactors } from './rally/speed';
+import { addMarks, counts, rawFactors } from './seeding';
 import { newListing } from './vehicles';
-import type { EventReport, GameState, Rival, Round } from './types';
+import type { EventReport, GameState, Rally, Rival, Round } from './types';
 
 type Level = 'regional' | 'national';
 type Ground = 'gravel' | 'snow' | 'tarmac' | 'sand';
@@ -199,8 +201,8 @@ export function fieldFor(g: GameState, h: HasRng, ev: RallyEvent, level: Level, 
     .slice(0, n)
     .map((x) => x.r);
 }
-/** Decide a round the player is not driving in. Uses its own seed, so it never disturbs the player's luck. */
-export function simulateRound(g: GameState, ev: RallyEvent, level: Level, season: number): Round {
+/** How a round the player is not driving in went. Uses its own seed, so it never disturbs the player's luck. */
+function drawRound(g: GameState, ev: RallyEvent, level: Level, season: number) {
   const h: HasRng = { rng: hash(`${g.seed}|${ev.id}|${level}|${season}`) },
     surf = mainGround(ev),
     miles = (level === 'national' ? ev.national! : ev.regional).miles;
@@ -210,10 +212,29 @@ export function simulateRound(g: GameState, ev: RallyEvent, level: Level, season
     out: chance(h, 1 - Math.exp(-(miles / 100) * (0.5 - r.reliab * 0.0036))),
   }));
   rows.sort((a, b) => Number(a.out) - Number(b.out) || a.pace - b.pace);
-  return { event: ev.id, season, level, rows: rows.map(({ r, out }) => [r.id, r.cls, out ? 1 : 0]) };
+  const round: Round = { event: ev.id, season, level, rows: rows.map(({ r, out }) => [r.id, r.cls, out ? 1 : 0]) };
+  return { round, cars: rows.map(({ r, pace, out }) => ({ id: r.id, pace, skill: r.skill, out, miles })) };
 }
-export function record(g: GameState, round: Round) {
-  if (g.rounds.some((r) => r.event === round.event && r.season === round.season && r.level === round.level)) return;
+export const simulateRound = (g: GameState, ev: RallyEvent, level: Level, season: number): Round => drawRound(g, ev, level, season).round;
+/** The entry list you are not on, at a national weekend. Nobody is on both. */
+export function otherList(g: GameState, ev: RallyEvent, yours: Level, season: number, field: string[]): Rally['others'] {
+  if (!ev.national) return undefined;
+  const x = drawRound(g, ev, yours === 'national' ? 'regional' : 'national', season);
+  x.round.rows = x.round.rows.filter((w) => !field.includes(w[0]));
+  return { round: x.round, cars: x.cars.filter((c) => !field.includes(c.id)) };
+}
+/** Rounds nobody you know was watching: who won, and what it did for their speed factors. */
+function runRounds(g: GameState, ev: RallyEvent, levels: Level[], season: number, also: Rally['others'] = undefined) {
+  const cars = levels.flatMap((level) => {
+    const x = drawRound(g, ev, level, season);
+    return record(g, x.round) ? x.cars : [];
+  });
+  if (!cars.length || !counts(ev)) return;
+  const raw = rawFactors({ rng: hash(`${g.seed}|clocks|${ev.id}|${season}`) }, ev, [...cars, ...(also?.cars ?? [])]);
+  addMarks(g, ev, season, raw);
+}
+export function record(g: GameState, round: Round): boolean {
+  if (g.rounds.some((r) => r.event === round.event && r.season === round.season && r.level === round.level)) return false;
   g.rounds.push(round);
   const by = new Map(g.rivals.map((r) => [r.id, r])),
     won = new Set<ClassKey>();
@@ -228,6 +249,7 @@ export function record(g: GameState, round: Round) {
       if (r) r.wins++;
     }
   }
+  return true;
 }
 function endingOn(g: GameState, day: number): RallyEvent[] {
   const y = yearOf(day);
@@ -237,20 +259,28 @@ function endingOn(g: GameState, day: number): RallyEvent[] {
 }
 /** Results arrive from every rally that ends today, except the one the player is at. */
 export function dailyRounds(g: GameState) {
-  for (const ev of endingOn(g, g.day))
-    for (const level of ['national', 'regional'] as const) {
-      if ((level === 'national' && !ev.national) || calledOff(g, ev.id, yearOf(g.day))) continue;
-      const e = g.rally && g.entries.find((x) => x.id === g.rally!.entry);
-      if (e && e.event === ev.id && e.level === level) continue;
-      record(g, simulateRound(g, ev, level, yearOf(g.day)));
-    }
+  for (const ev of endingOn(g, g.day)) {
+    if (calledOff(g, ev.id, yearOf(g.day))) continue;
+    const e = g.rally && g.entries.find((x) => x.id === g.rally!.entry),
+      here = e?.event === ev.id;
+    // The list you are not on is settled already. Its speed factors wait for yours, because they are worked out together.
+    if (here && g.rally!.others) record(g, g.rally!.others.round);
+    else
+      runRounds(
+        g,
+        ev,
+        (['national', 'regional'] as const).filter((x) => (x === 'regional' || ev.national) && !(here && e!.level === x)),
+        yearOf(g.day),
+      );
+  }
 }
 /** Turn the player's finished weekend into a championship round and update head-to-head records. */
 export function recordPlayer(g: GameState, rep: EventReport) {
   const r = g.rally!,
     ev = eventIn(g, rep.event, rep.season);
   if (rep.result === 'dns') {
-    record(g, simulateRound(g, ev, rep.level, rep.season));
+    if (r.others) record(g, r.others.round);
+    runRounds(g, ev, [rep.level], rep.season, r.others);
     return;
   }
   const fin = rep.result === 'finished',
@@ -258,7 +288,13 @@ export function recordPlayer(g: GameState, rep: EventReport) {
   rows.push({ id: YOU, cls: rep.cls, out: !fin, t: r.total + r.penalties });
   rows.sort((a, b) => Number(a.out) - Number(b.out) || a.t - b.t);
   const round: Round = { event: rep.event, season: rep.season, level: rep.level, rows: rows.map((x) => [x.id, x.cls, x.out ? 1 : 0]) };
-  record(g, round);
+  if (r.others) record(g, r.others.round);
+  if (record(g, round)) {
+    const quick = speedFactors(g),
+      raw = new Map([...rows, ...(r.others?.cars ?? [])].map((x) => [x.id, x.id !== YOU || rep.result !== 'dq' ? quick.event(x.id) : 0]));
+    const a = addMarks(g, ev, rep.season, raw);
+    if (rep.speed) rep.speed.scaled = Math.round((raw.get(YOU) ?? 0) * a * 10) / 10;
+  }
   const me = rows.findIndex((x) => x.id === YOU),
     by = new Map(g.rivals.map((x) => [x.id, x]));
   rows.forEach((x, i) => {
@@ -334,7 +370,7 @@ export function rivalWinter(g: GameState, season: number) {
   // Keep the grid full. Long-gone drivers are dropped once nobody has raced them.
   const nm = namer(g);
   for (let i = 0, racing = g.rivals.filter((r) => r.away <= season).length; i < gone && racing + i < 190; i++)
-    g.rivals.push(makeRival(g, nm, true));
+    g.rivals.push({ ...makeRival(g, nm, true), marks: [] });
   g.rivals = g.rivals.filter((r) => r.away !== 9999 || r.met > 0);
   news.sort((a, b) => b.met - a.met);
   if (news.length)

@@ -1,3 +1,4 @@
+import { yearOf } from './dates';
 import { unfold } from './unfold';
 import { JOBS } from '../data/constants';
 import { COMPS } from '../data/cars';
@@ -194,6 +195,7 @@ export function newGame(s: Setup): GameState {
   post(g, 'Opening balance', s.savings, 'Savings');
   seedPeople(g, s.friends);
   seedRivals(g);
+  g.sfFrom = yearOf(g.day);
   seedSponsors(g);
   refreshMarket(g);
   if (s.gradual) g.gradual = { open: [], fresh: [], day: -99 };

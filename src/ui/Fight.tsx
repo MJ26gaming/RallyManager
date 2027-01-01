@@ -11,9 +11,11 @@ export function FightCard({ g }: { g: GameState }) {
     if (r.results.length || r.next) return null;
     const p = R.onPaper(g),
       past = p.near ? R.history(g, p.near.id) : '';
+    const start = r.order ? r.order.indexOf('you') + 1 : 0;
     return p.near ? (
       <div className="fight">
         <p>
+          {start > 0 && `You start ${start} of ${r.order!.length}. `}
           <b>
             On paper you are P{p.pos} of {p.of}.
           </b>{' '}

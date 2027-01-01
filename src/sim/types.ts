@@ -370,6 +370,18 @@ export interface Rival {
   backer?: { name: string; until: number };
   /** Rally savings. Below zero is a credit card. */
   bank?: number;
+  /** Event speed factors that could still count. Missing until their first rally of your career. */
+  marks?: Mark[];
+}
+/** One event speed factor: [season, event, scaled value, national event]. */
+export type Mark = [number, string, number, 0 | 1];
+/** Somebody at a rally whose stages you do not see: pace for the weekend, and how far they got, 0 to 1 of the way. */
+export interface Away {
+  id: string;
+  pace: number;
+  skill: number;
+  out: boolean;
+  miles: number;
 }
 /** One finished rally: [driver id, class, did not finish] in finishing order. */
 export interface Round {
@@ -431,7 +443,7 @@ export interface EventReport {
   hired?: CareId;
   standings: { name: string; car: string; time: number | null; you: boolean; sf?: number }[];
   /** Speed factor, by stage and for the rally. Missing from reports written before v0.38. */
-  speed?: { stages: (number | null)[]; event: number };
+  speed?: { stages: (number | null)[]; event: number; scaled?: number };
   points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
   /** What the car was worth on the way there. */
   worth?: number;
@@ -500,6 +512,10 @@ export interface SvcTask {
   swapIn?: string[];
 }
 export interface Rally {
+  /** Start order, by driver id. */
+  order?: string[];
+  /** The other entry list at a national weekend. You never race them, but you are on the same clocks. */
+  others?: { round: Round; cars: Away[] };
   worth?: number;
   entry: string;
   event: string;
@@ -750,6 +766,9 @@ export interface GameState {
   jobCool?: number;
   lifeDay: number;
   rounds: Round[];
+  /** Your event speed factors that could still count, and the season the game started keeping them. */
+  marks?: Mark[];
+  sfFrom?: number;
   titles: Title[];
   /** Super Champios past: who, how high, and where you were. */
   /** You have told the MudWhale what your car is worth. */

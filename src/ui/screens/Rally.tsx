@@ -1,3 +1,6 @@
+import { EVENT_BY_ID } from '../../data/events';
+import { counts, speedOf } from '../../sim/seeding';
+import { sfText } from '../Speed';
 import { WhaleLine } from '../Whale';
 import { FAULT } from '../../data/faults';
 import {
@@ -256,8 +259,18 @@ function Live({ g }: { g: GameState }) {
           )}
         </div>
         <div className="stack">
-          {racing && (
-            <Panel title="Class standings" fold="r-cls" hint={myPos ? `P${myPos}` : undefined}>
+          {(racing || r.order) && (
+            <Panel
+              title={r.results.length ? 'Class standings' : 'Start list'}
+              fold="r-cls"
+              hint={
+                myPos
+                  ? `P${myPos}`
+                  : !r.results.length && r.order
+                    ? `You start ${r.order.indexOf('you') + 1} of ${r.order.length}`
+                    : undefined
+              }
+            >
               <Standings g={g} />
             </Panel>
           )}
@@ -452,6 +465,53 @@ function Ladder({ g }: { g: GameState }) {
     </>
   );
 }
+/** Nobody has driven yet, so this is the order they leave in. */
+function StartList({ g, ids }: { g: GameState; ids: string[] }) {
+  const r = g.rally!,
+    order = r.order ?? [];
+  if (!order.length) return <Empty>{ids.length} starters.</Empty>;
+  const rows = order.map((id, i) => ({ id, i })).filter((x) => ids.includes(x.id)),
+    me = rows.findIndex((x) => x.id === 'you');
+  return (
+    <>
+      <table>
+        <thead>
+          <tr>
+            <th>Start</th>
+            <th>Driver</th>
+            <th className="r">
+              <abbr title="Speed factor">SF</abbr>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows
+            .filter((_, k) => k < 5 || Math.abs(k - me) <= 2)
+            .map(({ id, i }) => {
+              const x = r.field.find((y) => y.id === id),
+                s = speedOf(g, id);
+              return (
+                <tr key={id} className={id === 'you' ? 'you' : ''}>
+                  <td>{i + 1}</td>
+                  <td>
+                    <Who g={g} id={id} name={x?.name ?? g.driver} />
+                    {x && (
+                      <>
+                        <br />
+                        <small>{x.car}</small>
+                      </>
+                    )}
+                  </td>
+                  <td className="r">{s.seed ? sfText(s) : ''}</td>
+                </tr>
+              );
+            })}
+        </tbody>
+      </table>
+      <small>Seeded by speed factor, fastest first. Anybody without one starts at the back.</small>
+    </>
+  );
+}
 function Standings({ g }: { g: GameState }) {
   const r = g.rally!,
     [view, setView] = useState<'cls' | 'all' | 'stage'>('cls'),
@@ -520,9 +580,7 @@ function Standings({ g }: { g: GameState }) {
           <Empty>Nobody got through it.</Empty>
         )
       ) : (
-        <Empty>
-          {rows.length} starters in {view === 'all' ? 'the rally' : 'your class'}.
-        </Empty>
+        <StartList g={g} ids={every.map((x) => x.id)} />
       )}
       {k >= 0 && (
         <small>
@@ -1647,6 +1705,16 @@ export function Reports({ g }: { g: GameState }) {
     <Empty>No rallies yet.</Empty>
   );
 }
+function speedWords(r: EventReport): string {
+  const { event: v, scaled: s } = r.speed!;
+  if (!v) return 'None for the rally.';
+  if (s === undefined || Math.abs(s - v) < 0.05) return `${R.sf(v)} for the rally.`;
+  if (s) return `${R.sf(v)} against the people there, ${R.sf(s)} once it is scaled to a national event.`;
+  const ev = EVENT_BY_ID[r.event];
+  return `${R.sf(v)} against the people there. It does not go toward your own, because ${
+    ev && !counts(ev) ? 'rallysprints never count' : 'nobody there had a speed factor over 50 to measure by'
+  }.`;
+}
 /** Under any speed factor. */
 const SF_WHAT =
   '50 is the average of everybody there, in any class. It is the best three quarters of the stages that counted for you, and it takes four. A very slow stage scores 0, and so does one under two minutes.';
@@ -1675,7 +1743,7 @@ export function ReportView({ r }: { r: EventReport }) {
       )}
       {r.speed && r.result !== 'dns' && (
         <p>
-          <b>Speed factor.</b> {r.speed.event ? `${R.sf(r.speed.event)} for the rally, before any scaling. ` : 'None for the rally. '}
+          <b>Speed factor.</b> {speedWords(r)}
           <small>{SF_WHAT}</small>
         </p>
       )}
