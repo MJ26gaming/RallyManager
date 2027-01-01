@@ -24,7 +24,7 @@ export const K = {
   creditMonthly: 0.019,
   proInspection: 340,
   certify: 140,
-  noviceRestrictor: 165,
+  rigCover: 68, rigExcess: 500, noviceRestrictor: 165,
   standInCodriver: 400,
 };
 /** Rough cost-of-living and wage index by state or province. 1.0 is Missouri. */

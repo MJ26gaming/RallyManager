@@ -50,6 +50,9 @@ export function CarDiagram({ car, sel, onPick }: { car: Car; sel?: CompKey; onPi
         <rect x={s.ends?.[0] ?? 42} y="124" width="16" height="13" rx="3" fill={light ? '#fff' : '#fff6d5'} stroke="#17211c" strokeWidth="2" /><rect x={s.ends?.[1] ?? 545} y="116" width="11" height="17" rx="2" fill="#b02a18" stroke="#17211c" strokeWidth="2" />
         {wheel(142)}{wheel(452)}
         {!car.project?.length && <><rect x="177" y="158" width="8" height="32" fill="#b02a18" /><rect x="487" y="158" width="8" height="32" fill="#b02a18" /></>}
+        {(car.dents?.nose ?? 0) >= 20 && <path d={`M${(s.ends?.[0] ?? 42) + 4} 112 l16 9 l-9 10 l18 8 l-10 11`} stroke="#17211c" strokeWidth={(car.dents!.nose ?? 0) >= 50 ? 5 : 2.5} fill="none" />}
+        {(car.dents?.tail ?? 0) >= 20 && <path d={`M${(s.ends?.[1] ?? 545) - 2} 108 l-17 10 l10 10 l-19 9 l11 12`} stroke="#17211c" strokeWidth={(car.dents!.tail ?? 0) >= 50 ? 5 : 2.5} fill="none" />}
+        {(car.dents?.left ?? 0) >= 20 && <path d="M318 118 l22 9 l-13 9 l27 10 M372 112 l-9 15 l17 6 l-12 16" stroke="#17211c" strokeWidth={(car.dents!.left ?? 0) >= 50 ? 4.5 : 2.5} fill="none" />}
         {(car.totalled || car.comps.chassis.known < 45) && <path d="M60 122 l18 14 l-8 10 l20 12 M392 60 l10 16 l-12 8 l16 18" stroke="#b02a18" strokeWidth="3" fill="none" />}
       </g>
       {COMPS.map((k) => { const [x, y] = SPOT[k], v = car.comps[k].known, t = tone(v); return (

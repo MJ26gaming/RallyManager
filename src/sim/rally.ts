@@ -1,4 +1,7 @@
 import { rentalPlan } from '../data/rentals';
+import { crunch, hanging, SIDE, starved } from './body';
+import { neighbor, nextDoor } from './pit';
+import { cycles, hardPace } from './rubber';
 import { collectRental, rentalDue, rentalShort, rentalTires, returnRental } from './rental';
 import { canCross, needsPassport, pulls } from './travel';
 import { spirit } from './build';
@@ -18,7 +21,7 @@ import { faultsOf, gainOf, scrutineer, siteCost, teardown, weekendClass } from '
 import { atRally, brandPace, brandPunct, brandWear, contingency } from './tires';
 import { tireScore, bestTires, buyTires, addTires, carName, model, wearRate } from './vehicles';
 import { chance, clamp, int, norm, pick, rand, range } from './rng';
-import { benchMinutes, borrowed, hasBunk, towTrouble, wearRig, wreckLoan } from './towing';
+import { benchMinutes, borrowed, ROAD, roadCrash, hasBunk, towTrouble, wearRig, wreckLoan } from './towing';
 import { fieldFor, mainGround, recordPlayer, rivalPace } from './rivals';
 import { pointsEarned } from './champ';
 import type { Aggro, Car, Entry, EventReport, GameState, Racer, Rally, Skill, Stage, SvcTask, Surf, Tire } from './types';
@@ -127,6 +130,7 @@ export function beginRally(g: GameState, e: Entry) {
     aggro: 'normal', notesQ: 0.5, limp: {}, total: 0, penalties: 0, snag: null, svc: null, log: [], before: Object.fromEntries(COMPS.map((k) => [k, Math.round(c.comps[k].known)])) as Rally['before'],
     skillsBefore: { ...g.skills }, out: null, late: false, promo: false, ptoUsed: 0, techIssues: [], prepBonus: c.prep,
   };
+  g.rally.pit = neighbor(g, g.rally.field, ev.id);
   for (const n of lost) say(g.rally, 'Load-out', `${n} is not coming. A text at 6 a.m., no details.`, 'bad');
 }
 export function hireStandIn(g: GameState) {
@@ -168,6 +172,7 @@ export function driveOut(g: GameState) {
     post(g, 'Towing', -cost, 'Roadside breakdown', ref); g.fatigue = clamp(g.fatigue + f); say(r, 'Breakdown', t, 'bad');
     if (e.transport === 'owned') wearRig(g, 0, 3); if (e.transport === 'borrowed') wreckLoan(g);
   }
+  if (e.transport === 'owned' && chance(g, (chk.miles / 1000) * ROAD * (ev.surface.snow > 0.5 ? 2.2 : 1))) { say(r, 'Highway', roadCrash(g, c, ref), 'bad'); g.fatigue = clamp(g.fatigue + 10); }
   if (e.transport === 'plated') for (const k of COMPS) { const x = c.comps[k]; x.cond = clamp(x.cond - chk.miles * 0.007, 5); x.known = clamp(x.known - chk.miles * 0.007, 5); }
   r.late = chk.late || (held && chk.slack < 4) || chance(g, chk.slack < 2 && trouble > 0 ? 0.08 : 0);
   if (r.late) say(r, 'Arrival', 'You arrived after recce opened. There is only time for one hurried pass.', 'bad');
@@ -183,6 +188,7 @@ export function driveOut(g: GameState) {
 export function techCheck(g: GameState, c: Car): string[] {
   const out: string[] = [];
   if (c.comps.chassis.cond < 40) out.push('Cracked structure around a cage mount');
+  const loose = hanging(c); if (loose.length) out.push(`Loose bodywork: ${loose.map((s) => SIDE[s].toLowerCase()).join(', ')}`);
   if (c.comps.brakes.cond < 24) out.push('Brakes are below the minimum');
   if (c.comps.steering.cond < 16) out.push('Dangerous play in the steering');
   void g;
@@ -193,6 +199,7 @@ export function fixTech(g: GameState) {
   g.fatigue = clamp(g.fatigue + 8);
   if (chance(g, 0.35 + best / 140)) {
     for (const k of ['chassis', 'brakes', 'steering'] as CompKey[]) c.comps[k].cond = Math.max(c.comps[k].cond, k === 'chassis' ? 42 : 30);
+    for (const s of hanging(c)) c.dents![s] = 62;
     post(g, 'Repairs', -180, 'Late-night repair for scrutineering', { entry: r.entry, car: c.id });
     say(r, 'Scrutineering', 'Fixed by headlamp at 11 p.m. The scrutineer signed it off with a long look.', 'good');
     r.techIssues = [];
@@ -277,7 +284,7 @@ export function paceFactors(g: GameState, st: Stage, aggro: Aggro): { label: str
   const tr = tires.reduce((s, t) => s + t.tread, 0) / Math.max(1, tires.length);
   const wint = tires.filter((t) => t.kind === 'winter').length / 4;
   const snowy = sk === 'snow';
-  const tire = (snowy ? (1 - wint) * (w === 'ice' ? 17 : 13) : wint * 4) + Math.max(0, 62 - tr) * (w === 'wet' || snowy ? 0.1 : 0.055) + (tires.length < 4 ? 30 : 0) + brandPace(tires, snowy);
+  const tire = (snowy ? (1 - wint) * (w === 'ice' ? 17 : 13) : wint * 4) + Math.max(0, 62 - tr) * (w === 'wet' || snowy ? 0.1 : 0.055) + (tires.length < 4 ? 30 : 0) + brandPace(tires, snowy) + hardPace(tires, g.day, snowy || w === 'wet');
   const cond = COMPS.reduce((s, k) => s + Math.max(0, 72 - c.comps[k].cond) * (k === 'engine' || k === 'suspension' ? 0.045 : 0.018), 0);
   const limp = Object.values(r.limp).reduce((a, b) => a + (b ?? 0), 0);
   return [
@@ -370,12 +377,13 @@ export function runStage(g: GameState, aggro: Aggro) {
   // Wear on the car and tires.
   const symp = 1.12 - g.skills.sympathy / 420;
   for (const k of COMPS) {
-    const x = c.comps[k], d = (wearRate(c, k, { rough: ev.rough, sand: st.surface === 'sand' ? 1 : 0, hot: Math.max(0, r.roadTemp - 75) / 30 }) * st.miles / 100) * A.wear * symp * setWear(r, k) * range(g, 0.7, 1.35);
+    const x = c.comps[k], d = (wearRate(c, k, { rough: ev.rough, sand: st.surface === 'sand' ? 1 : 0, hot: Math.max(0, r.roadTemp - 75) / 30 }) * st.miles / 100) * A.wear * symp * setWear(r, k) * (k === 'cooling' ? starved(c) : 1) * range(g, 0.7, 1.35);
     x.cond = clamp(x.cond - d); x.known = clamp(x.known - d * range(g, 0.7, 1.1), 5, 100); x.err = Math.min(22, x.err + d * 0.32); x.miles += st.miles;
   }
   c.stageMiles += st.miles;
   const mounted = r.mounted.map((id) => g.tires.find((t) => t.id === id)!);
   for (const t of mounted) {
+    t.heat = cycles(t) + 1;
     const mis = t.kind === 'winter' ? (sk === 'snow' ? 1 : 2.4) : 1, base = sk === 'snow' ? 34 : sk === 'sand' ? 32 : sk === 'tarmac' ? 74 : 40 + ev.rough * 5;
     t.tread = Math.max(0, t.tread - (st.miles / 100) * base * m.tireWear * mis * brandWear(t) * A.wear * (1 + c.twist * 0.012) * (w === 'wet' ? 0.82 : 1) * range(g, 0.85, 1.15));
   }
@@ -388,6 +396,7 @@ export function runStage(g: GameState, aggro: Aggro) {
     const side = pick(g, ['front left', 'front right', 'left side', 'right rear', 'nose']);
     if (x < 0.03) crash = 5; else if (x < 0.13) crash = 4; else if (x < 0.27) crash = 3; else if (x < 0.5) crash = 2; else crash = 1;
     if (sk === 'snow' && crash > 2 && chance(g, 0.45)) crash = 2;
+    crunch(g, c, side, crash);
     if (crash === 1) { const s = range(g, 7, 38); time += s; lines.push(pick(g, [`A half spin at a junction cost about ${s.toFixed(0)} seconds.`, `Overshot a tight right and had to find reverse. Around ${s.toFixed(0)} seconds gone.`, `Ran wide through the grass and collected a ditch reflector. ${s.toFixed(0)} seconds.`])); if (chance(g, 0.4)) damage(c, 'chassis', range(g, 0.5, 2)); }
     if (crash === 2) { const s = range(g, 45, 330); time += s; damage(c, 'chassis', range(g, 1, 4)); damage(c, pick(g, ['steering', 'suspension', 'cooling'] as CompKey[]), range(g, 4, 13)); lines.push(sk === 'snow' ? `Buried in a snowbank for ${clock(s)} until spectators pushed you out.` : `Off into the ditch on the ${side}. ${clock(s)} lost before spectators had you back on the road. Cosmetic damage, mostly.`); }
     if (crash === 3) { const s = range(g, 60, 420); time += s; const hit = pick(g, [['suspension', 'steering'], ['cooling', 'suspension'], ['steering', 'brakes']] as CompKey[][]); for (const k of hit) damage(c, k, range(g, 16, 40)); damage(c, 'chassis', range(g, 7, 19)); c.twist = Math.round(clamp(c.twist + range(g, 3, 12), 0, 60)); lines.push(`You hit a bank hard with the ${side}. ${COMP[hit[0]].name.toLowerCase()} and ${COMP[hit[1]].name.toLowerCase()} took the impact, and the car sits crooked.`); }
@@ -590,6 +599,7 @@ export function workers(g: GameState): Worker[] {
   const r = g.rally!;
   const hired = entryOf(g).rental, out = r.crew.map((id) => { const p = personOf(g, id)!; return { id, name: p.name, skill: p.skill, speed: 0.72 + p.skill / 190 + p.org / 420 }; });
   if (hired && rentalPlan(hired.kind).full) out.push({ id: 'h1', name: 'Rental mechanic', skill: 82, speed: 1.3 }, { id: 'h2', name: 'Rental apprentice', skill: 60, speed: 1.1 });
+  const by = r.svc?.mate && nextDoor(g); if (by) out.push({ id: 'pit', name: `${by.rival.name}, next door`, skill: Math.max(45, by.rival.skill), speed: 0.95 + by.rival.skill / 400 });
   out.push({ id: 'you', name: `${g.driver} (you)`, skill: g.skills.mechanic, speed: 0.62 + g.skills.mechanic / 200 });
   out.push({ id: 'co', name: r.codriver.name, skill: 30, speed: 0.62 });
   return out;

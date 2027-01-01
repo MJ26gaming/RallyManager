@@ -21,7 +21,7 @@ export function Finances() {
       <Panel>
         <div className="stats">
           <Stat label="Savings" value={money(g.cash)} bad={g.cash < 0} note={g.cash < 0 ? `On credit at ${(K.creditMonthly * 1200).toFixed(0)}% a year` : `Plus ${money(K.creditLimit)} credit line`} />
-          <Stat label="Left each month" value={money(disposable(g))} note={`${money(g.job.takeHome)} in, ${money(g.job.living)} out${g.loan ? `, ${money(g.loan.monthly)} loan` : ''}`} />
+          <Stat label="Left each month" value={money(disposable(g))} note={`${money(g.job.takeHome)} in, ${money(g.job.living)} out${g.loan ? `, ${money(g.loan.monthly)} loan` : ''}${g.lien ? `, ${money(g.lien.monthly)} truck` : ''}${g.cover && g.rig ? `, ${money(K.rigCover)} rig insurance` : ''}`} />
           <Stat label={`Savings, Dec 31, ${y}`} value={money(ye.end)} bad={ye.end < 0} note="Projected from your plan" /><Stat label="Committed" value={money(ye.committed)} note="Trips you have entered" />
           {boss(g) ? <Stat label="A day off costs" value={money(dayRate(g))} note="You are the boss" /> : <Stat label="PTO available" value={num(g.pto, 1)} note={`${num(ye.ptoEnd, 1)} left at year end`} bad={ye.ptoLow < 0} />}<Stat label={`Rally spending, ${y}`} value={money(st.year)} note="Net of refunds and sales" />
           <Stat label="Cost per stage mile" value={st.miles ? money(st.perMile) : 'No miles yet'} note={st.miles ? `${money(st.eventPerMile)} counting event costs only` : undefined} /><Stat label="Repairs and spares" value={money(st.repairs)} note="Career total" /><Stat label="Entered, finished" value={`${st.entered}, ${st.finished}`} />

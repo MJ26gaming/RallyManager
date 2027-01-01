@@ -17,7 +17,10 @@ export type LedgerCat =
 export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; amt: number; bal: number; entry?: string; car?: string }
 
 export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
+export type Side = 'nose' | 'left' | 'right' | 'tail';
 export interface Car {
+  /** Bodywork damage by side, 0 to 100. */
+  dents?: Partial<Record<Side, number>>;
   /** Build steps still to do. While any are left it is a street car. */
   project?: StepId[];
   /** You turned it into a rally car yourself. */
@@ -42,7 +45,9 @@ export interface Car {
 export interface Listing { id: string; car: Car; price: number; city: string; miles: number; haul: number; blurb: string; seller: string; expires: number; inspected: boolean }
 export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | 'used' | 'award'; tread: number; status: 'ok' | 'flat' | 'dead'; bought: number; cost: number; promo: boolean; brand?: BrandId;
   /** Belongs to a rental team. */
-  loan?: boolean }
+  loan?: boolean;
+  /** Stages it has been hot for. */
+  heat?: number }
 
 export type Skill = 'control' | 'gravel' | 'snow' | 'tarmac' | 'notes' | 'sympathy' | 'consistency' | 'mechanic';
 export type Pay = 'free' | 'expenses' | 'dayrate';
@@ -55,6 +60,8 @@ export interface Entry {
   id: string; event: string; season: number; start: number; end: number;
   status: 'planned' | 'entered' | 'active' | 'done' | 'withdrawn' | 'cancelled' | 'missed';
   level: 'regional' | 'national'; car: string | null; fee: number; paidDay: number;
+  /** Place on the waiting list, and the day you hear. */
+  wait?: { place: number; day: number };
   depart: number; afterWork: boolean; back: number; transport: Transport; lodging: Lodging;
   codriver: string | null; crew: string[]; invites: Record<string, { state: InviteState; day: number; why?: string }>;
   pto: 'none' | 'asked' | 'approved' | 'denied' | 'unpaid'; ptoAsk: number; bookedDay: number;
@@ -85,7 +92,9 @@ export interface Decision { id: string; day: number; title: string; body: string
 
 export interface Rival { id: string; name: string; car: string; cls: ClassKey; skill: number; home: string; lat: number; lon: number; reliab: number; events: number; wins: number; national: boolean;
   /** Starts they can afford this year, the season they return (0 when racing), and the record against you. */
-  plan: number; away: number; since: number; met: number; beat: number }
+  plan: number; away: number; since: number; met: number; beat: number;
+  /** Goodwill from helping each other at service. */
+  pal?: number }
 /** One finished rally: [driver id, class, did not finish] in finishing order. */
 export interface Round { event: string; season: number; level: 'regional' | 'national'; rows: [string, ClassKey, 0 | 1][] }
 export interface Title { season: number; champ: ChampId; cat: Cat; top: { name: string; pts: number; you: boolean }[]; you: { pos: number; of: number; pts: number } | null }
@@ -112,7 +121,9 @@ export interface Rally {
   codriver: { id: string | null; name: string; notes: number; chem: number }; crew: string[];
   stages: Stage[]; next: number; results: StageResult[]; field: Racer[]; weather: Surf[]; forecast: Record<Surf, number>[]; roadTemp: number;
   aggro: Aggro; notesQ: number; limp: Partial<Record<CompKey, number>>; total: number; penalties: number;
-  snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty' } | null;
+  snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty'; lent?: boolean; mate?: boolean } | null;
+  /** Who is parked next to you. */
+  pit?: string;
   log: { h: string; t: string; tone?: 'good' | 'bad' }[]; before: Record<CompKey, number>; skillsBefore: Record<Skill, number>;
   out: null | { result: EventReport['result']; why: string }; late: boolean; promo: boolean; ptoUsed: number; techIssues: string[]; mustFix?: FaultId[]; nightUsed?: number; pleaded?: boolean; cls?: ClassKey; prepBonus: number;
   /** Where the last run of stages began, and why it stopped. */
@@ -137,6 +148,8 @@ export interface GameState {
   /** Day a passport is good from. Missing means you never applied. */
   passport?: number | null;
   loan?: { left: number; rate: number; monthly: number };
+  /** What is still owed on the truck, and whether the rig is insured. */
+  lien?: { left: number; rate: number; monthly: number }; cover?: boolean;
   /** Rallies whose organizers owe you a discount, by the day you worked one. */
   vols?: Record<string, number>;
   /** Why rallies were called off, and which lost part of their route, by event:season. */
@@ -169,7 +182,7 @@ export interface GameState {
   /** Rallies finished before the career began. Missing in older saves, which count as experienced. */
   prior?: number;
   auction?: { start: number; end: number; tread: number; top: number; max: number; text: string };
-  tow?: { truck: TruckId; trailer: TrailerId; cond: number }; lender?: { name: string; who: string; mood: number };
+  tow?: { truck: TruckId; trailer: TrailerId; cond: number; since?: number }; lender?: { name: string; who: string; mood: number };
   clients?: number; closed?: number; jobSince?: number; jobCool?: number;
   lifeDay: number; rounds: Round[]; titles: Title[]; goal: Goal | null;
 }

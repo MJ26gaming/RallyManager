@@ -7,6 +7,7 @@ import { K, type Lodging, type Transport } from '../data/constants';
 import { road } from '../data/geo';
 import { boss, car as getCar, dayRate, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
 import { calledOff, eventIn } from './editions';
+import { lineFor } from './waitlist';
 import { eventDates, fmtDay, isWorkday, yearOf } from './dates';
 import { invite, leaveDays, personOf, tripWorkdays } from './people';
 import { chance, clamp } from './rng';
@@ -186,6 +187,7 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   if (e.level === 'national' && (g.ban ?? 0) > g.day) refuse('The stewards will not accept a national entry from you yet.');
   if (!g.cars.length && !e.rental) refuse('You need a car before you can enter.');
   if (!getCar(g, e.car)) e.car = g.activeCar;
+  const line = lineFor(g, e); if (line && line.day <= g.day) refuse('The entry list is full and there is no time left for the waiting list.');
   const fee = entryFee(g, ev, e.level, e.start);
   const setup = setupCost(g, ev, e);
   if (!canPay(g, fee + setup)) refuse('You cannot cover the entry fee.');
@@ -193,7 +195,7 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   if (!licensed(g, ev, e.start)) { pay(g, 'Safety & license', K.license[ev.series], `${SERIES_CODE[ev.series]} competition license, ${yearOf(e.start)}`); g.licenses[ev.series] = yearOf(e.start); }
   pay(g, 'Entry fee', fee, `${ev.name}, ${e.level} entry`, { entry: e.id });
   if (volunteered(g, ev.id)) delete g.vols![ev.id];
-  e.fee = fee; e.paidDay = g.day; e.status = 'entered'; if (e.bookedDay < 0) e.bookedDay = g.day;
+  e.fee = fee; e.paidDay = g.day; e.status = 'entered'; if (line) e.wait = line; if (e.bookedDay < 0) e.bookedDay = g.day;
   pitchMedia(g, e);
   if (needsPassport(g, ev) && !canCross(g, e.depart)) mail(g, ev.name, 'Bring a passport', g.passport ? 'Yours may not arrive before you leave. Check the trip on your calendar.' : 'This rally is across the border and you do not have one. You can apply from the trip on your calendar. It takes weeks.', 'bad');
   if (promo) g.promoYear = yearOf(e.start);
@@ -211,6 +213,7 @@ export function withdraw(g: GameState, e: Entry, quiet = false) {
 }
 export function refundNow(g: GameState, e: Entry): number {
   const ev = eventOf(g, e), dl = deadlines(ev, e.start);
+  if (e.wait) return e.fee;
   if (g.day > dl.refund) return 0;
   return g.day >= dl.late ? Math.max(0, e.fee - toUsd(ev.refundFee, ev.country)) : e.fee;
 }

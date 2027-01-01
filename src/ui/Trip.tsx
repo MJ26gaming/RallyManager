@@ -1,6 +1,7 @@
 import { pack, type MediaKind } from '../data/media';
 import { bookMedia } from '../sim/media';
 import { strictness, strictWord } from '../sim/tech';
+import { lineFor, waitWord } from '../sim/waitlist';
 import { offWhy, settleDay, unsettled } from '../sim/editions';
 import { nationalWeekend } from '../sim/tires';
 import { carTrip, haulMate, host, lodgingBlock, transportBlock } from '../sim/travel';
@@ -83,13 +84,14 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           {mine && needsRestrictor(g, mine, ev) && <p className="note">You have {counted(g)} of the four finishes that lift your restricted status. Until then SRU wants a 30 mm restrictor on this car, which costs about 2% in pace.</p>}
           {e.level === 'national' && finishes(g) === 0 && restricted(g) && <p className="note">SRU will take a first-timer at a national. It is a long, expensive weekend to learn on.</p>}
           {canPromo && !e.rental && <label className="check"><input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} /><span>Register for the Crossroads Racing tire contingency this season. Free. <small>Up to three free tires for a class podium on their tires at SRU national weekends.</small></span></label>}
+          {lineFor(g, e) && <p className="note board">The entry list is full. You would be number {lineFor(g, e)!.place} on the waiting list and hear by {fmtDay(lineFor(g, e)!.day)}. {waitWord(lineFor(g, e)!.place)}. If not, every dollar comes back.</p>}
           <div className="row">
-            <button type="button" className="go" disabled={g.day < dl.open || !mine} onClick={() => { if (act((s) => { register(s, s.entries.find((y) => y.id === e.id)!, promo); return true; })) toast(`Entry sent: ${ev.name}`); }}>Enter for {money(entryFee(g, ev, e.level, e.start) + setupCost(g, ev, e))}</button>
+            <button type="button" className="go" disabled={g.day < dl.open || !mine} onClick={() => { if (act((s) => { register(s, s.entries.find((y) => y.id === e.id)!, promo); return true; })) toast(`Entry sent: ${ev.name}`); }}>{lineFor(g, e) ? 'Join the list for' : 'Enter for'} {money(entryFee(g, ev, e.level, e.start) + setupCost(g, ev, e))}</button>
             <button type="button" onClick={() => on((s, y) => withdraw(s, y))}>Remove from plan</button>
           </div>
         </div>
       ) : e.status === 'entered' ? (
-        <div className="row sb"><span><b className="pos">Entered.</b> {money(e.fee)} paid{g.promoYear === yearOf(e.start) && nationalWeekend(g, e) ? ', Crossroads contingency registered' : ''}.</span>
+        <div className="row sb"><span>{e.wait ? <b>Number {e.wait.place} on the waiting list. You will hear by {fmtDay(e.wait.day)}.</b> : <b className="pos">Entered.</b>} {money(e.fee)} paid{g.promoYear === yearOf(e.start) && nationalWeekend(g, e) ? ', Crossroads contingency registered' : ''}.</span>
           {sure ? <span className="row"><button type="button" className="danger" onClick={() => { on((s, y) => withdraw(s, y)); setSure(false); }}>Withdraw, {money(refundNow(g, e))} back</button><button type="button" className="quiet" onClick={() => setSure(false)}>Keep entry</button></span> : <button type="button" className="quiet" onClick={() => setSure(true)}>Withdraw</button>}
         </div>
       ) : null}

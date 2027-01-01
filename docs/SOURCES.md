@@ -98,6 +98,7 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 |---|---|
 | The rallysprint: one 9.68 mile road run four times, a $600 entry with no late rate, $200 kept after two weeks out, nothing back in the last week, service for 45 minutes at half distance | 2026 Mike Nagle RallySprint supplemental regulations and Bulletin 1. The real event scores in a California series that is not in the game, so here it pays no points |
 | Rallies called off 13 days out when too few teams enter, with the whole fee refunded | The same regulations, 4.2 and 4.5: at least 20 entries by October 26 for a November 8 event |
+| Entry caps and a waiting list, paid first and refunded in full if there is no room | The same regulations, 4.2: 35 places, first paid first served, with a waitlist. Two bulletins then raised the cap to 37 and 38 |
 | Running the usual road in reverse some years | The same regulations. The 2026 event reversed the road used before |
 | Wet Fern Rally: 35 miles in four stages and a field of 44 | [ARA on the 2025 Tour de Forest](https://www.americanrallyassociation.org/post/huge-field-set-to-take-on-tour-de-forest-rally): 34.6 miles, four stages, 44 cars |
 

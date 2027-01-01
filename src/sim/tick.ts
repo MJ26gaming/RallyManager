@@ -14,7 +14,9 @@ import { ageCars, clean, finishFix } from './tech';
 import { fileClaim, tireDay } from './tires';
 import { lockUp, payday, resolveApply, takeJob } from './work';
 import { maybeLife } from './life';
-import { payLoan } from './loan';
+import { finishBody } from './body';
+import { hearList } from './waitlist';
+import { payLoan, payRig } from './loan';
 import { cancelRental } from './rental';
 import { organizers } from './calls';
 import { closeSeason } from './champ';
@@ -42,13 +44,14 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'prep' && c) { c.prep = 1; mail(g, 'Garage', 'Preparation finished', 'Every fastener marked, every line checked. Mechanical trouble is less likely at the next event.', 'good'); }
   if (t.kind === 'practice') { gain(g, 'notes', 0.9); gain(g, 'consistency', 0.3); mail(g, 'Practice', 'Evening session done', `${SKILL_NAME.notes} now ${g.skills.notes.toFixed(0)}.`); }
   if (t.kind === 'side') { const a = Math.round((110 + g.skills.mechanic * 1.3) / 5) * 5; post(g, 'Side work', a, 'Side job'); g.fatigue = clamp(g.fatigue + 4); }
-  if (t.kind === 'comply' && c) finishFix(g, c, t.ref!);
+  if (t.kind === 'comply' && c) { if (t.ref === 'body:all') finishBody(g, c); else finishFix(g, c, t.ref!); }
   if (t.kind === 'build' && c) finishBuild(g, c, t.ref!);
   if (t.kind === 'favor') finishFavor(g);
   if (t.kind === 'apply') resolveApply(g, t.ref!);
   if (t.kind === 'pitch') resolvePitch(g, t.ref!);
   if (t.kind === 'appearance') { const s = g.sponsors.find((x) => x.id === t.ref); if (s?.deal) { s.deal.shows++; g.rep = clamp(g.rep + 0.6); mail(g, s.name, 'Great Saturday', 'Kids loved the car. Thank you.', 'good'); } }
   if (t.kind === 'reshell' && c) {
+    delete c.dents;
     const s = c.comps.chassis; s.cond = s.known = Math.min(98, 86 + g.skills.mechanic * 0.1); s.err = 3; s.quality = 1; s.miles = 0;
     c.twist = 0; c.totalled = false; c.hold = false; clean(c, 'cage'); clean(c, 'firewall'); c.cert = yearOf(g.day); c.history.push({ day: g.day, text: 'Everything moved into a new caged shell. New logbook issued.' });
     post(g, 'Safety & license', -150, 'New logbook inspection', { car: c.id });
@@ -112,7 +115,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     if (g.lender && g.lender.mood < 65) moodLender(g, 1.5);
     post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
     if (rentNow(g)) post(g, 'Workshop', -rentNow(g), `Rent, ${where(g).name.toLowerCase()}`);
-    payLoan(g);
+    payLoan(g); payRig(g);
     if (g.cash < 0) post(g, 'Interest', Math.min(-1, g.cash * K.creditMonthly), 'Credit card interest');
     g.pto = Math.round((g.pto + g.job.pto / 12) * 100) / 100;
     g.standing = clamp(g.standing + (72 - g.standing) * 0.07);
@@ -144,7 +147,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
       c.saleListed = null;
     }
   }
-  organizers(g); dailyRounds(g);
+  organizers(g); hearList(g); dailyRounds(g);
   if (g.passport === g.day) mail(g, 'Passport office', 'Your passport is here', 'The photo makes you look like a customs problem. You can cross the border to rally now.', 'good');
   processInvites(g); processPto(g); runTraining(g); checkDeals(g);
   if (g.day >= g.marketDay) refreshMarket(g);

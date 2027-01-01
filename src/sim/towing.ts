@@ -1,30 +1,48 @@
 import { FIRST, LAST } from '../data/names';
 import { K, type Transport } from '../data/constants';
 import { TRAILERS, TRUCKS, type Trailer, type TrailerId, type Truck, type TruckId } from '../data/rigs';
-import { atHome, mail, pay, post, refuse, uid } from './core';
-import { clamp, hash } from './rng';
-import type { Entry, GameState } from './types';
+import { loanPayment, loanRate } from './loan';
+import { atHome, disposable, mail, pay, post, refuse, uid } from './core';
+import { bodyCost, crunch } from './body';
+import { clamp, hash, int, pick, range } from './rng';
+import type { Car, Entry, GameState } from './types';
 
 /* ---------- Your own rig ---------- */
 type Tow = NonNullable<GameState['tow']>;
-const STARTER: Tow = { truck: 'gas', trailer: 'open', cond: 80 };
+const STARTER: Tow = { truck: 'gas', trailer: 'open', cond: 80, since: 0 };
 /** What you tow with. Careers from before rigs had details own an older gas pickup. */
 export const tow = (g: GameState): Tow | null => (g.rig ? g.tow ?? STARTER : null);
 export const truckOf = (t: Tow): Truck => TRUCKS.find((x) => x.id === t.truck)!;
 export const trailerOf = (t: Tow): Trailer => TRAILERS.find((x) => x.id === t.trailer)!;
-const worth = (price: number, cond: number) => Math.round((price * 0.7 * (0.55 + 0.0045 * cond)) / 50) * 50;
-export function rigValue(g: GameState) { const t = tow(g); return t ? worth(truckOf(t).price, t.cond) + worth(trailerOf(t).price, t.cond) : 0; }
+/** Trucks lose a twelfth of their value each year. Trailers mostly just get rusty. */
+const aged = (g: GameState, t: Tow) => 0.917 ** ((g.day - (t.since ?? 0)) / 365);
+const worth = (price: number, cond: number, age = 1) => Math.round((price * 0.7 * age * (0.55 + 0.0045 * cond)) / 50) * 50;
+export function rigValue(g: GameState) { const t = tow(g); return t ? worth(truckOf(t).price, t.cond, aged(g, t)) + worth(trailerOf(t).price, t.cond) : 0; }
 /** Price of a truck after trading in yours. A first truck comes with an open trailer. */
-export function truckPrice(g: GameState, id: TruckId) { const t = tow(g), p = TRUCKS.find((x) => x.id === id)!.price; return t ? p - worth(truckOf(t).price, t.cond) : p + TRAILERS[0].price; }
+export function truckPrice(g: GameState, id: TruckId) { const t = tow(g), p = TRUCKS.find((x) => x.id === id)!.price; return t ? p - worth(truckOf(t).price, t.cond, aged(g, t)) : p + TRAILERS[0].price; }
 export function trailerPrice(g: GameState, id: TrailerId) { const t = tow(g), p = TRAILERS.find((x) => x.id === id)!.price; return t ? p - worth(trailerOf(t).price, t.cond) : p; }
 const settle = (g: GameState, amt: number, memo: string) => (amt > 0 ? pay(g, 'Tow rig', amt, memo) : post(g, 'Tow rig', -amt, memo));
-export function buyTruck(g: GameState, id: TruckId) {
+export const TRUCK_MONTHS = 48, DOWN = 0.15;
+export const truckRate = (g: GameState) => Math.max(0.079, loanRate(g) - 0.03);
+/** What a dealer would want: some money today and the rest every month. */
+export function truckTerms(g: GameState, id: TruckId) { const p = truckPrice(g, id), down = Math.round(p * DOWN); return { down, left: p - down, monthly: loanPayment(p - down, truckRate(g), TRUCK_MONTHS) }; }
+export function truckLoanBlock(g: GameState, id: TruckId): string | undefined {
+  const t = truckTerms(g, id);
+  return g.lien ? 'Pay off the truck you have first' : t.left < 2000 ? 'Too little to finance' : g.cash < 0 ? 'They saw the credit card balance' : t.monthly > disposable(g) * 0.4 ? 'The payment is too much of what you have left each month' : undefined;
+}
+export function clearLien(g: GameState) { const l = g.lien ?? refuse('The truck is paid for.'); pay(g, 'Loan', l.left, 'Truck loan paid off'); delete g.lien; }
+export function setCover(g: GameState, on: boolean) { if (!g.rig) refuse('You have no rig to insure.'); if (!on && g.lien) refuse('The lender insists on insurance until the truck is paid for.'); g.cover = on; }
+export function buyTruck(g: GameState, id: TruckId, credit = false) {
   atHome(g);
+  if (g.lien) refuse('Pay off the truck you have first.');
+  if (credit) { const no = truckLoanBlock(g, id); if (no) refuse(`${no}.`); }
   const t = tow(g), n = TRUCKS.find((x) => x.id === id)!;
   if (t?.truck === id) refuse('You already have one.');
   if (t?.trailer === 'enclosed' && !n.heavy) refuse('That cannot pull the enclosed trailer.');
-  settle(g, truckPrice(g, id), t ? `${n.name}, after trade-in` : `${n.name} and an open trailer`);
-  g.rig = true; g.tow = { truck: id, trailer: t?.trailer ?? 'open', cond: 80 };
+  const memo = t ? `${n.name}, after trade-in` : `${n.name} and an open trailer`, terms = truckTerms(g, id);
+  settle(g, credit ? terms.down : truckPrice(g, id), credit ? `${memo}, money down` : memo);
+  if (credit) { g.lien = { left: terms.left, rate: truckRate(g), monthly: terms.monthly }; g.cover = true; }
+  g.rig = true; g.tow = { truck: id, trailer: t?.trailer ?? 'open', cond: 80, since: g.day };
 }
 export function buyTrailer(g: GameState, id: TrailerId) {
   atHome(g);
@@ -36,7 +54,8 @@ export function buyTrailer(g: GameState, id: TrailerId) {
   g.tow = { ...t, trailer: id };
 }
 export function dropRig(g: GameState, memo: string) {
-  post(g, 'Tow rig', rigValue(g), memo); g.rig = false; delete g.tow;
+  post(g, 'Tow rig', rigValue(g), memo); g.rig = false; delete g.tow; delete g.cover;
+  if (g.lien) { post(g, 'Loan', -g.lien.left, 'Truck loan settled from the sale'); delete g.lien; }
   for (const e of g.entries) if (['planned', 'entered'].includes(e.status) && e.transport === 'owned') e.transport = 'rented';
 }
 export function sellRig(g: GameState) { atHome(g); if (!g.rig) refuse('You do not own a rig.'); dropRig(g, 'Sold the truck and trailer'); }
@@ -48,6 +67,18 @@ export function serviceRig(g: GameState) {
 }
 /** Towing miles and bad days wear the rig out. */
 export function wearRig(g: GameState, miles: number, extra = 0) { const t = tow(g); if (t) g.tow = { ...t, cond: clamp(t.cond - (miles / 1000) * 2.6 - extra, 5, 100) }; }
+
+/** Chance of a proper accident per 1,000 miles with your own rig. */
+export const ROAD = 0.014;
+/** Something goes badly wrong on the highway. Returns what to tell the player. */
+export function roadCrash(g: GameState, c: Car, ref: { entry: string }): string {
+  const own = !g.cars.every((x) => x.id !== c.id);
+  wearRig(g, 0, range(g, 12, 26)); crunch(g, c, pick(g, ['left side', 'right rear']), 3); const d = range(g, 3, 9); c.comps.chassis.cond = clamp(c.comps.chassis.cond - d, 5); c.comps.chassis.err = Math.min(22, c.comps.chassis.err + 6);
+  const bill = int(g, 1700, 5200), what = pick(g, ['A pickup merged into the trailer as if it was not there.', 'The trailer started to sway downhill and did not stop until the median did.', 'Black ice on an overpass, and the trailer arrived before the truck.']);
+  if (g.cover) { post(g, 'Towing', -K.rigExcess, 'Insurance deductible, highway accident', ref); if (own) post(g, 'Refund', bodyCost(c), 'Insurance, for the rally car', ref); return `${what} Nobody was hurt. Insurance covered $${bill.toLocaleString()} of it and you paid the $${K.rigExcess} deductible. The rally car took a knock on the trailer.`; }
+  post(g, 'Towing', -bill, 'Highway accident, no cover for towing a race car', ref);
+  return `${what} Nobody was hurt. Your ordinary policy does not cover towing a race car, and the letter explaining that cost $${bill.toLocaleString()}.`;
+}
 
 /* ---------- How each way of towing behaves ---------- */
 export function towMpg(g: GameState, t: Transport) { const r = tow(g); return t === 'owned' && r ? Math.round(truckOf(r).mpg * trailerOf(r).mpg * 10) / 10 : t === 'owned' || t === 'borrowed' || t === 'rented' ? K.towMpg[t] : K.transitMpg; }

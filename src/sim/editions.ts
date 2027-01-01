@@ -92,3 +92,10 @@ export const COUNT = 13, LOOK = 5;
 export const tooFew = (g: World, ev: RallyEvent, season: number) => !ev.national && ev.field < 45 && chance(roll(g, 'entries', ev.id, season), ev.sprint ? 0.1 : 0.045);
 export const noSnow = (g: World, ev: RallyEvent, season: number) => ev.surface.snow > 0.5 && chance(roll(g, 'snow', ev.id, season), 0.06);
 export const washout = (g: World, ev: RallyEvent, season: number) => ev.surface.snow <= 0.5 && chance(roll(g, 'washout', ev.id, season), 0.05);
+/** The day an entry list fills up, if it does. Small rallies run out of service spaces and big ones run out of daylight. */
+export function fullDay(g: World, ev: RallyEvent, season: number): number | null {
+  if (season < (g.vary ?? 2027)) return null;
+  const h = roll(g, 'full', ev.id, season);
+  if (!chance(h, ev.sprint ? 0.5 : ev.national ? 0.3 : ev.field < 45 ? 0.24 : 0.12)) return null;
+  return eventDates(ev, season).start - ev.closeDays - int(h, 2, ev.national ? 34 : 20);
+}

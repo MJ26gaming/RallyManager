@@ -8,6 +8,7 @@ import { CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
 import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
 import { car } from '../../sim/core';
 import { fmtDay, fmtSpan } from '../../sim/dates';
+import { callIn, LEND, lendHand, nextDoor, owesYou, theyNeed } from '../../sim/pit';
 import { eventOf, estimate, live, withdraw } from '../../sim/plan';
 import { leaveDays, personOf } from '../../sim/people';
 import { SKILL_NAME } from '../../sim/career';
@@ -205,6 +206,13 @@ function Snag({ g }: { g: GameState }) {
   const s = g.rally!.snag!;
   return <><StageCard g={g} /><Panel title={s.kind === 'puncture' ? 'No tires left' : s.kind === 'stuck' ? 'Stopped on stage' : `${COMP[s.comp!].name} trouble`}><p>What do you want to do?</p><div className="tight">{R.snagChoices(g).map((c) => <button key={c.id} type="button" className="choice" onClick={() => act((x) => R.resolveSnag(x, c.id))}>{c.label}<small>{c.note}</small></button>)}</div></Panel></>;
 }
+function NextDoor({ g }: { g: GameState }) {
+  const n = nextDoor(g), s = g.rally!.svc!; if (!n) return null;
+  const job = theyNeed(g), owed = owesYou(g);
+  return (
+    <div className="note board row sb"><span><b>{n.rival.name}</b> is parked next to you with a {n.rival.car}. {n.racer.out ? 'They are out, and eating your chips.' : s.mate ? 'They are under your car.' : s.lent ? 'They will remember that.' : job ? `They have ${job}.` : owed ? 'They owe you one.' : 'They have it under control.'}</span>
+      <span className="row">{job && !s.lent && <button type="button" className="small" disabled={s.minutes <= LEND + 4} onClick={() => act(lendHand)}>Help them, {LEND} min</button>}{owed && !s.mate && <button type="button" className="small" onClick={() => act(callIn)}>Call in the favor</button>}</span></div>);
+}
 function Service({ g }: { g: GameState }) {
   const r = g.rally!, s = r.svc!, ws = R.workers(g), plan = R.servicePlan(g), over = plan.some((p) => p.total > s.minutes), c = car(g, R.entryOf(g).car)!, scale = Math.max(s.minutes * 1.15, ...plan.map((p) => p.total));
   return (
@@ -213,6 +221,7 @@ function Service({ g }: { g: GameState }) {
       <Panel title={`Service ${s.idx + 1}`} side={<span className="clockbox">{s.minutes}:00</span>}>
         <p>{r.ranFrom !== undefined && 'Your crew has suggested a plan. Change anything you like. '}People work at the same time, each down the list in order. Times are estimates and can run a third longer. {(r.lateMin ?? 0) > 0 && `You are ${r.lateMin} minutes late on this leg. `}{s.overrun === 'penalty' && `More than ${R.MAX_LATE} minutes late in a leg and you are out.`}</p>
         {s.tasks.some((t) => t.spare && !r.spares[t.comp!]) && <p><b>{R.donors(g).length ? `${R.donors(g).length} other ${R.donors(g).length === 1 ? 'team runs a car' : 'teams run cars'} that share${R.donors(g).length === 1 ? 's' : ''} parts with yours` : 'Nobody else here runs a car like yours'}</b>{R.donors(g).some((x) => x.out) ? `, and ${R.donors(g).filter((x) => x.out).length} of them ${R.donors(g).filter((x) => x.out).length === 1 ? 'is' : 'are'} already out` : ''}. Asking around for a part works about {Math.round(R.scroungeOdds(g) * 100)}% of the time.</p>}
+        <NextDoor g={g} />
         <div className="timeline">{plan.map(({ w, ts, total }) => <div key={w.id}><span>{w.name}</span><div className="tl" role="img" aria-label={`${total} of ${s.minutes} minutes`}>{ts.map((t) => <i key={t.id} className={total > s.minutes ? 'over' : ''} style={{ width: `${(R.taskMinutes(t, w) / scale) * 100}%` }} title={t.label}>{t.label}</i>)}<span style={{ position: 'absolute', left: `${(s.minutes / scale) * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--red)' }} /></div><span className={`r ${total > s.minutes ? 'neg' : ''}`}>{total} min</span></div>)}</div>
         <div className="row"><button type="button" onClick={() => act(R.autoAssign)}>Suggest a plan</button><button type="button" className="quiet" onClick={() => act((x) => { for (const t of x.rally!.svc!.tasks) t.who = null; })}>Clear</button></div>
         {(['must', 'should', 'fine'] as const).map((lv) => { const ts = R.byNeed(g, lv), ok = lv === 'fine' ? COMPS.filter((k) => !s.tasks.some((t) => t.comp === k)) : []; return (

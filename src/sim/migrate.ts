@@ -11,6 +11,7 @@ export const SAVE_VERSION = 2;
 /** Bring an older save up to date in place. Returns null when it is from a newer or unknown version. */
 export function migrate(g: GameState): GameState | null {
   // Plans already made keep the events they were made for.
+  if (g.tow) g.tow.since ??= g.day;
   g.vary ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season)) + 1;
   if (g.version === SAVE_VERSION) { splitClasses(g); g.passport = g.passport === undefined ? 0 : g.passport; if (!g.finds) refreshFinds(g); return g; }
   if (g.version !== 1) return null;

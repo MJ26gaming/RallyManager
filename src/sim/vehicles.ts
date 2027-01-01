@@ -2,6 +2,8 @@ import { CARS, CAR_BY_ID, COMP, COMPS, type CarModel, type CompKey } from '../da
 import { CITIES, cityOf, crow } from '../data/geo';
 import { COMMON, KIN } from '../data/entries';
 import { DONOR, STEPS, SWAP_BY_ID, swapFor, UP, UPS, type Upgrade } from '../data/builds';
+import { bent } from './body';
+import { hardness } from './rubber';
 import type { FaultId } from '../data/faults';
 import { K } from '../data/constants';
 import { brand, type BrandId } from '../data/tires';
@@ -48,7 +50,7 @@ export function carValue(c: Car): number {
   if (c.totalled) return Math.round((m.price * 0.16) / 50) * 50;
   if (c.project?.length) { const d = DONOR[c.model].price; return Math.round((d * 0.85 + (m.price - d) * 0.5 * (1 - c.project.length / STEPS.length)) / 50) * 50; }
   // Nobody trusts a home-built car until it has finished something.
-  const v = m.price * (c.built && c.stageMiles < 100 ? 0.85 : 1) * (0.42 + (avg / 100) * 0.78) * (1 - c.twist * 0.006) * (c.hold ? 0.6 : 1);
+  const v = m.price * (c.built && c.stageMiles < 100 ? 0.85 : 1) * (0.42 + (avg / 100) * 0.78) * (1 - c.twist * 0.006) * (1 - Math.min(0.16, bent(c) * 0.0009)) * (c.hold ? 0.6 : 1);
   return Math.round(v / 50) * 50;
 }
 
@@ -294,9 +296,11 @@ export function reshell(g: GameState, id: string) {
 export type TireDeal = 'new' | 'used' | 'winter';
 export const tirePrice = (g: GameState, k: TireDeal, b: BrandId = 'lake') => k === 'new' ? brandPrice(g, b) : Math.round(K.tire[k] * (k === 'used' ? 1 : dealFactor(g, 'tires')));
 const TAKEOFFS: BrandId[] = ['lake', 'lake', 'corsa', 'corsa', 'auvergne', 'wheel'];
+/** Takeoffs have been hot before. */
+const cycles0 = (tread: number | null, origin: Tire['origin']) => (origin === 'used' ? Math.round((100 - (tread ?? 55)) / 6) : 0);
 export function addTires(g: GameState, n: number, kind: Tire['kind'], origin: Tire['origin'], tread: number | null, cost: number, promo = false, brand?: BrandId): Tire[] {
   const out: Tire[] = [];
-  for (let i = 0; i < n; i++) { const id = uid(g, 't'); out.push({ id, kind, origin, tread: Math.round(tread ?? range(g, ...K.tire.takeoffTread)), status: 'ok', bought: g.day, cost, promo, brand: brand ?? (kind === 'gravel' && origin === 'used' ? TAKEOFFS[(hash(`${g.seed}${id}`) >>> 0) % TAKEOFFS.length] : undefined) }); }
+  for (let i = 0; i < n; i++) { const id = uid(g, 't'); out.push({ id, kind, origin, tread: Math.round(tread ?? range(g, ...K.tire.takeoffTread)), status: 'ok', bought: g.day, cost, promo, heat: cycles0(tread, origin), brand: brand ?? (kind === 'gravel' && origin === 'used' ? TAKEOFFS[(hash(`${g.seed}${id}`) >>> 0) % TAKEOFFS.length] : undefined) }); }
   g.tires.push(...out);
   return out;
 }
@@ -307,7 +311,7 @@ export function buyTires(g: GameState, k: TireDeal, n: number, markup = 1, b: Br
   // A discounted invoice voids a Crossroads claim, as in the real program.
   addTires(g, n, k === 'winter' ? 'winter' : 'gravel', k === 'used' ? 'used' : 'new', k === 'used' ? null : 100, p, k === 'new' && (b !== 'lake' || dealFactor(g, 'tires') === 1), k === 'new' ? b : undefined);
 }
-export const tireResale = (t: Tire) => (t.status === 'dead' || t.origin === 'award' ? 0 : Math.round((t.tread / 100) * (t.kind === 'winter' && t.brand !== 'kitano' ? K.tire.winter : brandOf(t).price) * (t.brand === 'kitano' ? 0.9 : t.tread > 95 ? 0.4 : 0.18)));
+export const tireResale = (t: Tire) => (t.status === 'dead' || t.origin === 'award' ? 0 : Math.round((t.tread / 100) * (t.kind === 'winter' && t.brand !== 'kitano' ? K.tire.winter : brandOf(t).price) * (1 - (t.heat ?? 0) * 0.008) * (t.brand === 'kitano' ? 0.9 : t.tread > 95 ? 0.4 : 0.18)));
 export function sellTire(g: GameState, id: string) {
   atHome(g);
   const t = g.tires.find((x) => x.id === id) ?? refuse('No such tire.');
@@ -353,7 +357,7 @@ export function symptom(k: CompKey, known: number): string {
   return 'No complaints';
 }
 /** Tread left, marked down for slow rubber. */
-export const tireScore = (t: Tire) => t.tread - (t.kind === 'gravel' ? brandOf(t).pace * 8 : t.brand === 'kitano' ? -25 : 0);
+export const tireScore = (t: Tire, day = t.bought) => t.tread - hardness(t, day) * 30 - (t.kind === 'gravel' ? brandOf(t).pace * 8 : t.brand === 'kitano' ? -25 : 0);
 export function bestTires(g: GameState, kind: 'gravel' | 'winter', n: number, from = g.tires): Tire[] {
-  return from.filter((t) => t.kind === kind && t.status === 'ok' && t.tread > 5).sort((a, b) => tireScore(b) - tireScore(a)).slice(0, n);
+  return from.filter((t) => t.kind === kind && t.status === 'ok' && t.tread > 5).sort((a, b) => tireScore(b, g.day) - tireScore(a, g.day)).slice(0, n);
 }
