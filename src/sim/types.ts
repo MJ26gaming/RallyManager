@@ -19,6 +19,7 @@ export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; am
 export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
 export type Side = 'nose' | 'left' | 'right' | 'tail';
 export interface Car {
+  rust?: number;
   /** Bodywork damage by side, 0 to 100. */
   dents?: Partial<Record<Side, number>>;
   /** Build steps still to do. While any are left it is a street car. */
@@ -49,7 +50,7 @@ export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | '
   /** Stages it has been hot for. */
   heat?: number }
 
-export type Skill = 'control' | 'gravel' | 'snow' | 'tarmac' | 'notes' | 'sympathy' | 'consistency' | 'mechanic';
+export type Skill = 'control' | 'gravel' | 'snow' | 'tarmac' | 'notes' | 'sympathy' | 'consistency' | 'mechanic' | 'wet' | 'stamina' | 'setup';
 export type Pay = 'free' | 'expenses' | 'dayrate';
 export interface Person {
   id: string; name: string; role: 'crew' | 'codriver'; town: string; skill: number; org: number; reliable: number; flex: number; pay: Pay; rate: number; share: number;
@@ -62,6 +63,8 @@ export interface Entry {
   level: 'regional' | 'national'; car: string | null; fee: number; paidDay: number;
   /** Place on the waiting list, and the day you hear. */
   wait?: { place: number; day: number };
+  /** Sleep in a motel partway instead of driving through. */
+  stop?: boolean;
   depart: number; afterWork: boolean; back: number; transport: Transport; lodging: Lodging;
   codriver: string | null; crew: string[]; invites: Record<string, { state: InviteState; day: number; why?: string }>;
   pto: 'none' | 'asked' | 'approved' | 'denied' | 'unpaid'; ptoAsk: number; bookedDay: number;
@@ -70,10 +73,10 @@ export interface Entry {
   rental?: { kind: RentalKind; who: string; price: number; paid: number; deposit: number; cap: number; car: Car };
 }
 export interface Task {
-  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply' | 'build';
+  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply' | 'build' | 'fit';
   title: string; hours: number; done: number; ready: number; car?: string; comp?: CompKey; method?: Method; ref?: string;
 }
-export type Method = 'service' | 'used' | 'new' | 'pro';
+export type Method = 'service' | 'part' | 'used' | 'new' | 'pro';
 export interface ShopJob { id: string; car: string; comp: CompKey; done: number }
 export interface Sponsor {
   id: string; name: string; type: string; kind: 'parts' | 'labor' | 'tires' | 'cash'; wants: 'community' | 'results' | 'exposure'; pitch: string;
@@ -112,7 +115,7 @@ export type Aggro = 'preserve' | 'conservative' | 'normal' | 'push' | 'max';
 export type Surf = 'dry' | 'wet' | 'snow' | 'ice';
 export interface Stage { n: number; name: string; miles: number; loop: number; base: number; surface: 'gravel' | 'tarmac' | 'snow' | 'sand'; night: boolean }
 export interface StageResult { n: number; time: number | null; pos: number; gap: number; lines: string[]; aggro: Aggro; note?: 'missed' | 'cancelled' | 'given' }
-export interface Racer { id: string; name: string; car: string; cls: ClassKey; total: number; out: boolean; pace: number; reliab: number; skill: number; times: (number | null)[] }
+export interface Racer { id: string; name: string; car: string; cls: ClassKey; total: number; out: boolean; pace: number; reliab: number; skill: number; times: (number | null)[]; outAt?: number; back?: boolean }
 export interface Snag { kind: 'puncture' | 'mech' | 'stuck'; comp?: CompKey; text: string; stage: number }
 export interface SvcTask { id: string; label: string; kind: 'fix' | 'check' | 'tires' | 'bolt' | 'rest'; comp?: CompKey; min: number; spare: boolean; who: string | null; swapIn?: string[] }
 export interface Rally {
@@ -148,6 +151,8 @@ export interface GameState {
   /** Day a passport is good from. Missing means you never applied. */
   passport?: number | null;
   loan?: { left: number; rate: number; monthly: number };
+  /** Out of work: since when, how long benefits last, and the job that ended. `rumor` is the day it is settled. */
+  laid?: { day: number; until: number; job: GameState['job'] }; rumor?: number; calm?: number;
   /** What is still owed on the truck, and whether the rig is insured. */
   lien?: { left: number; rate: number; monthly: number }; cover?: boolean;
   /** Rallies whose organizers owe you a discount, by the day you worked one. */

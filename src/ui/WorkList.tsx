@@ -35,6 +35,7 @@ export function WorkList({ fold }: { fold?: boolean }) {
         <button type="button" className="small" disabled={!c || has('inspect')} onClick={() => act((s) => addTask(s, 'inspect'))}>Inspect car, {num(jobHours(g, 4), 1)} h</button>
         <button type="button" className="small" disabled={!c || has('prep') || !!c?.prep} onClick={() => act((s) => addTask(s, 'prep'))} title="Cuts mechanical trouble at the next event">{c?.prep ? 'Car prepared' : `Prepare car, ${num(jobHours(g, 9), 1)} h`}</button>
         <button type="button" className="small" disabled={has('practice')} onClick={() => act((s) => addTask(s, 'practice'))}>Practice notes, 6 h</button>
+        <button type="button" className="small" disabled={has('fit')} title="Builds stamina, so long stages tire you less" onClick={() => act((s) => addTask(s, 'fit'))}>Get fitter, 6 h</button>
         <button type="button" className="small" disabled={has('side')} onClick={() => act((s) => addTask(s, 'side'))}>Side work, 8 h</button>
       </div>
     </Panel>

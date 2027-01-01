@@ -3,7 +3,7 @@ import { BIZ } from '../data/names';
 import { EVENTS, SCHOOLS } from '../data/events';
 import { K } from '../data/constants';
 import { cityOf, road } from '../data/geo';
-import { boss, car as getCar, costIndex, country, mail, pay, post, refuse, uid } from './core';
+import { boss, laid, car as getCar, costIndex, country, mail, pay, post, refuse, uid } from './core';
 import { calledOff, eventsIn } from './editions';
 import { eventDates, isWeekend, isWorkday, yearOf, ymd } from './dates';
 import { bestTires, model, reveal } from './vehicles';
@@ -13,7 +13,7 @@ import { chance, clamp, int, pick, range } from './rng';
 import type { GameState, Skill, Sponsor, Training } from './types';
 
 export const SKILL_NAME: Record<Skill, string> = {
-  control: 'Vehicle control', gravel: 'Gravel', snow: 'Snow and ice', tarmac: 'Tarmac', notes: 'Pace notes', sympathy: 'Mechanical sympathy', consistency: 'Consistency', mechanic: 'Wrenching',
+  control: 'Vehicle control', gravel: 'Gravel', snow: 'Snow and ice', tarmac: 'Tarmac', notes: 'Pace notes', sympathy: 'Mechanical sympathy', consistency: 'Consistency', mechanic: 'Wrenching', wet: 'Wet roads', stamina: 'Stamina', setup: 'Car setup',
 };
 /** Skill gains shrink as skill rises. */
 export function gain(g: GameState, s: Skill, amt: number): number {
@@ -85,13 +85,13 @@ export function trainingOptions(g: GameState): TrainOption[] {
   const ci = costIndex(g), c = getCar(g);
   const out: TrainOption[] = [
     { kind: 'rallycross', name: 'Local rallycross', where: `Fairgrounds near ${cityOf(g.home).name}`, cost: 85, pto: 0, lead: 0, days: 1, hours: 9, gains: { control: 1.7, consistency: 0.7 }, detail: 'Run your daily driver through cones in a field. The next free Sunday.' },
-    { kind: 'test', name: 'Organized test day', where: 'Shared private road, 2 hours away', cost: Math.round(470 * ci), pto: 0, lead: 0, days: 1, hours: 12, gains: { gravel: 2.6, control: 1.6, consistency: 1.2, notes: 0.9 }, detail: 'About 35 miles in the rally car. Costs tread and wear, and shows you what is about to break.', block: !c ? 'Needs a car' : c.hold || c.totalled ? 'The car is not fit to run' : bestTires(g, 'gravel', 4).length < 4 ? 'Needs four usable gravel tires' : undefined },
+    { kind: 'test', name: 'Organized test day', where: 'Shared private road, 2 hours away', cost: Math.round(470 * ci), pto: 0, lead: 0, days: 1, hours: 12, gains: { gravel: 2.6, control: 1.6, setup: 2.6, consistency: 1.2, notes: 0.9 }, detail: 'About 35 miles in the rally car. Costs tread and wear, and shows you what is about to break.', block: !c ? 'Needs a car' : c.hold || c.totalled ? 'The car is not fit to run' : bestTires(g, 'gravel', 4).length < 4 ? 'Needs four usable gravel tires' : undefined },
   ];
   out.push({ kind: 'sprint', name: 'Rallysprint', where: 'Gravel pit, about 2 hours away', cost: Math.round(265 * ci), pto: 0, lead: 0, days: 1, hours: 12, gains: { gravel: 1.7, control: 1.2, notes: 0.7, consistency: 0.6 }, detail: 'Six timed runs of one short stage in your own car, with a class result at the end. The usual step before a first full rally.', block: out.find((o) => o.kind === 'test')!.block });
   const own = out.find((o) => o.kind === 'test')!.block, lat = cityOf(g.home).lat, mate = navigator(g);
   out.push({ kind: 'autocross', name: 'Autocross', where: `Parking lot near ${cityOf(g.home).name}`, cost: 60, pto: 0, lead: 0, days: 1, hours: 8, gains: { tarmac: 1.8, control: 0.9, consistency: 0.5 }, detail: 'Your daily driver, four runs of fifty seconds, and six hours of picking up cones.' });
-  out.push({ kind: 'ice', name: 'Ice driving', where: 'A frozen lake, January and February', cost: 140, pto: 0, lead: 0, days: 1, hours: 11, gains: { snow: 3.4, control: 1.5, consistency: 0.4 }, detail: 'A plowed course, a loud hole in the ice nobody mentions, and more sliding than a year of rallies.', block: lat < 41 ? 'No lake freezes that hard near you' : undefined });
-  out.push({ kind: 'coach', name: 'A day with an instructor', where: 'Private gravel road, one student', cost: Math.round(980 * ci), pto: 0, lead: 0, days: 1, hours: 12, gains: { control: 3, gravel: 2.9, consistency: 2.2, notes: 1.2, sympathy: 1 }, detail: 'Your own car, with a retired champion in the right seat who has been scared by better drivers than you.', block: own });
+  out.push({ kind: 'ice', name: 'Ice driving', where: 'A frozen lake, January and February', cost: 140, pto: 0, lead: 0, days: 1, hours: 11, gains: { snow: 3.4, control: 1.5, wet: 0.8, consistency: 0.4 }, detail: 'A plowed course, a loud hole in the ice nobody mentions, and more sliding than a year of rallies.', block: lat < 41 ? 'No lake freezes that hard near you' : undefined });
+  out.push({ kind: 'coach', name: 'A day with an instructor', where: 'Private gravel road, one student', cost: Math.round(980 * ci), pto: 0, lead: 0, days: 1, hours: 12, gains: { control: 3, gravel: 2.9, consistency: 2.2, setup: 2, notes: 1.2, sympathy: 1 }, detail: 'Your own car, with a retired champion in the right seat who has been scared by better drivers than you.', block: own });
   out.push({ kind: 'recce', name: 'Recce practice', where: 'Empty forest roads at legal speed', cost: 45, pto: 0, lead: 0, days: 1, hours: 7, gains: { notes: 2.1, consistency: 0.3 }, detail: mate ? `You and ${mate.name} write notes in a normal car, then read them back. You also get to know each other.` : 'Write notes in a normal car, then read them back.', block: mate ? undefined : 'Needs a co-driver who likes you enough to get up early' });
   for (const s of SCHOOLS) {
     const r = road(g.home, s.id), fly = r.miles > 500;
@@ -101,7 +101,7 @@ export function trainingOptions(g: GameState): TrainOption[] {
     const f = s.days / 3;
     out.push({
       kind: 'school', school: s.id, name: s.name, where: `${s.town}, ${s.state}`, cost: Math.round(s.price * 1.07 + travel + nights * 118 + s.days * 40), pto: s.days + lead, lead, days: s.days, hours: 0,
-      gains: { control: 11 * f, gravel: 8.5 * f, consistency: 6 * f, notes: 4 * f, sympathy: 5 * f, snow: 2.5 * f }, detail: `${s.days}-day course, ${fly ? 'flight' : 'drive'}, hotel and tax included. Prices are modelled on real schools.`,
+      gains: { control: 11 * f, gravel: 8.5 * f, consistency: 6 * f, notes: 4 * f, sympathy: 5 * f, snow: 2.5 * f, wet: 4 * f, setup: 4 * f }, detail: `${s.days}-day course, ${fly ? 'flight' : 'drive'}, hotel and tax included. Prices are modelled on real schools.`,
     });
   }
   const vol = nextVolunteer(g); if (vol) out.splice(1, 0, vol);
@@ -141,7 +141,7 @@ export function bookTraining(g: GameState, o: TrainOption) {
   if (g.training.some((t) => t.kind === o.kind)) refuse('You already have one of these booked.');
   const d = trainingSlot(g, o);
   if (d < 0) refuse('No free dates in the next few months.');
-  const pto = boss(g) ? 0 : g.job.flex === 'High' ? Math.max(0, o.pto - 0.5) : o.pto;
+  const pto = boss(g) || laid(g) ? 0 : g.job.flex === 'High' ? Math.max(0, o.pto - 0.5) : o.pto;
   if (g.pto + ((d - g.day) / 30) * (g.job.pto / 12) < pto) refuse(`You need ${pto} days of PTO by then.`);
   pay(g, 'Training', o.cost, o.name);
   g.training.push({ id: uid(g, 'tr'), kind: o.kind, school: o.school, start: d, end: d + o.days - 1, cost: o.cost, ptoDays: pto, lead: o.lead });

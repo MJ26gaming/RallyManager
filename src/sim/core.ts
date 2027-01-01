@@ -27,6 +27,8 @@ export const disposable = (g: GameState) => g.job.takeHome - g.job.living - rent
 export const dayRate = (g: GameState) => Math.round((g.job.takeHome * 12) / 260);
 /** True when the player runs their own shop, so nobody approves or pays for days off. */
 export const boss = (g: GameState) => g.job.id === 'shop';
+/** True between jobs: no pay, no permission needed. */
+export const laid = (g: GameState) => g.job.id === 'none';
 export class Refusal extends Error {}
 export const refuse = (msg: string): never => { throw new Refusal(msg); };
 /** Garage work and car deals wait until the team is home. */

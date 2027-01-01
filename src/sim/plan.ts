@@ -5,8 +5,9 @@ import { SERIES_CODE, type RallyEvent } from '../data/events';
 import { COMPS } from '../data/cars';
 import { K, type Lodging, type Transport } from '../data/constants';
 import { road } from '../data/geo';
-import { boss, car as getCar, dayRate, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
+import { boss, laid, car as getCar, dayRate, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
 import { calledOff, eventIn } from './editions';
+import { DETOUR, RESTED, roomBill, stopBlock, stopsBack } from './road';
 import { lineFor } from './waitlist';
 import { eventDates, fmtDay, isWorkday, yearOf } from './dates';
 import { invite, leaveDays, personOf, tripWorkdays } from './people';
@@ -47,17 +48,19 @@ export function outboundHours(start: number, multi: boolean, depart: number, aft
   for (let d = depart; d < recce; d++) h += d === depart && afterWork ? EVENING : FULL;
   return h;
 }
-export interface TripCheck { hours: number; miles: number; have: number; slack: number; late: boolean; impossible: boolean; backHave: number; backTight: boolean; backImpossible: boolean; drivers: number; fatigueOut: number; fatigueBack: number }
+export interface TripCheck { hours: number; miles: number; have: number; slack: number; late: boolean; impossible: boolean; backHave: number; backTight: boolean; backImpossible: boolean; stopNo?: string; nights: number; drivers: number; fatigueOut: number; fatigueBack: number }
 export function checkTrip(g: GameState, e: Entry): TripCheck {
   const ev = eventOf(g, e), t = towTime(g, ev, e.transport), days = route(ev, e.level).days;
   const have = outboundHours(e.start, days > 1, e.depart, e.afterWork);
-  const slack = have - t.hours;
+  const people = 2 + e.crew.length, easy = 4 + FULL * (e.back - e.end), leg = { hours: t.hours, slack: have - t.hours, fly: e.transport === 'car' && carTrip(g, ev).fly, people };
+  const stopNo = stopBlock(e, leg), out = !!e.stop && !stopNo, home = out && stopsBack(e, leg, easy);
+  const slack = leg.slack - (out ? DETOUR : 0);
   const drivers = 1 + (e.codriver ? 1 : 0) + Math.min(2, e.crew.length);
-  const easy = 4 + FULL * (e.back - e.end), hard = 9 + 20 * (e.back - e.end);
+  const hard = 9 + 20 * (e.back - e.end);
   const tired = (h: number, avail: number) => clamp((h * 1.5 / Math.sqrt(drivers)) * (h / Math.max(avail, 0.5) > 0.8 ? 1.5 : 1), 0, 60);
   return {
-    hours: t.hours, miles: t.miles, have, slack, late: slack < 0, impossible: slack < -9, backHave: easy, backTight: t.hours > easy, backImpossible: t.hours > hard, drivers,
-    fatigueOut: tired(t.hours, have), fatigueBack: tired(t.hours, easy),
+    hours: t.hours, miles: t.miles, have, slack, late: slack < 0, impossible: slack < -9, backHave: easy, backTight: t.hours > easy, backImpossible: t.hours > hard, stopNo, nights: Number(out) + Number(home), drivers,
+    fatigueOut: tired(t.hours, have) * (out ? RESTED : 1), fatigueBack: tired(t.hours, easy) * (home ? RESTED : 1),
   };
 }
 /** The least time off that still makes recce and gets home without driving through the night. */
@@ -80,7 +83,7 @@ export interface Estimate {
 }
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
 const RIG_LINE: Record<Transport, [string, string]> = { owned: ['Tow rig upkeep', 'Tires, oil, bearings'], borrowed: ['Thanks for the loan', 'Full tank and a case of beer'], rented: ['Truck and trailer rental', ''], shared: ['Share of their trailer', 'Tires and bearings, split'], hauler: ['Transporter', 'Door to door, both ways'], plated: ['Upkeep', ''], car: ['Upkeep', ''] };
-export const ptoCost = (g: GameState, workdays: number) => (boss(g) ? 0 : g.job.flex === 'High' ? Math.ceil(workdays) / 2 : workdays);
+export const ptoCost = (g: GameState, workdays: number) => (boss(g) || laid(g) ? 0 : g.job.flex === 'High' ? Math.ceil(workdays) / 2 : workdays);
 export function lodgingNight(l: Lodging, people: number): number {
   return l === 'truck' ? 0 : l === 'friends' ? K.hostGift : l === 'house' ? Math.ceil(people / 7) * K.houseNight : l === 'camp' ? K.campNight : l === 'motel' ? Math.ceil(people / 3) * K.motelRoom : people * K.hotelRoom;
 }
@@ -128,6 +131,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
     { key: 'maintenance', label: 'Expected maintenance', amt: maintenance, detail: c ? 'Wear on this car, no surprises' : 'Typical car' },
     { key: 'other', label: 'Sundries', amt: K.sundries + (ev.country !== country(g) ? 45 : 0), detail: ev.country !== country(g) ? 'Timing kit, border paperwork' : 'Timing kit, tape, ice' },
   ];
+  if (check.nights) lines.push({ key: 'lodging', label: 'Motel on the way', amt: roomBill(people) * check.nights, detail: check.nights > 1 ? 'One night each way' : 'One night, on the way there' });
   const toll = tolls(g, ev, e.transport); if (toll) lines.push({ key: 'other', label: 'Tolls', amt: toll, detail: 'Both ways, estimated' });
   if (share > 0) lines.push({ key: 'crew', label: 'Co-driver contribution', amt: -Math.round(fee * share), detail: `${Math.round(share * 100)}% of entry` });
   if (shut) lines.push({ key: 'other', label: 'Shop closed', amt: shut * dayRate(g), detail: `${shut} workday${shut === 1 ? '' : 's'} of income` });
@@ -258,7 +262,7 @@ export function processPto(g: GameState) {
     }
   }
 }
-export function changeTrip(g: GameState, e: Entry, patch: Partial<Pick<Entry, 'depart' | 'back' | 'afterWork' | 'transport' | 'lodging' | 'car'>>) {
+export function changeTrip(g: GameState, e: Entry, patch: Partial<Pick<Entry, 'depart' | 'back' | 'afterWork' | 'transport' | 'lodging' | 'car' | 'stop'>>) {
   if (e.status !== 'planned' && e.status !== 'entered') refuse('The trip is already under way.');
   const was = tripWorkdays(g, e);
   const next = { ...e, ...patch };

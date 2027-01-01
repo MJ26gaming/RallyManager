@@ -1,6 +1,6 @@
 import { K } from '../data/constants';
 import { CARS, COMP, COMPS, type CompKey } from '../data/cars';
-import { boss, car as getCar, mail, uid } from './core';
+import { boss, laid, car as getCar, mail, uid } from './core';
 import { fmtDay } from './dates';
 import { eventOf, lodgingNight } from './plan';
 import { host } from './travel';
@@ -39,7 +39,7 @@ const EVENTS: LifeEvent[] = [
     },
   },
   { // Employer pressure lands during busy periods.
-    w: (g) => (upcoming(g) && !boss(g) ? (g.job.flex === 'Low' ? 1.1 : 0.55) : 0),
+    w: (g) => (upcoming(g) && !boss(g) && !laid(g) ? (g.job.flex === 'Low' ? 1.1 : 0.55) : 0),
     run: (g) => {
       const e = upcoming(g)!, name = eventOf(g, e).name;
       decide(g, 'Mandatory training that week', `Your manager has scheduled a training day for the day you leave for ${name}, ${fmtDay(e.depart)}. Your time off ${e.pto === 'approved' ? 'was already approved' : 'is not approved yet'}.`, [
@@ -60,12 +60,12 @@ const EVENTS: LifeEvent[] = [
       ]);
     },
   },
-  { w: (g) => (boss(g) ? 0 : g.standing > 55 ? 0.8 : 0.15), run: (g) => {
+  { w: (g) => (boss(g) || laid(g) ? 0 : g.standing > 55 ? 0.8 : 0.15), run: (g) => {
       const amt = Math.round(g.job.salary * range(g, 0.008, 0.02) / 50) * 50;
       g.decisions.push({ id: uid(g, 'd'), day: g.day, title: 'An unexpected bonus', body: `The company had a decent quarter. After tax you get $${amt}.`, choices: [{ label: 'Put it in the rally fund', fx: [{ t: 'cash', amt, cat: 'Bonus', memo: 'Work bonus' }] }, { label: 'Take the household out and buy something sensible', note: 'Rest and goodwill instead', fx: [{ t: 'cash', amt: Math.round(amt * 0.25), cat: 'Bonus', memo: 'Work bonus, what was left' }, { t: 'fatigue', d: -25 }] }] });
     } },
   { // Overtime in exchange for energy.
-    w: (g) => (boss(g) ? 0 : g.fatigue < 50 ? 0.9 : 0.2),
+    w: (g) => (boss(g) || laid(g) ? 0 : g.fatigue < 50 ? 0.9 : 0.2),
     run: (g) => {
       const hrs = int(g, 16, 30), amt = Math.round(hrs * g.job.overtime * 0.76 / 10) * 10;
       decide(g, 'Overtime is available', `They need ${hrs} extra hours over the next two weeks. That is about $${amt} after tax.`, [
@@ -137,7 +137,7 @@ const EVENTS: LifeEvent[] = [
     },
   },
   { // Work sends you somewhere with a lanyard.
-    w: (g) => (boss(g) || g.job.id === 'student' ? 0 : g.job.id === 'pro' ? 1.4 : 0.5),
+    w: (g) => (boss(g) || laid(g) || g.job.id === 'student' ? 0 : g.job.id === 'pro' ? 1.4 : 0.5),
     run: (g) => {
       const e = upcoming(g, 21), amt = int(g, 12, 26) * 10;
       decide(g, 'A work trip', `Four days at a conference center in ${pick(g, ['Orlando', 'Columbus', 'Phoenix', 'Winnipeg'])}.${e ? ` You get back just before ${eventOf(g, e).name}, with no evenings left to get ready.` : ''}`, [
@@ -147,7 +147,7 @@ const EVENTS: LifeEvent[] = [
     },
   },
   { // Doing well at work has a price.
-    w: (g) => (!boss(g) && g.job.id !== 'student' && g.standing > 74 && g.day - Math.max(g.promoted ?? -999, g.jobSince ?? -250) > 420 ? 1.2 : 0),
+    w: (g) => (!boss(g) && !laid(g) && g.job.id !== 'student' && g.standing > 74 && g.day - Math.max(g.promoted ?? -999, g.jobSince ?? -250) > 420 ? 1.2 : 0),
     run: (g) => {
       const k = range(g, 1.07, 1.12), up = Math.round((g.job.takeHome * (k - 1)) / 5) * 5, less = g.job.flex === 'High' ? 'Moderate' : 'Low';
       decide(g, 'They want to promote you', `About $${up} more a month after tax. You would run a team, and people who run teams do not vanish on Thursdays.`, [

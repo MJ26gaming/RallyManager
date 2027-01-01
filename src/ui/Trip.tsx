@@ -7,7 +7,8 @@ import { nationalWeekend } from '../sim/tires';
 import { carTrip, haulMate, host, lodgingBlock, transportBlock } from '../sim/travel';
 import { PassportNote, RentalPanel } from './Rental';
 import { hasBunk, lender } from '../sim/towing';
-import { boss, dayRate } from '../sim/core';
+import { LONG, roomBill } from '../sim/road';
+import { boss, dayRate, laid } from '../sim/core';
 import { CHAMP_BY_ID, champOf, pointsFor } from '../data/championships';
 import { CLASS_NAME } from '../data/cars';
 import { EVENTS, type RallyEvent } from '../data/events';
@@ -67,9 +68,10 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
         </label>
       </div>
       <p>{num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way{carTrip(g, ev).fly && (e.transport === 'car' || e.transport === 'hauler') ? ' by air' : ''} with {c.drivers === 1 ? 'you driving all of it' : `${c.drivers} drivers`}. {c.impossible ? <b className="neg">You cannot get there in time.</b> : c.late ? <b className="neg">You will miss part of recce.</b> : c.slack < 2 ? <b className="amb">You arrive just before recce.</b> : 'You arrive rested enough for recce.'} {c.backImpossible ? <b className="neg">You cannot be home by then.</b> : c.backTight ? <b className="neg">The drive home runs through the night.</b> : ''} {TRANSPORT[e.transport].note}. {LODGING[e.lodging].note}.</p>
+      {c.hours >= LONG && (!c.stopNo || c.stopNo.startsWith('Leave')) && <label className="check"><input type="checkbox" checked={!!e.stop && !c.stopNo} disabled={!!c.stopNo} onChange={(v) => ch({ stop: v.target.checked })} /><span>Stop at a motel on the way, {money(roomBill(x.people))} a night. <small>{c.stopNo ? `${c.stopNo}.` : e.stop ? (c.nights > 1 ? 'Both ways. You arrive rested.' : 'On the way there. Come home a day later to stop on the way back too.') : 'Otherwise you drive through and nap at truck stops, and arrive tired.'}</small></span></label>}
       <PassportNote g={g} e={e} />
       <div className="row sb note">
-        {boss(g) ? <div><b>Nobody to ask</b><br /><small>Each workday away costs you about {money(dayRate(g))} in lost work, and customers notice a locked door.</small></div> : <div><b>{x.ptoDays ? days(x.ptoDays) : 'No'} PTO</b>{x.workdays > 0 && <>. {ptoWord(e)}{e.pto === 'none' || e.pto === 'denied' ? `, ${Math.round(ptoOdds(g, e) * 100)}% likely if you ask today` : ''}</>}<br /><small className={short > 0 ? 'neg' : ''}>{short > 0 ? `About ${num(short, 1)} days more than you will have by then. Those would be unpaid.` : `You will have about ${num(have, 1)} days free by then.`}</small></div>}
+        {laid(g) ? <div><b>Nobody to ask</b><br /><small>You are between jobs, so any day will do.</small></div> : boss(g) ? <div><b>Nobody to ask</b><br /><small>Each workday away costs you about {money(dayRate(g))} in lost work, and customers notice a locked door.</small></div> : <div><b>{x.ptoDays ? days(x.ptoDays) : 'No'} PTO</b>{x.workdays > 0 && <>. {ptoWord(e)}{e.pto === 'none' || e.pto === 'denied' ? `, ${Math.round(ptoOdds(g, e) * 100)}% likely if you ask today` : ''}</>}<br /><small className={short > 0 ? 'neg' : ''}>{short > 0 ? `About ${num(short, 1)} days more than you will have by then. Those would be unpaid.` : `You will have about ${num(have, 1)} days free by then.`}</small></div>}
         {x.workdays > 0 && (e.pto === 'none' || e.pto === 'denied') && <button type="button" onClick={() => on(askPto)}>{e.pto === 'denied' ? 'Ask again' : 'Request time off'}</button>}
       </div>
       <div className="row sb">

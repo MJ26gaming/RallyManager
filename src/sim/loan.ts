@@ -1,10 +1,10 @@
 import { K } from '../data/constants';
-import { boss, mail, post, refuse, rentNow } from './core';
+import { boss, laid, mail, post, refuse, rentNow } from './core';
 import type { GameState } from './types';
 
 export const LOANS = [5000, 10000, 15000, 20000];
 export const LOAN_MONTHS = 36;
-export const loanRate = (g: GameState) => (boss(g) ? 0.169 : g.job.id === 'student' ? 0.179 : g.cash < 0 ? 0.159 : 0.124);
+export const loanRate = (g: GameState) => (laid(g) ? 0.219 : boss(g) ? 0.169 : g.job.id === 'student' ? 0.179 : g.cash < 0 ? 0.159 : 0.124);
 export const loanPayment = (amt: number, apr: number, months = LOAN_MONTHS) => { const r = apr / 12; return Math.ceil((amt * r) / (1 - (1 + r) ** -months)); };
 /** The bank looks at what is left each month, not at your lap times. */
 export function loanBlock(g: GameState, amt: number): string | undefined {

@@ -1,5 +1,6 @@
+import { mood } from '../../sim/layoff';
 import { bookTraining, cancelTraining, dealText, pitch, pitchOdds, SKILL_NAME, trainingOptions, trainingSlot } from '../../sim/career';
-import { boss, dayRate } from '../../sim/core';
+import { boss, laid, dayRate } from '../../sim/core';
 import { apply, APPLY_HOURS, clientWord, hireOdds, openings, openShop, SHOP, shopBlock, shopPotential } from '../../sim/work';
 import { useState } from 'react';
 import { fmtDay, fmtShort, yearOf } from '../../sim/dates';
@@ -18,6 +19,7 @@ function Work() {
       <div className="cols c11">
         <div>
           <h3>Look for a job</h3>
+          {laid(g) && <p className="note board"><b>Your last job ended {fmtShort(g.laid!.day)}.</b> Employers in the same trade are easiest. You have your weekdays free, for what that is worth.</p>}
           <p>An application takes {APPLY_HOURS} hours of evenings. A new employer starts you at two days off and has not approved any of your trips.</p>
           <table><tbody>{openings().map((j) => { const o = hireOdds(g, j); return (
             <tr key={j.id}><td><b>{j.title}</b>{g.job.id === j.id && <small> (same work, elsewhere)</small>}<br /><small>{j.pto} days off, {j.flex.toLowerCase()} flexibility. {o.why}, {Math.round(o.p * 100)}% likely.</small></td>
@@ -32,8 +34,8 @@ function Work() {
             <p>Customers build up slowly and drift away when the shop is shut. Your lift also takes a third off professional labor on your own car.</p>
             <p>To close the shop, take a job. You get {money(SHOP.resale)} back for the tools.</p>
           </> : <>
-            <p>Open a small fabrication shop. Nobody approves your days off, and nobody pays you for them. The first year is thin. With a full book you would clear about {money(Math.round(shopPotential(g) * 1.04 / 50) * 50)} a month. You take home {money(g.job.takeHome)} now.</p>
-            <div className="row">{sure ? <><button type="button" className="go" disabled={!!no} onClick={() => { if (act((s) => { openShop(s); return true; })) toast('You are self-employed'); setSure(false); }}>Quit and spend {money(SHOP.cost)}</button><button type="button" className="quiet" onClick={() => setSure(false)}>Keep the job</button></> : <button type="button" disabled={!!no} onClick={() => setSure(true)}>Open a shop, {money(SHOP.cost)}</button>}</div>
+            <p>Open a small fabrication shop. Nobody approves your days off, and nobody pays you for them. The first year is thin. With a full book you would clear about {money(Math.round(shopPotential(g) * 1.04 / 50) * 50)} a month. {laid(g) ? 'Benefits pay' : 'You take home'} {money(g.job.takeHome)} now.</p>
+            <div className="row">{sure ? <><button type="button" className="go" disabled={!!no} onClick={() => { if (act((s) => { openShop(s); return true; })) toast('You are self-employed'); setSure(false); }}>{laid(g) ? 'Spend' : 'Quit and spend'} {money(SHOP.cost)}</button><button type="button" className="quiet" onClick={() => setSure(false)}>{laid(g) ? 'Not yet' : 'Keep the job'}</button></> : <button type="button" disabled={!!no} onClick={() => setSure(true)}>Open a shop, {money(SHOP.cost)}</button>}</div>
             {no && <small>{no}</small>}
           </>}
         </div>
@@ -56,7 +58,7 @@ export function Career() {
   const g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g), [train, setTrain] = useState<'near' | 'car' | 'school'>('near'), [tab, setTab] = useState<'you' | 'work' | 'history'>('you');
   return (
     <>
-      <div className="head"><div><h1>Career</h1><p>{g.driver}, {g.job.title.toLowerCase()} on {boss(g) ? 'about ' : ''}{money(g.job.salary)} a year. {boss(g) ? <>Customers: {clientWord(g.clients ?? 0).toLowerCase()}.</> : <>Your manager's patience: {g.standing > 75 ? 'plenty' : g.standing > 55 ? 'fine' : g.standing > 35 ? 'wearing thin' : 'nearly gone'}.</>}</p></div><Seg label="Career section" value={tab} options={[{ id: 'you', label: 'Driver' }, { id: 'work', label: 'Work and sponsors' }, { id: 'history', label: 'History' }]} onChange={setTab} /></div>
+      <div className="head"><div><h1>Career</h1><p>{g.driver}, {laid(g) ? <>between jobs. {g.job.takeHome ? `Benefits end ${fmtShort(g.laid!.until)}.` : 'Benefits have run out.'}</> : <>{g.job.title.toLowerCase()} on {boss(g) ? 'about ' : ''}{money(g.job.salary)} a year. {boss(g) ? <>Customers: {clientWord(g.clients ?? 0).toLowerCase()}.</> : <>Your manager's patience: {g.standing > 75 ? 'plenty' : g.standing > 55 ? 'fine' : g.standing > 35 ? 'wearing thin' : 'nearly gone'}. {mood(g)}{mood(g) && '.'}</>}</>}</p></div><Seg label="Career section" value={tab} options={[{ id: 'you', label: 'Driver' }, { id: 'work', label: 'Work and sponsors' }, { id: 'history', label: 'History' }]} onChange={setTab} /></div>
       {tab !== 'work' && <Panel><div className="stats"><Stat label="Starts" value={st.entered} /><Stat label="Finishes" value={st.finished} note={st.entered ? `${Math.round((st.finished / st.entered) * 100)}%` : undefined} /><Stat label="Class podiums" value={st.podiums} /><Stat label="Class wins" value={st.wins} /><Stat label="Stage miles" value={num(st.miles)} /><Stat label="Hours on stage" value={num(st.hours, 1)} note={st.hours ? `${money(st.lifetime / st.hours)} an hour` : undefined} /><Stat label="Spent on rally" value={money(st.lifetime)} /><Stat label="PTO spent" value={num(st.pto, 1)} /><Stat label="Reputation" value={Math.round(g.rep)} /></div></Panel>}
       {tab === 'you' && <div className="cols c11">
         <div className="stack">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { country } from '../../sim/core';
+import { country, laid } from '../../sim/core';
 import { calledOff, eventsIn } from '../../sim/editions';
 import { dayFrom, eventDates, fmtDay, fmtSpan, holidayOn, isWeekend, isWorkday, MONTHS, ymd } from '../../sim/dates';
 import { deadlines, estimate, eventOf, live } from '../../sim/plan';
@@ -30,7 +30,7 @@ export function CalendarScreen() {
                 <b>{ymd(d).d}{d === g.day && <span className="neg"> Today</span>}</b>
                 {hol && <span className="soft">{hol}</span>}
                 {g.entries.filter((e) => (live(e) || e.status === 'done') && d >= e.depart && d <= e.back).map((e) => {
-                  const comp = d >= e.start && d <= e.end, work = isWorkday(d, c) && !(d === e.depart && e.afterWork);
+                  const comp = d >= e.start && d <= e.end, work = !laid(g) && isWorkday(d, c) && !(d === e.depart && e.afterWork);
                   return <button key={e.id} type="button" className={`tag ${comp ? 'race' : work ? 'pto' : 'trip'}`} title={`${eventOf(g, e).name}${work ? ', needs time off' : ''}`} onClick={() => { const r = g.reports.find((x) => x.entry === e.id); if (r) set({ report: r.id }); else set({ plan: e.id }); }}>{comp ? eventOf(g, e).name : d === e.depart ? (e.afterWork ? 'Leave after work' : 'Leave') : d === e.back ? 'Drive home' : d < e.start ? 'Travel, recce' : 'Travel'}</button>;
                 })}
                 {plans.filter((e) => e.status === 'planned').flatMap((e) => { const dl = deadlines(eventOf(g, e), e.start); return [[dl.open, 'entries open'], [dl.late, 'late fee starts'], [dl.close, 'entries close']].filter((x) => x[0] === d).map((x) => <button key={`${e.id}${x[1]}`} type="button" className="tag due" onClick={() => set({ plan: e.id })}>{eventOf(g, e).name}: {x[1]}</button>); })}

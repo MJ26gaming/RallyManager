@@ -3,6 +3,7 @@ import { CITIES, cityOf, crow } from '../data/geo';
 import { COMMON, KIN } from '../data/entries';
 import { DONOR, STEPS, SWAP_BY_ID, swapFor, UP, UPS, type Upgrade } from '../data/builds';
 import { bent } from './body';
+import { diagnosed, rot, rustOf, seized, weakPart, weather } from './parts';
 import { hardness } from './rubber';
 import type { FaultId } from '../data/faults';
 import { K } from '../data/constants';
@@ -50,7 +51,7 @@ export function carValue(c: Car): number {
   if (c.totalled) return Math.round((m.price * 0.16) / 50) * 50;
   if (c.project?.length) { const d = DONOR[c.model].price; return Math.round((d * 0.85 + (m.price - d) * 0.5 * (1 - c.project.length / STEPS.length)) / 50) * 50; }
   // Nobody trusts a home-built car until it has finished something.
-  const v = m.price * (c.built && c.stageMiles < 100 ? 0.85 : 1) * (0.42 + (avg / 100) * 0.78) * (1 - c.twist * 0.006) * (1 - Math.min(0.16, bent(c) * 0.0009)) * (c.hold ? 0.6 : 1);
+  const v = m.price * (c.built && c.stageMiles < 100 ? 0.85 : 1) * (0.42 + (avg / 100) * 0.78) * (1 - c.twist * 0.006) * (1 - Math.min(0.16, bent(c) * 0.0009)) * (1.02 - rustOf(c) * 0.0022) * (c.hold ? 0.6 : 1);
   return Math.round(v / 50) * 50;
 }
 
@@ -62,7 +63,7 @@ export function newListing(g: GameState, m: CarModel): Listing {
   let place = pick(g, CITIES);
   for (let i = 0; i < 6; i++) { const p = pick(g, CITIES); if (crow(home.lat, home.lon, p.lat, p.lon) < crow(home.lat, home.lon, place.lat, place.lon)) place = p; if (chance(g, 0.25)) break; }
   const miles = Math.round(crow(home.lat, home.lon, place.lat, place.lon));
-  c.faults = usedFaults(g, c, level); if (chance(g, level > 74 ? 0.85 : 0.5)) c.cert = yearOf(g.day);
+  weather(c, place.state); c.faults = usedFaults(g, c, level); if (chance(g, level > 74 ? 0.85 : 0.5)) c.cert = yearOf(g.day);
   for (const u of UPS) if (u.fits(m) && chance(g, level > 74 ? 0.16 : 0.07)) (c.kit ??= []).push(u.id);
   const sw = swapFor(m.id); if (sw && chance(g, m.odd ? 0.18 : 0.05)) c.swap = sw.id;
   const price = Math.round((carValue(c) * range(g, 0.9, 1.16) * (c.cert ? 1 : 0.94)) / 100) * 100;
@@ -89,7 +90,7 @@ export function refreshFinds(g: GameState) {
     const m = pick(g, g.finds.filter((l) => CAR_BY_ID[l.car.model].odd).length < 4 ? odd : plain); if (g.finds.some((l) => l.car.model === m.id && l.car.project?.length === STEPS.length)) continue;
     const c = makeCar(g, m, range(g, 42, 70)), d = DONOR[m.id]; c.twist = 0; c.project = STEPS.map((s) => s.id);
     c.history.push({ day: g.day, text: 'A street car, with a plate and a cup holder.' });
-    const at = pick(g, near), miles = Math.max(6, Math.round(at.d));
+    const at = pick(g, near), miles = Math.max(6, Math.round(at.d)); weather(c, at.p.state);
     g.finds.push({ id: uid(g, 'find'), car: c, price: Math.round((d.price * range(g, 0.75, 1.25)) / 50) * 50, city: `${at.p.name}, ${at.p.state}`, miles, haul: Math.round(60 + miles * 0.5), blurb: pick(g, d.from), seller: 'Street car, sold as it sits.', expires: g.day + int(g, 20, 60), inspected: false });
   }
   // One car somebody gave up on, and one that somebody hit a tree with.
@@ -192,7 +193,7 @@ const usedWait = (m: CarModel) => 1 - Math.min(0.5, Math.sqrt(COMMON[KIN[m.id]] 
 export interface Quote { method: Method; label: string; cost: number; hours: number; days: number; result: string; disabled?: string }
 export function quotes(g: GameState, c: Car, k: CompKey): Quote[] {
   const m = model(c), info = COMP[k], base = m.parts[k] * dealFactor(g, 'parts');
-  const slow = 1.45 - g.skills.mechanic / 140;
+  const slow = (1.45 - g.skills.mechanic / 140) * seized(c, k), weak = weakPart(c, k);
   const ch = k === 'chassis';
   const cap = Math.round(70 + g.skills.mechanic * 0.14 - (1 - Math.min(1, c.comps[k].quality)) * 60);
   const dead = c.totalled && ch ? 'The shell is finished. It needs a new one.' : undefined;
@@ -201,6 +202,7 @@ export function quotes(g: GameState, c: Car, k: CompKey): Quote[] {
   const top = Math.round(82 + g.skills.mechanic * 0.15);
   return [
     { method: 'service', label: ch ? 'Straighten and weld at home' : 'Service and adjust', cost: r50(base * (ch ? 0.16 : 0.13)), hours: jobHours(g, info.hours * 0.35 * slow, k), days: 0, result: `Up to +16, no higher than ${cap}`, disabled: dead ?? weld ?? (c.comps[k].known >= cap - 1 ? 'Servicing will not improve it further' : undefined) },
+    ...(ch || c.comps[k].known >= 72 ? [] : [{ method: 'part' as const, label: diagnosed(c, k) ? `Replace just the ${weak.name}` : 'Replace just the bad part', cost: r50(base * weak.cost), hours: jobHours(g, info.hours * weak.hours * slow, k), days: 3, result: 'Up to +30, no higher than 80', disabled: dead ?? (diagnosed(c, k) ? undefined : 'You do not know which one it is yet') }]),
     { method: 'used', label: ch ? 'Graft in cut sections' : 'Fit used parts', cost: r50(base * 0.42), hours: jobHours(g, info.hours * slow, k), days: Math.round(((m.partsDays[0] + m.partsDays[1]) / 2) * usedWait(m)) + 2, result: '55 to 84, luck of the draw', disabled: dead ?? weld },
     { method: 'new', label: ch ? 'New sections and seam weld' : 'Fit new parts', cost: r50(base), hours: jobHours(g, info.hours * slow, k), days: m.partsDays[1], result: `About ${top - 6} to ${Math.min(100, top + 4)}`, disabled: dead ?? weld },
     { method: 'pro', label: ch ? 'Frame rack and certified welding' : 'Rally shop rebuild', cost: r50(base * 1.1 + info.hours * 0.8 * K.shopRate * dealFactor(g, 'labor')), hours: 0, days: Math.round(7 + info.hours * 0.55), result: ch ? '93 to 99, straightened' : '93 to 99', disabled: dead },
@@ -219,20 +221,21 @@ export function orderRepair(g: GameState, carId: string, k: CompKey, method: Met
     g.shop.push({ id: uid(g, 'shop'), car: carId, comp: k, done });
     c.shopUntil = Math.max(c.shopUntil, done);
   } else {
-    const days = method === 'service' ? 0 : method === 'used' ? Math.round(int(g, model(c).partsDays[0], model(c).partsDays[1]) * usedWait(model(c))) + 1 : int(g, model(c).partsDays[0], model(c).partsDays[1]);
+    const days = method === 'service' ? 0 : method === 'part' ? 3 : method === 'used' ? Math.round(int(g, model(c).partsDays[0], model(c).partsDays[1]) * usedWait(model(c))) + 1 : int(g, model(c).partsDays[0], model(c).partsDays[1]);
     g.tasks.push({ id: uid(g, 'task'), kind: 'repair', title: `${COMP[k].name}: ${q.label.toLowerCase()}`, hours: q.hours, done: 0, ready: Math.max(g.day, c.readyDay) + days, car: carId, comp: k, method });
   }
 }
 export function finishRepair(g: GameState, c: Car, k: CompKey, method: Method) {
   const x = c.comps[k], mech = g.skills.mechanic, was = Math.round(x.known);
-  x.miles = method === 'service' ? x.miles : 0;
+  x.miles = method === 'service' || method === 'part' ? x.miles : 0;
   if (method === 'pro') { x.cond = range(g, 93, 99); x.quality = 1.06; x.known = x.cond; x.err = 2; }
   else {
     const botch = method !== 'service' && chance(g, clamp((58 - mech) / 230, 0.015, 0.25) * (hasTool(g, 'scan') ? 0.65 : 1));
     if (method === 'service') { const cap = 70 + mech * 0.14 - (1 - Math.min(1, x.quality)) * 60; x.cond = Math.max(x.cond, Math.min(cap, x.cond + range(g, 9, 16))); x.quality -= 0.035; }
+    if (method === 'part') { x.cond = Math.max(x.cond, Math.min(80, x.cond + range(g, 22, 30))); x.quality -= 0.012; }
     if (method === 'used') { x.cond = range(g, 55, 84); x.quality = range(g, 0.82, 0.96); }
     if (method === 'new') { x.cond = Math.min(100, range(g, 76, 86) + mech * 0.15); x.quality = range(g, 0.9, 1.04); }
-    x.err = method === 'service' ? 7 : 5; x.known = x.cond;
+    x.err = method === 'service' || method === 'part' ? 7 : 5; x.known = x.cond;
     if (botch) { x.cond -= range(g, 14, 26); x.quality -= 0.12; }
     g.skills.mechanic = clamp(mech + (method === 'service' ? 0.25 : 0.7) * (1 - mech / 100) * 1.6);
   }
@@ -257,9 +260,9 @@ export function finishRepair(g: GameState, c: Car, k: CompKey, method: Method) {
     } else if (c.hold) mail(g, 'Technical inspector', 'Structural inspection failed', `The repaired shell still is not sound enough. The chassis has to reach 60 before I will sign the logbook.`, 'bad');
     if (method !== 'pro' && c.twist > before) mail(g, 'Alignment rack', 'It is not quite square', 'The welds are holding, but the measurements moved the wrong way. Tire wear and handling will suffer.', 'bad');
   }
-  c.history.push({ day: g.day, text: `${COMP[k].name} ${method === 'pro' ? 'rebuilt by a rally shop' : method === 'service' ? 'serviced' : `replaced with ${method} parts`}, ${was} to ${Math.round(x.known)}.` });
+  c.history.push({ day: g.day, text: `${COMP[k].name} ${method === 'pro' ? 'rebuilt by a rally shop' : method === 'service' ? 'serviced' : method === 'part' ? 'fixed, one part at a time' : `replaced with ${method} parts`}, ${was} to ${Math.round(x.known)}.` });
 }
-export function addTask(g: GameState, kind: 'inspect' | 'prep' | 'practice' | 'side') {
+export function addTask(g: GameState, kind: 'inspect' | 'prep' | 'practice' | 'side' | 'fit') {
   atHome(g);
   const c = getCar(g);
   const needsCar = kind === 'inspect' || kind === 'prep';
@@ -270,6 +273,7 @@ export function addTask(g: GameState, kind: 'inspect' | 'prep' | 'practice' | 's
     prep: { title: `Nut-and-bolt preparation, ${c && model(c).short}`, hours: 9 },
     practice: { title: 'Pace note and simulator practice', hours: 6 },
     side: { title: 'Side work for cash', hours: 8 },
+    fit: { title: 'Run before work', hours: 6 },
   }[kind];
   if (needsCar) def.hours = jobHours(g, def.hours);
   g.tasks.push({ id: uid(g, 'task'), kind, ...def, done: 0, ready: Math.max(g.day, needsCar ? c!.readyDay : g.day), car: needsCar ? c!.id : undefined });
@@ -342,19 +346,13 @@ export function wearRate(c: Car, k: CompKey, e: { rough: number; hot?: number; s
   const m = model(c);
   const rough = ['suspension', 'steering', 'chassis'].includes(k) ? 0.4 + e.rough * 0.12 : 0.75 + e.rough * 0.05;
   const heat = k === 'engine' || k === 'cooling' ? 1 + (e.sand ?? 0) * 0.6 + (e.hot ?? 0) * 0.5 : 1;
-  return COMP[k].wear * m.frail * (m.weak[k] ?? 1) * rough * heat / clamp(c.comps[k].quality, 0.5, 1.1) * (k === 'steering' || k === 'suspension' ? 1 + c.twist * 0.008 : 1);
+  return COMP[k].wear * m.frail * (m.weak[k] ?? 1) * rough * heat * (k === 'chassis' ? rot(c) : 1) / clamp(c.comps[k].quality, 0.5, 1.1) * (k === 'steering' || k === 'suspension' ? 1 + c.twist * 0.008 : 1);
 }
 /** Mean known condition weighted by how much each system matters, 0 to 100. */
 export function readiness(c: Car): number {
   if (c.totalled || c.hold || c.project?.length) return 0;
   const v = COMPS.map((k) => c.comps[k].known);
   return Math.round(0.55 * (v.reduce((a, b) => a + b, 0) / v.length) + 0.45 * Math.min(...v));
-}
-export function symptom(k: CompKey, known: number): string {
-  if (known < 35) return COMP[k].low;
-  if (known < 58) return COMP[k].worn;
-  if (known < 78) return 'Used, but behaving';
-  return 'No complaints';
 }
 /** Tread left, marked down for slow rubber. */
 export const tireScore = (t: Tire, day = t.bought) => t.tread - hardness(t, day) * 30 - (t.kind === 'gravel' ? brandOf(t).pace * 8 : t.brand === 'kitano' ? -25 : 0);

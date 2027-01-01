@@ -5,6 +5,7 @@ import { certFee, certified, certify, faultsOf, orderFix } from '../../sim/tech'
 import { TRAILERS, TRUCKS } from '../../data/rigs';
 import { borrowsLeft, restricted } from '../../sim/plan';
 import { bent, bodyCost, bodyHours, dent, dentWord, hanging, orderBody, SIDE, SIDES, starved } from '../../sim/body';
+import { orderRust, rot, rustCost, rustHours, rustOf, rustWord, seized, symptomOf, verdict, WELD_AT } from '../../sim/parts';
 import { cycles, hardness, hardWord } from '../../sim/rubber';
 import { clearLien, setCover, TRUCK_MONTHS, truckLoanBlock, truckRate, truckTerms, buyTrailer, buyTruck, lender, lenderWord, offerFavor, rigValue, sellRig, serviceCost, serviceRig, tow, towMpg, towTrouble, trailerOf, trailerPrice, truckOf, truckPrice } from '../../sim/towing';
 import { howCommon } from '../../data/entries';
@@ -15,7 +16,7 @@ import { K } from '../../data/constants';
 import { CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
 import { atHome, boss, car, disposable, rentNow } from '../../sim/core';
 import { fmtShort, yearOf } from '../../sim/dates';
-import { buyOut, buyoutPrice, offerShare, partners, buyCar, buySpare, buyTires, carName, carValue, failChance, inspectListing, listForSale, model, orderRepair, patchTire, proInspect, quickOffer, quotes, readiness, reshell, sellNow, sellTire, sparePrice, symptom, tirePrice, tireResale, wearRate, type TireDeal } from '../../sim/vehicles';
+import { buyOut, buyoutPrice, offerShare, partners, buyCar, buySpare, buyTires, carName, carValue, failChance, inspectListing, listForSale, model, orderRepair, patchTire, proInspect, quickOffer, quotes, readiness, reshell, sellNow, sellTire, sparePrice, tirePrice, tireResale, wearRate, type TireDeal } from '../../sim/vehicles';
 import type { Car, Listing, Tire } from '../../sim/types';
 import { act, toast, useGame } from '../store';
 import { count, Bar, condWord, Empty, money, num, jump, Panel, Seg, Stat, useShort } from '../bits';
@@ -57,16 +58,20 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
             {dent(c, 'nose') >= 25 && <small>With the nose pushed in, cooling wears {Math.round((starved(c) - 1) * 100)}% faster.</small>}
             <div className="row sb"><small>{bodyHours(g, c)} hours with a hammer, and panels from a junkyard.</small><button type="button" disabled={coming || g.tasks.some((t) => t.car === c.id && t.ref === 'body:all')} onClick={() => act((s) => { orderBody(s, c.id); return true; }) && toast('Added to the work list')}>Straighten it, {money(bodyCost(c))}</button></div>
           </Panel>}
+          {rustOf(c) >= 10 && !c.totalled && <Panel title="Rust" fold="g-rust" hint={rustWord(rustOf(c))}>
+            <p><b>{rustWord(rustOf(c))}.</b> The shell wears {Math.round((rot(c) - 1) * 100)}% faster, and every bolt underneath takes {Math.round((seized(c, 'brakes') - 1) * 100)}% longer. Salt and winter rallies add more.</p>
+            <div className="row sb"><small>{rustHours(g, c)} hours{rustOf(c) >= WELD_AT ? ', and it needs welding' : ' with a grinder'}.{rustOf(c) >= WELD_AT && weldBlock(g) ? ` ${weldBlock(g)}.` : ''}</small><button type="button" disabled={coming || (rustOf(c) >= WELD_AT && !!weldBlock(g)) || g.tasks.some((t) => t.car === c.id && t.ref === 'rust:all')} onClick={() => act((s) => { orderRust(s, c.id); return true; }) && toast('Added to the work list')}>Cut it out, {money(rustCost(c))}</button></div>
+          </Panel>}
           {c.project?.length ? <ProjectPanel c={c} /> : null}
           {!c.lights && !c.totalled && !c.project?.length && <Panel title="Light pod" fold="g-lights" hint="Not fitted"><div className="row sb" style={{ flexWrap: 'nowrap' }}><small>A few winter and late season rallies finish in the dark. Without one you are slower there and go off more. The event page says which.</small><button type="button" disabled={coming} onClick={() => act((s) => buyLights(s, c.id))}>Fit one, {money(LIGHTS)}</button></div></Panel>}
           <Panel title="Systems" side={<div className="row"><button type="button" className="small" disabled={coming} onClick={() => act((s) => proInspect(s))}>Shop inspection, {money(K.proInspection)}</button></div>}>
-            <div>{COMPS.map((y) => { const z = c.comps[y]; return <button key={y} type="button" className="comp" aria-pressed={y === k} onClick={() => { setK(y); jump('system'); }}><span>{COMP[y].name}</span><Bar v={z.known} err={z.err} /><span className="r">{condWord(z.known)}</span><small>{symptom(y, z.known)}. {Math.round(failChance(c, y) * 100)}% chance of trouble per 100 stage miles.</small></button>; })}</div>
+            <div>{COMPS.map((y) => { const z = c.comps[y]; return <button key={y} type="button" className="comp" aria-pressed={y === k} onClick={() => { setK(y); jump('system'); }}><span>{COMP[y].name}</span><Bar v={z.known} err={z.err} /><span className="r">{condWord(z.known)}</span><small>{symptomOf(c, y)}. {Math.round(failChance(c, y) * 100)}% chance of trouble per 100 stage miles.</small></button>; })}</div>
           </Panel>
           {!c.project?.length && !c.totalled && <UpgradePanel c={c} />}
         </div>
         <div className="stack" id="system">
           <Panel title={COMP[k].name} side={<span className="soft">About {Math.round(x.known)}{x.err > 3 && `, ± ${Math.round(x.err)}`}</span>}>
-            <p>{symptom(k, x.known)}. Loses about {num(wearRate(c, k), 0)} points per 100 stage miles{x.quality < 0.9 ? ', more than it should because of earlier repairs' : ''}.</p>
+            <p>{symptomOf(c, k)}. {verdict(c, k) && <b>{verdict(c, k)}. </b>}Loses about {num(wearRate(c, k), 0)} points per 100 stage miles{x.quality < 0.9 ? ', more than it should because of earlier repairs' : ''}.</p>
             {queued ? <p className="note">{queued.title} is on the work list.</p> : atShop ? <p className="note">The rally shop is working on it.</p> : (
               <ul className="list">{quotes(g, c, k).map((q) => (
                 <li key={q.method} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{q.label}</b><br /><small>{q.result}. {q.hours ? `${q.hours} hours of your time` : 'No work for you'}{q.days ? `, ${q.hours ? 'parts in' : 'back in'} about ${q.days} days` : ''}{q.disabled && !c.totalled ? `. ${q.disabled}` : ''}</small></div><button type="button" disabled={!!q.disabled || coming} onClick={() => act((s) => { orderRepair(s, c.id, k, q.method); return true; }) && toast(q.method === 'pro' ? 'Booked in at the rally shop' : 'Added to the work list')}>{money(q.cost)}</button></li>))}</ul>

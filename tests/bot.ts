@@ -9,8 +9,8 @@ import { advanceTime, departing, goHome, resolveDecision, startWeekend } from '.
 import { addTask, bestTires, buyCar, buyTires, orderRepair, quotes, reshell } from '../src/sim/vehicles';
 import { STEPS } from '../src/data/builds';
 import { fitUpgrade, orderSwap, startStep, upsFor } from '../src/sim/build';
-import { boss } from '../src/sim/core';
-import { openShop, SHOP } from '../src/sim/work';
+import { boss, laid } from '../src/sim/core';
+import { apply, hireOdds, openings, openShop, SHOP } from '../src/sim/work';
 import type { FaultId } from '../src/data/faults';
 import { certified, certify, faultsOf, fixAtRally, moveUp, orderFix, plead } from '../src/sim/tech';
 import { applyPassport, needsPassport } from '../src/sim/travel';
@@ -51,6 +51,7 @@ export function playRally(g: GameState, e: Entry, aggro: Aggro) {
   return goHome(g);
 }
 function choose(g: GameState, p: Policy) {
+  if (laid(g)) { const j = openings().slice().sort((x, y) => hireOdds(g, y).p - hireOdds(g, x).p)[0]; attempt(() => apply(g, j.id)); }
   const yr = yearOf(g.day), mine = g.entries.filter((e) => e.season === yr && live(e));
   if (mine.length >= 2 || g.reports.filter((r) => r.season === yr).length + mine.length >= p.maxEvents) return;
   const opts = EVENTS.filter((e) => !p.series || e.series === p.series).map((ev) => {
