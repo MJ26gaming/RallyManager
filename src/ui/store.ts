@@ -1,3 +1,4 @@
+import { earn, featById } from '../sim/feats';
 import { useSyncExternalStore } from 'react';
 import type { GameState } from '../sim/types';
 import { Refusal } from '../sim/core';
@@ -15,8 +16,15 @@ export const useGame = () => useUi().game!;
 export const set = (p: Partial<Ui>) => { ui = { ...ui, ...p }; emit(); };
 export const go = (screen: Screen, p: Partial<Ui> = {}) => { set({ screen, toast: ui.toast?.bad ? ui.toast : null, ...p }); window.scrollTo(0, 0); };
 
-let n = 0, clear = 0;
+let n = 0, clear = 0, won = '';
+/** Achievements share the one message line: they join whatever the button was going to say, or speak alone. */
+function cheer(ids: string[]) {
+  if (!ids.length) return;
+  won = ids.length > 1 ? `${ids.length} achievements: ${ids.map((k) => featById(k)!.name).join('; ')}` : `Achievement: ${featById(ids[0])!.name}`;
+  window.setTimeout(() => { if (won) toast(''); }, 0);
+}
 export function toast(text: string, bad = false) {
+  if (won && !bad) { text = [text && `${text.replace(/\.$/, '')}.`, won].filter(Boolean).join(' '); won = ''; }
   set({ toast: { text, bad, n: ++n } });
   clearTimeout(clear);
   clear = window.setTimeout(() => set({ toast: null }), bad ? 5200 : 3200);
@@ -36,8 +44,9 @@ export async function flush() { persist(); await writing; }
 export function act<T>(f: (g: GameState) => T): T | undefined {
   const next = structuredClone(ui.game!);
   try {
-    const out = f(next);
+    const out = f(next), had = ui.game!.feats; earn(next);
     set({ game: next });
+    if (had) cheer(Object.keys(next.feats!).filter((k) => had[k] === undefined));
     persist();
     return out;
   } catch (e) {
@@ -45,5 +54,5 @@ export function act<T>(f: (g: GameState) => T): T | undefined {
     throw e;
   }
 }
-export function openGame(g: GameState) { set({ game: g, screen: g.rally ? 'rally' : 'dashboard', event: null, past: false, plan: null, report: null, rival: null }); persist(); }
+export function openGame(g: GameState) { if (!g.feats) earn(g); set({ game: g, screen: g.rally ? 'rally' : 'dashboard', event: null, past: false, plan: null, report: null, rival: null }); persist(); }
 export async function closeGame() { await flush(); set({ game: null }); }

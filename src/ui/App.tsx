@@ -6,6 +6,7 @@ import { eventOf, nextEntry, ptoHeld } from '../sim/plan';
 import { advanceTime, departing, resolveDecision } from '../sim/tick';
 import { readiness } from '../sim/vehicles';
 import { car } from '../sim/core';
+import { Names } from './Names';
 import { act, closeGame, flush, go, set, toast, useGame, useUi, type Screen } from './store';
 import { exportGame } from './db';
 import { RivalView } from './RivalCard';
@@ -90,6 +91,7 @@ function Play() {
             <button type="button" onClick={async () => { await flush(); toast('Saved'); }}>Save now</button>
             <button type="button" onClick={() => void closeGame()}>Save and quit to title</button>
           </div>
+          <details><summary>Change your name or the team's</summary><Names /></details>
           <details><summary>For testing</summary><div className="tight"><small>Shows hidden numbers and runs rallies many times over. It spoils the surprise.</small><div className="row"><button type="button" onClick={() => { setMenu(false); setLab(true); }}>Developer view</button></div></div></details>
           <small>Difficulty: {g.settings.label}. Career seed {g.seed >>> 0}. All money is in US dollars.</small>
         </Modal>

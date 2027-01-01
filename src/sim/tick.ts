@@ -11,6 +11,7 @@ import { dropRig, finishFavor, moodLender, rigValue } from './towing';
 import { hasTool, helpToday, where } from './workshop';
 import { mediaDay } from './media';
 import { doorDay } from './works';
+import { earn } from './feats';
 import { finishPost, type Topic } from './posts';
 import { labelNotice } from './labels';
 import { clean, finishFix } from './tech';
@@ -190,6 +191,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   g.entries = g.entries.filter((e) => !(e.status === 'missed' && e.paidDay < 0 && g.day - e.start > 30));
   if (!away) maybeLife(g);
   if (!boss(g) && !laid(g) && g.standing < 22 && g.standingWarn < g.day) { g.standingWarn = g.day + 90; g.standing = 30; mail(g, 'Your manager', 'Formal warning', 'We need to talk about your attendance. I will not be approving much time off for the next three months.', 'bad'); }
+  if (g.feats) earn(g);
   if (g.cash < -K.creditLimit && !g.decisions.some((x) => x.title === 'The bank has called')) collapse(g);
   return used;
 }

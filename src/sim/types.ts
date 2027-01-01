@@ -210,6 +210,8 @@ export interface GameState {
   /** People following along, the day of the last post, the report it was about, and the year you last added up the bill in public. */
   /** Teams that had a works car back from you in one piece, the introduction you are waiting on, doors already open, and when you may ask again. */
   hired?: Record<string, string>; door?: { id: string; by: string; day: number }; doors?: string[]; doorWait?: number;
+  /** Achievements, by the day they were earned. */
+  feats?: Record<string, number>;
   fans?: number; posted?: number; told?: string; billed?: number;
   footage?: { due: number; kind: MediaKind; who: string; event: string; result: EventReport['result']; podium: boolean; national: boolean; stages: number }[];
   /** Times caught cheating, and the last day of any ban from national entries. */
