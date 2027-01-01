@@ -7,6 +7,7 @@ import { EVENTS } from '../../data/events';
 import { DEFAULT_SETUP, DIFFICULTY, newGame, type Level, type Setup } from '../../sim/newgame';
 import { fmtFull } from '../../sim/dates';
 import { SCENARIOS, SCENARIO_BY_ID } from '../../data/scenarios';
+import { Earlier } from '../Keep';
 import { deleteGame, importGame, listGames, loadGame, type SaveInfo } from '../db';
 import { openGame, toast } from '../store';
 import { Brief, useSpot } from '../Playtest';
@@ -17,6 +18,7 @@ export function Title() {
     [making, setMaking] = useState(false),
     [del, setDel] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const [bad, setBad] = useState<string | null>(null);
   const refresh = () => void listGames().then(setSaves, () => setSaves([]));
   useEffect(refresh, []);
   if (making) return <Create onBack={() => setMaking(false)} />;
@@ -73,13 +75,15 @@ export function Title() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const g = await loadGame(s.id);
-                      if (g) openGame(g);
-                      else toast('That save could not be read.', true);
+                      const g = await loadGame(s.id).catch(() => null);
+                      if (g) return openGame(g);
+                      setBad(s.id);
+                      toast('That save could not be read.', true);
                     }}
                   >
                     Continue
                   </button>
+                  {bad === s.id && <Earlier id={s.id} />}
                   {del === s.id ? (
                     <button
                       type="button"

@@ -11,6 +11,7 @@ import { car } from '../sim/core';
 import { Names } from './Names';
 import { act, closeGame, flush, go, set, toast, useGame, useUi, type Screen } from './store';
 import { exportGame } from './db';
+import { Catch, CopyReminder, HowSafe, Taken } from './Keep';
 import { FirstSteps, Terms, Tip } from './Intro';
 import { Fresh, ShowAll } from './Later';
 import { isOpen } from '../sim/unfold';
@@ -74,7 +75,7 @@ export function App() {
   return (
     <>
       <PlaytestStrip />
-      {ui.game ? <Play /> : <Title />}
+      <Catch>{ui.game ? <Play /> : <Title />}</Catch>
       {ui.toast && (
         <div key={ui.toast.n} className={`toast ${ui.toast.bad ? 'bad' : ''}`} role="status">
           {ui.toast.text}
@@ -162,7 +163,14 @@ function Play() {
       <div>
         <TopBar />
         <main>
-          {ui.saveError && <p className="note bad">{ui.saveError}</p>}
+          {ui.saveError && (
+            <div className="note bad row sb">
+              <span>{ui.saveError}</span>
+              <button type="button" onClick={() => exportGame(g)}>
+                Export save file
+              </button>
+            </div>
+          )}
           {g.over && (
             <p className="note board">
               <b>This career is over.</b> {g.over} You can still look through your records.
@@ -170,6 +178,7 @@ function Play() {
           )}
           {ui.screen === 'dashboard' && <FirstSteps onTerms={() => setTerms(true)} />}
           {ui.screen === 'dashboard' && <Fresh />}
+          {ui.screen === 'dashboard' && <CopyReminder g={g} />}
           <Tip id={ui.screen} />
           {ui.screen === 'dashboard' && <Dashboard />}
           {ui.screen === 'calendar' && <CalendarScreen />}
@@ -182,6 +191,7 @@ function Play() {
           {ui.screen === 'career' && <Career />}
         </main>
       </div>
+      {ui.taken && <Taken />}
       {more && (
         <Modal title="Go to" onClose={() => setMore(false)}>
           <div className="goto">
@@ -214,7 +224,7 @@ function Play() {
       {lab && <Lab onClose={() => setLab(false)} />}
       {menu && (
         <Modal title="Save and menu" onClose={() => setMenu(false)}>
-          <p>The game saves itself in this browser after every action.</p>
+          <HowSafe g={g} />
           <div className="row">
             <button type="button" onClick={() => exportGame(g)}>
               Export save file

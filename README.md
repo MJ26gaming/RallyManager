@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.42**: eight energy drinks to choose from: Goose Problem, Check Engine, Swamp Toad, Hornet Milk, Uncle Voltage, Washboard, Third Shift and Possum Fuel. They cost the same and do the same thing. Your empties stay lined up next to your fatigue until you sleep, and there is an achievement for getting through the whole cooler. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.43**: looking after your save. If the same career is open in two tabs, only the newer one saves, and the older one says so instead of quietly putting you back a week. Every five rallies the dashboard suggests saving a copy to your computer. Save and menu says whether the browser has promised to keep your save, and can ask it to. If a screen breaks or a save will not open, you can export it or go back to how the career was last time you sat down. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

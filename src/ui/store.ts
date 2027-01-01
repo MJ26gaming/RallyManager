@@ -3,7 +3,8 @@ import { earn, featById } from '../sim/feats';
 import { useSyncExternalStore } from 'react';
 import type { GameState } from '../sim/types';
 import { Refusal } from '../sim/core';
-import { saveGame } from './db';
+import { Elsewhere, keepEarlier, loadGame, saveGame, TAB } from './db';
+import { askQuietly } from './copies';
 import { noteAct, noteNo } from './Playtest';
 
 export type Screen = 'dashboard' | 'calendar' | 'map' | 'garage' | 'team' | 'finances' | 'rally' | 'standings' | 'career';
@@ -19,6 +20,8 @@ interface Ui {
   rival: string | null;
   toast: { text: string; bad: boolean; n: number } | null;
   saveError: string | null;
+  /** Another tab has this career now. Nothing here is saved any more. */
+  taken: boolean;
 }
 let ui: Ui = {
   game: null,
@@ -32,6 +35,7 @@ let ui: Ui = {
   rival: null,
   toast: null,
   saveError: null,
+  taken: false,
 };
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
@@ -80,20 +84,39 @@ export function toast(text: string, bad = false) {
 }
 /** Save after every action. One write runs at a time, and the newest state is always written last. */
 let dirty = false,
+  claim = false,
   writing: Promise<void> | null = null;
+/** Tells the other tabs at once, before anybody plays on in the wrong one. */
+const tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('privateer');
+tabs?.addEventListener('message', (e: MessageEvent<{ id: string; tab: string }>) => {
+  if (e.data.tab !== TAB && e.data.id === ui.game?.id) set({ taken: true });
+});
+/** The career as it was opened, until it has been played a little and is known to work. */
+let opened: GameState | null = null,
+  acts = 0;
 async function write() {
   while (dirty && ui.game) {
     dirty = false;
+    const mine = claim,
+      id = ui.game.id;
+    claim = false;
     try {
-      await saveGame(ui.game);
+      await saveGame(ui.game, mine);
+      if (mine) tabs?.postMessage({ id, tab: TAB });
       if (ui.saveError) set({ saveError: null });
-    } catch {
-      set({ saveError: 'Autosave failed. Export your save from the menu so you do not lose it.' });
+    } catch (e) {
+      if (e instanceof Elsewhere) {
+        set({ taken: true });
+        break;
+      }
+      claim ||= mine;
+      set({ saveError: 'Autosave failed. Export your save so you do not lose it.' });
     }
   }
   writing = null;
 }
 function persist() {
+  if (ui.taken) return;
   dirty = true;
   writing ??= write();
 }
@@ -103,6 +126,7 @@ export async function flush() {
 }
 /** Run one simulation action on a copy of the state. Refusals leave the game untouched. */
 export function act<T>(f: (g: GameState) => T): T | undefined {
+  if (ui.taken) return undefined;
   const next = structuredClone(ui.game!);
   try {
     const out = f(next),
@@ -112,6 +136,10 @@ export function act<T>(f: (g: GameState) => T): T | undefined {
     set({ game: next });
     if (had) cheer(Object.keys(next.feats!).filter((k) => had[k] === undefined));
     persist();
+    if (opened && ++acts === 3) {
+      void keepEarlier(opened).catch(() => {});
+      opened = null;
+    }
     noteAct();
     return out;
   } catch (e) {
@@ -125,10 +153,20 @@ export function act<T>(f: (g: GameState) => T): T | undefined {
 }
 export function openGame(g: GameState) {
   if (!g.feats) earn(g);
-  set({ game: g, screen: g.rally ? 'rally' : 'dashboard', event: null, past: false, plan: null, report: null, rival: null });
+  set({ game: g, screen: g.rally ? 'rally' : 'dashboard', event: null, past: false, plan: null, report: null, rival: null, taken: false });
+  opened = g;
+  acts = 0;
+  claim = true;
   persist();
+  askQuietly();
+}
+/** Take the career back from the other tab, as that tab left it. */
+export async function playHere() {
+  const g = await loadGame(ui.game!.id);
+  if (g) openGame(g);
+  else set({ game: null, taken: false });
 }
 export async function closeGame() {
-  await flush();
-  set({ game: null });
+  if (!ui.taken) await flush();
+  set({ game: null, taken: false });
 }
