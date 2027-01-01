@@ -1,3 +1,7 @@
+import { pack, type MediaKind } from '../data/media';
+import { bookMedia } from '../sim/media';
+import { strictness, strictWord } from '../sim/tech';
+import { nationalWeekend } from '../sim/tires';
 import { hasBunk, lender } from '../sim/towing';
 import { boss, dayRate } from '../sim/core';
 import { CHAMP_BY_ID, champOf, pointsFor } from '../data/championships';
@@ -33,7 +37,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
   const ch = (p: Parameters<typeof changeTrip>[2]) => act((s) => changeTrip(s, s.entries.find((y) => y.id === e.id)!, p));
   const on = (f: (s: GameState, y: Entry) => void) => act((s) => f(s, s.entries.find((y) => y.id === e.id)!));
   const [promo, setPromo] = useState(false), [sure, setSure] = useState(false);
-  const canPromo = ev.series === 'ARA' && g.promoYear !== yearOf(e.start);
+  const canPromo = nationalWeekend(e) && g.promoYear !== yearOf(e.start);
   const have = ptoBy(g, e.depart) - ptoHeld(g, e.id), short = x.ptoDays - have;
   const departs = Array.from({ length: 7 }, (_, i) => e.start - 1 - i).filter((d) => d >= g.day).reverse();
   return (
@@ -68,17 +72,27 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
       {e.status === 'planned' ? (
         <div className="tight">
           <p>{g.day < dl.open ? `Entries open ${fmtDay(dl.open)}.` : g.day < dl.late ? `Early entry until ${fmtDay(dl.late - 1)}. Entries close ${fmtDay(dl.close)}.` : `Late fees apply. Entries close ${fmtDay(dl.close)}.`} {mine ? `You would run in ${CLASS_NAME[model(mine).cls]}.` : 'You need a car before you can enter.'}</p>
-          {canPromo && <label className="check"><input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} /><span>Register for the tire contingency this season. Free. <small>Up to three free tires for a class podium at SRU events, on four new full-price gravel tires, with five or more starters.</small></span></label>}
+          {canPromo && <label className="check"><input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} /><span>Register for the Crossroads Racing tire contingency this season. Free. <small>Up to three free tires for a class podium on their tires at SRU national weekends.</small></span></label>}
           <div className="row">
             <button type="button" className="go" disabled={g.day < dl.open || !mine} onClick={() => { if (act((s) => { register(s, s.entries.find((y) => y.id === e.id)!, promo); return true; })) toast(`Entry sent: ${ev.name}`); }}>Enter for {money(entryFee(g, ev, e.level, e.start) + setupCost(g, ev, e))}</button>
             <button type="button" onClick={() => on((s, y) => withdraw(s, y))}>Remove from plan</button>
           </div>
         </div>
       ) : e.status === 'entered' ? (
-        <div className="row sb"><span><b className="pos">Entered.</b> {money(e.fee)} paid{g.promoYear === yearOf(e.start) && ev.series === 'ARA' ? ', contingency registered' : ''}.</span>
+        <div className="row sb"><span><b className="pos">Entered.</b> {money(e.fee)} paid{g.promoYear === yearOf(e.start) && nationalWeekend(e) ? ', Crossroads contingency registered' : ''}.</span>
           {sure ? <span className="row"><button type="button" className="danger" onClick={() => { on((s, y) => withdraw(s, y)); setSure(false); }}>Withdraw, {money(refundNow(g, e))} back</button><button type="button" className="quiet" onClick={() => setSure(false)}>Keep entry</button></span> : <button type="button" className="quiet" onClick={() => setSure(true)}>Withdraw</button>}
         </div>
       ) : null}
+      {e.status === 'entered' && e.media && <Media g={g} e={e} book={(k) => on((_, y) => bookMedia(y, k))} />}
+    </div>
+  );
+}
+function Media({ g, e, book }: { g: GameState; e: Entry; book: (k: MediaKind | null) => void }) {
+  const m = e.media!, deals = g.sponsors.filter((s) => s.deal);
+  return (
+    <div className="tight"><h3>Media offers</h3>
+      <small>{deals.length ? `${deals.map((s) => s.name).join(' and ')} would like to see their name on something.` : g.rep < 25 ? 'Nobody is waiting for photos of you yet. They would mostly be for you.' : 'No sponsors to show it to, but people have started to notice you.'} Paid when you leave. Cancel any time before.</small>
+      <ul className="list">{m.offers.map((o) => <li key={o.kind} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{pack(o.kind).name}, {money(o.price)}</b><br /><small>{pack(o.kind).detail}. {o.who}: “{o.pitch}”</small></div><button type="button" className="small" aria-pressed={m.book === o.kind} aria-label={`${m.book === o.kind ? 'Cancel' : 'Book'} ${pack(o.kind).name}`} onClick={() => book(m.book === o.kind ? null : o.kind)}>{m.book === o.kind ? 'Booked' : 'Book'}</button></li>)}</ul>
     </div>
   );
 }
@@ -88,6 +102,7 @@ export function EventFacts({ ev, level, start, end }: { ev: RallyEvent; level: '
     <div className="tight">
       <p>{ev.blurb}</p>
       <table><tbody>
+        <tr><td>Inspectors</td><td className="r">{strictWord(strictness({ event: ev.id, level }))}</td></tr>
         <tr><td>Dates</td><td className="r">{fmtSpan(start, end)}, {yearOf(start)}{yearOf(start) > 2027 || ev.est.includes('date') ? '*' : ''}</td></tr>
         <tr><td>Stages</td><td className="r">{r.stages}{est('stages')} over {r.days} day{r.days > 1 ? 's' : ''}, {r.miles} mi{est('miles')}{level === 'national' ? est('national') : ''}</td></tr>
         <tr><td>Transit</td><td className="r">{ev.transit} mi{est('transit')}</td></tr>

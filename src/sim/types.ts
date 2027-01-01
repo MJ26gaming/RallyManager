@@ -1,13 +1,16 @@
 import type { ClassKey, CompKey } from '../data/cars';
 import type { Lodging, Transport } from '../data/constants';
 import type { Cat, ChampId } from '../data/championships';
+import type { MediaKind } from '../data/media';
+import type { FaultId } from '../data/faults';
+import type { BrandId } from '../data/tires';
 import type { TrailerId, TruckId } from '../data/rigs';
 import type { GoalId } from '../data/scenarios';
 
 export type LedgerCat =
   | 'Opening balance' | 'Paycheck' | 'Living' | 'Unpaid leave' | 'Side work' | 'Bonus' | 'Household' | 'Interest' | 'Sponsor' | 'Car sale' | 'Tire sale'
   | 'Car purchase' | 'Tow rig' | 'Safety & license' | 'Entry fee' | 'Refund' | 'Towing' | 'Lodging' | 'Food' | 'Rally fuel' | 'Crew'
-  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical';
+  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical' | 'Media';
 export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; amt: number; bal: number; entry?: string; car?: string }
 
 export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
@@ -17,10 +20,12 @@ export interface Car {
   twist: number; totalled: boolean; hold: boolean; prep: number; stageMiles: number; paid: number; bought: number;
   shopUntil: number; readyDay: number; history: { day: number; text: string }[]; saleListed: { ask: number; until: number } | null;
   /** Someone else owns part of it and pays that share of repairs. */
+  /** Things an inspector could object to, and the year the logbook was last signed. */
+  faults?: { id: FaultId; known: boolean; due?: boolean }[]; cert?: number; certPaid?: number;
   coOwner?: { person: string; share: number };
 }
 export interface Listing { id: string; car: Car; price: number; city: string; miles: number; haul: number; blurb: string; seller: string; expires: number; inspected: boolean }
-export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | 'used' | 'award'; tread: number; status: 'ok' | 'flat' | 'dead'; bought: number; cost: number; promo: boolean }
+export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | 'used' | 'award'; tread: number; status: 'ok' | 'flat' | 'dead'; bought: number; cost: number; promo: boolean; brand?: BrandId }
 
 export type Skill = 'control' | 'gravel' | 'snow' | 'tarmac' | 'notes' | 'sympathy' | 'consistency' | 'mechanic';
 export type Pay = 'free' | 'expenses' | 'dayrate';
@@ -36,16 +41,17 @@ export interface Entry {
   depart: number; afterWork: boolean; back: number; transport: Transport; lodging: Lodging;
   codriver: string | null; crew: string[]; invites: Record<string, { state: InviteState; day: number; why?: string }>;
   pto: 'none' | 'asked' | 'approved' | 'denied' | 'unpaid'; ptoAsk: number; bookedDay: number;
+  media?: { offers: { kind: MediaKind; who: string; price: number; pitch: string }[]; book: MediaKind | null };
 }
 export interface Task {
-  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor';
+  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply';
   title: string; hours: number; done: number; ready: number; car?: string; comp?: CompKey; method?: Method; ref?: string;
 }
 export type Method = 'service' | 'used' | 'new' | 'pro';
 export interface ShopJob { id: string; car: string; comp: CompKey; done: number }
 export interface Sponsor {
   id: string; name: string; type: string; kind: 'parts' | 'labor' | 'tires' | 'cash'; wants: 'community' | 'results' | 'exposure'; pitch: string;
-  warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number } | null;
+  warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number; media?: number } | null;
 }
 export interface Training { id: string; kind: 'rallycross' | 'test' | 'school'; school?: string; start: number; end: number; cost: number; ptoDays: number; lead: number }
 export interface Mail { id: number; day: number; from: string; subject: string; body: string; read: boolean; tone: 'info' | 'good' | 'bad' }
@@ -55,7 +61,7 @@ export type Fx =
   | { t: 'rel'; id: string; d: number } | { t: 'fatigue'; d: number } | { t: 'standing'; d: number } | { t: 'rep'; d: number } | { t: 'pto'; d: number }
   | { t: 'tires'; n: number; tread: number; kind: 'gravel' | 'winter' } | { t: 'spare'; comp: CompKey; n: number }
   | { t: 'mail'; from: string; subject: string; body: string; tone: Mail['tone'] } | { t: 'withdraw'; entry: string } | { t: 'forceleave'; entry: string }
-  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' } | { t: 'clients'; d: number } | { t: 'job'; job: GameState['job'] };
+  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' } | { t: 'claim'; pos: number; ahead: string } | { t: 'clients'; d: number } | { t: 'job'; job: GameState['job'] };
 export interface Decision { id: string; day: number; title: string; body: string; choices: Choice[] }
 
 export interface Rival { id: string; name: string; car: string; cls: ClassKey; skill: number; home: string; lat: number; lon: number; reliab: number; events: number; wins: number; national: boolean;
@@ -68,7 +74,7 @@ export interface Goal { id: GoalId; text: string; done: number | null }
 
 export interface EventReport {
   id: string; entry: string; event: string; name: string; start: number; season: number; level: 'regional' | 'national'; cls: ClassKey; carName: string; car: string; codriver: string; crew: string[];
-  result: 'finished' | 'retired' | 'crashed' | 'broke' | 'dns'; why: string; pos: number; of: number; overall: number; overallOf: number; time: number; penalties: number;
+  result: 'finished' | 'retired' | 'crashed' | 'broke' | 'dns' | 'dq'; why: string; pos: number; of: number; overall: number; overallOf: number; time: number; penalties: number;
   miles: number; milesTotal: number; stagesDone: number; stagesTotal: number; costs: { cat: string; amt: number }[]; total: number;
   before: Record<CompKey, number>; after: Record<CompKey, number>; skills: Partial<Record<Skill, number>>; rep: number; award: string | null; log: string[]; pto: number; standings: { name: string; car: string; time: number | null; you: boolean }[]; points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
 }
@@ -89,7 +95,7 @@ export interface Rally {
   aggro: Aggro; notesQ: number; limp: Partial<Record<CompKey, number>>; total: number; penalties: number;
   snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty' } | null;
   log: { h: string; t: string; tone?: 'good' | 'bad' }[]; before: Record<CompKey, number>; skillsBefore: Record<Skill, number>;
-  out: null | { result: EventReport['result']; why: string }; late: boolean; promo: boolean; ptoUsed: number; techIssues: string[]; prepBonus: number;
+  out: null | { result: EventReport['result']; why: string }; late: boolean; promo: boolean; ptoUsed: number; techIssues: string[]; mustFix?: FaultId[]; nightUsed?: number; pleaded?: boolean; cls?: ClassKey; prepBonus: number;
 }
 
 export interface Settings { risk: number; cost: number; label: string }
@@ -105,6 +111,13 @@ export interface GameState {
   promoYear: number; mail: Mail[]; decisions: Decision[]; rally: Rally | null; reports: EventReport[]; rivals: Rival[]; milestones: Record<string, number>;
   seasons: { year: number; cash: number; events: number; finishes: number; spend: number; miles: number; best: string }[]; over: string | null;
   /** Self-employment and job changes. Missing in careers that never used them. */
+  /** Wheel Road's driver program, and the year it last shut itself down. */
+  wheel?: { closed?: number; claims: { due: number; pos: number; ahead: string }[] };
+  /** Photos and video still being edited. */
+  footage?: { due: number; kind: MediaKind; who: string; event: string; result: EventReport['result']; podium: boolean; national: boolean; stages: number }[];
+  /** Times caught cheating, and the last day of any ban from national entries. */
+  strikes?: number; ban?: number;
+  auction?: { start: number; end: number; tread: number; top: number; max: number; text: string };
   tow?: { truck: TruckId; trailer: TrailerId; cond: number }; lender?: { name: string; who: string; mood: number };
   clients?: number; closed?: number; jobSince?: number; jobCool?: number;
   lifeDay: number; rounds: Round[]; titles: Title[]; goal: Goal | null;

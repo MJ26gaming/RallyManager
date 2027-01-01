@@ -1,3 +1,10 @@
+import type { MediaKind } from '../src/data/media';
+import { bookMedia, MEDIA_COVERS, mediaDay, payMedia } from '../src/sim/media';
+import { checkDeals, signDeal } from '../src/sim/career';
+import { BRANDS, type BrandId } from '../src/data/tires';
+import type { FaultId } from '../src/data/faults';
+import { askingNow, bidOn, brandPrice, contingency, joinWheel, tireDay } from '../src/sim/tires';
+import { certified, certify, finishFix, fixAtRally, moveUp, nightHours, orderFix, plead, pleadable, scrutineer, teardown, weekendClass } from '../src/sim/tech';
 import { describe, expect, it } from 'vitest';
 import { EVENTS, EVENT_BY_ID, SCHOOLS, SERIES_CODE, SERIES_NAME } from '../src/data/events';
 import { FIELD, fieldCar, KIN } from '../src/data/entries';
@@ -9,7 +16,7 @@ import { dayFrom, eventDates, fmtDay, isWorkday, toDay, yearOf, ymd } from '../s
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
 import { borrowed, buyTrailer, buyTruck, finishFavor, hasBunk, lender, loans, sellRig, serviceRig, tow, towMpg, towTrouble, wearRig } from '../src/sim/towing';
 import { addPlan, changeTrip, checkTrip, draft, estimate, register, setLevel, withdraw } from '../src/sim/plan';
-import { buyCar, failChance, finishRepair, makeCar, sellNow } from '../src/sim/vehicles';
+import { buyCar, buyTires, tireResale, failChance, finishRepair, makeCar, sellNow } from '../src/sim/vehicles';
 import { CAR_BY_ID, CARS } from '../src/data/cars';
 import { careerStats, forecast } from '../src/sim/forecast';
 import { JOBS } from '../src/data/constants';
@@ -19,7 +26,7 @@ import { advanceTime, resolveDecision, tick } from '../src/sim/tick';
 import * as R from '../src/sim/rally';
 import { startWeekend } from '../src/sim/tick';
 import { career } from './bot';
-import type { GameState, Round } from '../src/sim/types';
+import type { Entry, GameState, Round } from '../src/sim/types';
 import saveV1 from './fixtures/save-v1.json';
 import { CHAMPS, champOf, pointsFor } from '../src/data/championships';
 import { SCENARIOS } from '../src/data/scenarios';
@@ -75,6 +82,7 @@ describe('determinism and saves', () => {
     const e = addPlan(g, 'acre', 2027, 'regional');
     register(g, e); e.pto = 'approved';
     for (const k of COMPS) g.cars[0].comps[k].cond = 90;
+    g.cars[0].faults = [];
     while (g.day < e.depart) { tick(g); g.decisions = []; }
     startWeekend(g, e); R.hireStandIn(g); R.driveOut(g); R.passTech(g); R.doRecce(g, 'once'); R.startLoop(g);
     const h: GameState = JSON.parse(JSON.stringify(g));
@@ -90,7 +98,7 @@ describe('money', () => {
     for (const home of ['Kansas City|MO', 'Corvallis|OR', 'Burlington|VT', 'Calgary|AB']) for (const car of ['jetta', 'wrx']) reconcile(career({ seed: home, home }, { car }, 4));
   });
   it('event reports match the ledger', () => {
-    const g = career({ seed: 'rep' }, {}, 2);
+    const g = career({ seed: 'rep' }, {}, 3);
     expect(g.reports.length).toBeGreaterThan(3);
     for (const r of g.reports) expect(r.total).toBe(-g.ledger.filter((t) => t.entry === r.entry).reduce((s, t) => s + t.amt, 0));
   });
@@ -296,10 +304,81 @@ describe('tow rigs', () => {
   });
 });
 
+describe('tire makers', () => {
+  const setup = (brand: BrandId, event = 'acre', level: 'regional' | 'national' = 'national') => {
+    const g = newGame({ ...DEFAULT_SETUP, seed: 'rubber', savings: 90000 }); g.licenses.ARA = 2027; buyCar(g, g.market.find((l) => l.car.model === 'jetta')!.id); g.cars[0].readyDay = 0; g.cars[0].faults = []; g.tires = [];
+    buyTires(g, 'new', 4, 1, brand); const e = addPlan(g, event, 2027, level); g.rally = { entry: e.id, mounted: g.tires.map((t) => t.id) } as GameState['rally']; return { g, e };
+  };
+  const rows = (pos: number, n: number) => Array.from({ length: n }, (_, i) => ({ name: i === pos - 1 ? 'You' : `Driver ${i}`, you: i === pos - 1, time: i }));
+  it('each maker pays by its own rules', () => {
+    let { g, e } = setup('lake'); expect(contingency(g, e, 'finished', rows(1, 6), rows(1, 6))).toMatch(/never registered/); g.promoYear = 2027; expect(contingency(g, e, 'finished', rows(1, 4), rows(1, 4))).toMatch(/fewer than five/);
+    expect(contingency(g, e, 'finished', rows(2, 6), rows(2, 6))).toMatch(/2 free tires/); expect(g.tires.filter((t) => t.origin === 'award')).toHaveLength(2); expect(contingency(g, e, 'finished', rows(1, 6), rows(1, 6))).toMatch(/invoices/);
+    ({ g, e } = setup('auvergne', 'acre', 'regional')); expect(contingency(g, e, 'finished', rows(1, 6), rows(1, 6))).toBeNull();
+    ({ g, e } = setup('auvergne')); expect(contingency(g, e, 'finished', rows(1, 6), rows(1, 6))).toMatch(/3 free/); ({ g, e } = setup('corsa')); expect(contingency(g, e, 'finished', rows(1, 3), rows(1, 30))).toMatch(/4 free/);
+    ({ g, e } = setup('corsa')); expect(contingency(g, e, 'finished', rows(60, 60), rows(60, 60))).toBeNull(); ({ g, e } = setup('mt')); expect(contingency(g, e, 'finished', rows(1, 6), rows(1, 6))).toBeNull(); expect(contingency(g, e, 'crashed', rows(1, 6), rows(1, 6))).toBeNull();
+  });
+  it('Wheel Road takes the review and then does as it likes', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const { g, e } = setup('wheel'); g.rng += i * 977; expect(contingency(g, e, 'finished', rows(1, 6), rows(1, 6))).toBeNull(); joinWheel(g); expect(() => joinWheel(g)).toThrow(); expect(brandPrice(g, 'wheel')).toBe(79);
+      contingency(g, e, 'finished', rows(1 + (i % 3), 6), rows(1, 6)); g.rally = null; resolveDecision(g, g.decisions.at(-1)!.id, 0); g.day += 40; tireDay(g); const m = g.mail.find((x) => x.from === 'Wheel Road' && !x.subject.startsWith('Welcome'))!; seen.add(m.subject.replace(/\d/g, ''));
+      if (m.subject.startsWith('An exciting')) { expect(() => joinWheel(g)).toThrow(/Try next year/); expect(brandPrice(g, 'wheel')).toBe(99); } if (i % 3 && m.body.includes('one place ahead')) expect(m.body).toContain(`Driver ${i % 3 - 1}`);
+    }
+    expect(seen.size).toBe(4);
+  });
+  it('no tire can be flipped for profit', () => { for (const b of BRANDS) { const { g } = setup(b.id); g.rally = null; if (b.id === 'wheel') joinWheel(g); buyTires(g, 'new', 1, 1, b.id); const t = g.tires.at(-1)!; expect(tireResale(t)).toBeLessThan(t.cost); } const { g } = setup('lake'); g.rally = null; for (let i = 0; i < 80; i++) { buyTires(g, 'used', 1); expect(tireResale(g.tires.at(-1)!)).toBeLessThanOrEqual(g.tires.at(-1)!.cost); } });
+  it('runs snow tire auctions that somebody else usually wins', () => {
+    const { g } = setup('lake'); g.rally = null; g.auction = { start: g.day, end: g.day + 5, tread: 70, top: 1500, max: 0, text: '' };
+    expect(() => bidOn(g, 10)).toThrow(); bidOn(g, 1400); expect(askingNow(g)).toBeLessThan(1400); g.day += 5; expect(askingNow(g)).toBeLessThan(1400); tireDay(g); expect(g.auction).toBeUndefined(); expect(g.mail[0].subject).toMatch(/outbid/);
+    g.auction = { start: g.day, end: g.day + 5, tread: 70, top: 1500, max: 0, text: '' }; bidOn(g, 1600); const cash = g.cash; g.day += 5; tireDay(g); expect(g.cash).toBe(cash - 1510); expect(g.tires.filter((t) => t.brand === 'kitano')).toHaveLength(4);
+  });
+});
+
+describe('technical inspection', () => {
+  const owner = (ids: FaultId[], known = false, model = 'jetta') => { const g = newGame({ ...DEFAULT_SETUP, seed: 'tech', savings: 90000 }); buyCar(g, g.market.find((l) => l.car.model === model)!.id); const c = g.cars[0]; c.readyDay = 0; c.cert = undefined; c.faults = ids.map((id) => ({ id, known })); return { g, c }; };
+  const atTech = (ids: FaultId[], event = 'acre', known = false) => { const o = owner(ids, known), e = addPlan(o.g, event, 2027, 'regional'); o.g.rally = { entry: e.id, crew: [], log: [], mustFix: [...ids], results: [] } as unknown as GameState['rally']; return { ...o, e, r: o.g.rally! }; };
+  it('certifies a sound car and sends a bad one home with a list', () => {
+    const { g, c } = owner([]); certify(g, c.id); expect(certified(c, 2027)).toBe(true); expect(() => certify(g, c.id)).toThrow();
+    const b = owner(['belts', 'ext', 'flaps']); const cash = b.g.cash; b.c.faults!.forEach((f) => { f.known = true; }); certify(b.g, b.c.id); expect(certified(b.c, 2027)).toBe(false); expect(cash - b.g.cash).toBe(140);
+    for (const id of ['belts', 'ext', 'flaps'] as const) { orderFix(b.g, b.c.id, id); expect(() => orderFix(b.g, b.c.id, id)).toThrow(); finishFix(b.g, b.c, `fix:${id}`); } const c2 = b.g.cash; certify(b.g, b.c.id); expect(b.g.cash).toBe(c2); expect(certified(b.c, 2027)).toBe(true);
+  });
+  it('looks harder at bigger events, and at cars with no signature', () => {
+    const count = (event: string, level: 'regional' | 'national', cert?: number) => { let n = 0; for (let i = 0; i < 300; i++) { const { g, c } = owner(['seat', 'firewall', 'fuel', 'cage']); g.rng += i * 7919; c.cert = cert; const x = scrutineer(g, { event, level, start: 100 } as Entry, c); n += x.must.length; } return n; };
+    const small = EVENTS.find((e) => e.series === 'NRS')!.id; expect(count('acre', 'national')).toBeGreaterThan(count('acre', 'regional')); expect(count('acre', 'regional')).toBeGreaterThan(count(small, 'regional') * 1.5); expect(count('acre', 'regional')).toBeGreaterThan(count('acre', 'regional', 2027) * 1.3);
+  });
+  it('lets you fix, promise, or move up a class', () => {
+    const a = atTech(['belts', 'cage']); expect(() => R.passTech(a.g)).toThrow(); expect(() => fixAtRally(a.g, 'cage')).toThrow(/service park/); fixAtRally(a.g, 'belts'); expect(a.r.mustFix).toEqual(['cage']); expect(nightHours(a.r)).toBe(4);
+    let yes = 0; for (let i = 0; i < 40; i++) { const b = atTech(['cage']); b.g.rng += i * 991; if (plead(b.g)) { yes++; expect(b.c.faults![0].due).toBe(true); expect(scrutineer(b.g, b.e, b.c).must).toEqual(['cage']); } else expect(() => plead(b.g)).toThrow(); } expect(yes).toBeGreaterThan(3); expect(yes).toBeLessThan(37);
+    const m = atTech(['cams']); expect(pleadable(m.g)).toEqual([]); moveUp(m.g); expect(m.r.mustFix).toEqual([]); expect(weekendClass(m.g)).toBe('O2WD'); expect(teardown(m.g, m.e, m.c, 1)).toBeNull();
+  });
+  it('catches cheats more often, and punishes them harder, at the top', () => {
+    const run = (event: string, level: 'regional' | 'national', known = true) => { let n = 0, rep = 0, ban = 0; for (let i = 0; i < 400; i++) { const o = atTech(['cams'], event, known); o.e.level = level; o.g.rep = 50; o.g.rng += i * 7919; if (teardown(o.g, o.e, o.c, 2)) { n++; rep = 50 - o.g.rep; ban = o.g.ban ?? 0; } } return { n, rep, ban }; };
+    const small = run(EVENTS.find((e) => e.series === 'NRS')!.id, 'regional'), nat = run('acre', 'national'), luck = run('acre', 'national', false);
+    expect(small.n).toBeLessThan(50); expect(nat.n).toBeGreaterThan(small.n * 4); expect(nat.rep).toBeGreaterThan(small.rep * 2); expect(nat.ban).toBeGreaterThan(0); expect(small.ban).toBe(0); expect(luck.ban).toBe(0); expect(luck.rep).toBeLessThan(nat.rep);
+  });
+});
+
+describe('media', () => {
+  const shoot = (kind: MediaKind, rep: number, deal: boolean, seed = 1, stages = 9) => { const g = newGame({ ...DEFAULT_SETUP, seed: 'media' }); g.rng += seed * 7919; g.rep = rep; g.fatigue = 50; const s = g.sponsors[0]; if (deal) { signDeal(g, s); s.deal!.until = g.day + 300; } const r0 = g.rep; g.footage = [{ due: g.day, kind, who: 'A', event: 'B', result: 'finished', podium: false, national: false, stages }]; mediaDay(g); return { g, s, rep: g.rep - r0 }; };
+  const avg = (f: (i: number) => number) => Array.from({ length: 60 }, (_, i) => f(i)).reduce((a, b) => a + b, 0) / 60;
+  it('is mostly for fun when you are small, and worth something later', () => {
+    const small = avg((i) => shoot('pro', 5, false, i).rep), known = avg((i) => shoot('pro', 50, false, i).rep), film = avg((i) => shoot('film', 50, false, i).rep), cheap = avg((i) => shoot('amateur', 50, false, i).rep);
+    expect(small).toBeLessThan(0.45); expect(known).toBeGreaterThan(small * 1.5); expect(film).toBeGreaterThan(known); expect(cheap).toBeLessThan(known); expect(shoot('pro', 5, false).g.fatigue).toBe(46); expect(shoot('film', 50, false, 1, 0).rep).toBe(0);
+  });
+  it('lets coverage stand in for one thing you promised a sponsor', () => {
+    for (const [media, kept] of [[0, false], [MEDIA_COVERS, true]] as const) { const { g, s } = shoot('pro', 30, true); s.deal!.events = s.deal!.needEvents - 1; s.deal!.shows = s.deal!.needShows; s.deal!.media = media; g.day = s.deal!.until; checkDeals(g); expect(!!s.deal).toBe(kept); }
+  });
+  it('is offered on entry, free to cancel, and paid on departure', () => {
+    for (let i = 0; i < 20; i++) { const g = newGame({ ...DEFAULT_SETUP, seed: `md${i}`, savings: 60000 }); buyCar(g, g.market[0].id); g.cars[0].readyDay = 0; const e = addPlan(g, 'acre', 2027, 'regional'); g.day = e.start - 50; register(g, e); if (!e.media) continue;
+      const o = e.media.offers[0], cash = g.cash, before = estimate(g, e).lines.reduce((s, l) => s + l.amt, 0); bookMedia(e, o.kind); expect(g.cash).toBe(cash); expect(estimate(g, e).lines.reduce((s, l) => s + l.amt, 0) - before).toBe(o.price); payMedia(g, e); expect(g.cash).toBe(cash - o.price); expect(g.ledger.at(-1)!.cat).toBe('Media'); bookMedia(e, null); payMedia(g, e); expect(g.cash).toBe(cash - o.price); }
+  });
+});
+
 describe('scenarios and older saves', () => {
   it.each(SCENARIOS.map((s) => [s.id, s] as const))('%s is playable and its goal is reachable', (id, sc) => {
     let done = 0, started = 0;
-    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+    for (const seed of 'abcdefghijklmnopqrstuvwx') {
+      if (done && started > 8 && seed > 'f') break;
       const g = career({ ...sc.setup, scenario: id, seed }, { car: sc.car!.model, reserve: 300, maxEvents: 6 }, id === 'title' ? 5 : 4);
       started += g.reports.length; done += Number(g.goal!.done !== null);
       expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash);

@@ -9,9 +9,13 @@ import { advanceTime, departing, goHome, resolveDecision, startWeekend } from '.
 import { addTask, bestTires, buyCar, buyTires, orderRepair, quotes, reshell } from '../src/sim/vehicles';
 import { boss } from '../src/sim/core';
 import { openShop, SHOP } from '../src/sim/work';
+import type { FaultId } from '../src/data/faults';
+import { certified, certify, faultsOf, fixAtRally, moveUp, orderFix, plead } from '../src/sim/tech';
+import { joinWheel } from '../src/sim/tires';
+import type { BrandId } from '../src/data/tires';
 import type { Aggro, Entry, GameState } from '../src/sim/types';
 
-export interface Policy { car: string; aggro: Aggro; maxEvents: number; maintain: number; reserve: number; series?: string; shop?: boolean }
+export interface Policy { car: string; aggro: Aggro; maxEvents: number; maintain: number; reserve: number; series?: string; shop?: boolean; tire?: BrandId; mods?: FaultId[]; gamble?: boolean; }
 export const SENSIBLE: Policy = { car: 'jetta', aggro: 'normal', maxEvents: 6, maintain: 55, reserve: 1500 };
 const attempt = <T,>(f: () => T): T | null => { try { return f(); } catch { return null; } };
 
@@ -20,7 +24,10 @@ export function playRally(g: GameState, e: Entry, aggro: Aggro) {
   const r = () => g.rally!;
   if (!r().codriver.name) R.hireStandIn(g);
   R.driveOut(g);
-  if (r().techIssues.length) R.fixTech(g);
+  for (const id of [...(r().mustFix ?? [])]) attempt(() => fixAtRally(g, id));
+  if (r().mustFix?.length) attempt(() => plead(g));
+  if (r().mustFix?.length) attempt(() => moveUp(g));
+  if (r().mustFix?.length) R.retire(g); else if (r().techIssues.length) R.fixTech(g);
   if (r().phase === 'tech') R.passTech(g);
   if (r().phase === 'recce') R.doRecce(g, r().late ? 'once' : 'twice');
   for (let i = 0; i < 200 && r().phase !== 'finish'; i++) {
@@ -63,13 +70,16 @@ export function step(g: GameState, p: Policy) {
     if (l && g.cash > l.price + l.haul + 2500) { buyCar(g, l.id); attempt(() => addTask(g, 'inspect')); }
   } else {
     if (c.totalled && !g.tasks.some((t) => t.kind === 'reshell') && g.cash > 4500) attempt(() => reshell(g, c.id));
+    for (const id of p.mods ?? []) attempt(() => orderFix(g, c.id, id, true));
+    for (const f of faultsOf(c)) if (f.known && !p.mods?.includes(f.id)) attempt(() => orderFix(g, c.id, f.id));
+    if (!p.gamble && !certified(c, yearOf(g.day)) && !g.tasks.some((t) => t.kind === 'comply')) attempt(() => certify(g, c.id));
     const next = g.entries.find((e) => e.status === 'entered');
     if (!c.totalled && (!next || next.depart - g.day > 24)) for (const k of COMPS) if (c.comps[k].known < (c.hold && k === 'chassis' ? 62 : p.maintain) && g.cash > 2200) {
       const q = quotes(g, c, k).filter((x) => !x.disabled);
       const pick = q.find((x) => x.method === (c.comps[k].known > p.maintain - 14 ? 'service' : g.cash > 6000 ? 'new' : 'used')) ?? q.find((x) => x.method === 'used');
       if (pick) attempt(() => orderRepair(g, c.id, k, pick.method));
     }
-    if (bestTires(g, 'gravel', 9).filter((t) => t.tread > 38).length < 6 && g.cash > 1500) { buyTires(g, 'new', 2); buyTires(g, 'used', 2); }
+    if (bestTires(g, 'gravel', 9).filter((t) => t.tread > 38).length < 6 && g.cash > 1500) { if (p.tire === 'wheel') attempt(() => joinWheel(g)); if (p.tire) buyTires(g, 'new', 4, 1, p.tire); else { buyTires(g, 'new', 2); buyTires(g, 'used', 2); } }
     if (next && next.depart - g.day < 20 && next.depart - g.day > 5 && !c.prep) attempt(() => addTask(g, 'prep'));
     choose(g, p);
   }

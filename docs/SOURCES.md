@@ -51,3 +51,18 @@ The rallies and schools in the game are fictional. Their dates, routes, fees and
 ## Entry lists
 
 Class and car shares in `src/data/entries.ts`, and field sizes for 16 rallies, were counted from the 2026 results published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals were kept, no names.
+
+## Tires
+
+Contingency rules follow the 2026 programs linked from the [ARA contingency page](https://www.americanrallyassociation.org/contingency) (Michelin's document there is dated 2025). Prices are single listings seen on 2026-12-31 and vary by size.
+
+| In the game | Modelled on | Price basis | Contingency |
+|---|---|---|---|
+| Corsaro | Pirelli | $325 to $492 at [Rally.Build](https://rally.build/products/pirelli-205-at-series-gravel-rally-tires) | [4, 3, 2, 1, 1 tires to the first five finishers on the brand, nationals only](https://www.americanrallyassociation.org/_files/ugd/247ab7_f70025309ecc440cb74be6dd4186f297.pdf) |
+| Auvergne | Michelin | $513 to $558 at [TRF](https://trfonline.shop/products/17-65-15-tl-psg-g80l-compet-mi-medium) | [3, 2, 1 with five starters in class](https://www.americanrallyassociation.org/_files/ugd/247ab7_4d72371d2e874a82ab9c0c2a994c5c13.pdf) |
+| Crossroads Racing | Hoosier | $286 to $300 at [Summit Racing](https://www.summitracing.com/parts/hoo-48011hard) | [3, 2, 1, registration, full-price invoice within 180 days](https://www.americanrallyassociation.org/_files/ugd/247ab7_c4a46d64290545d59dd992d0daa1a2a5.pdf) |
+| Wheel Road | A parody of budget online tire shops. Only the advertised terms have a real model | $101 and up at [Tire Streets](https://tirestreets.com/products/accelera-ra162-205-65-r15) | [4, 3, 2 tires and 20% off, for photos, a post and a review](https://www.americanrallyassociation.org/_files/ugd/247ab7_b56d8490c81c4d19b96c10d7829408e7.pdf). The ways it goes wrong in the game are invented |
+| Generic mud terrain | No brand | Estimated | None |
+| Kitano W34 | Yokohama Advan A034 | No current price found. The auction range is invented | None |
+
+Inspection faults, strictness, penalties and media packages are estimates, not taken from a rule book.

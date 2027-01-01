@@ -7,6 +7,8 @@ import { eventDates, fmtDay, isWorkday, yearOf } from './dates';
 import { invite, leaveDays, personOf, tripWorkdays } from './people';
 import { chance, clamp } from './rng';
 import { lender, loans, towMpg, upkeep } from './towing';
+import { booked, pitchMedia } from './media';
+import { brandPrice, usual } from './tires';
 import { model, wearRate } from './vehicles';
 import type { Entry, GameState } from './types';
 
@@ -96,7 +98,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
   const crewPay = crew.concat(co ? [co] : []).reduce((s, p) => s + (p.pay === 'dayrate' ? p.rate * (r.days + 1) : p.rate), 0);
   const wearT = (r.miles / 100) * (ev.surface.snow > 0.5 ? 34 : ev.surface.sand > 0.5 ? 32 : 40 + ev.rough * 5) * (m?.tireWear ?? 1) * 4;
   const tiresUsed = wearT / 100;
-  const tires = Math.round(tiresUsed * (ev.surface.snow > 0.5 ? K.tire.winter : 170));
+  const tires = Math.round(tiresUsed * (ev.surface.snow > 0.5 ? K.tire.winter : brandPrice(g, usual(g)) * 0.79));
   const maintenance = c && m ? Math.round(COMPS.reduce((s, k) => s + (wearRate(c, k, { rough: ev.rough, sand: ev.surface.sand }) * r.miles / 100 / 100) * m.parts[k], 0)) : Math.round(r.miles * 4);
   const lines: CostLine[] = [
     { key: 'entry', label: 'Entry fee', amt: fee, detail: e.paidDay >= 0 ? 'Paid' : g.day >= deadlines(ev, e.start).late ? 'Late rate' : 'Early rate' },
@@ -106,6 +108,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
     { key: 'food', label: 'Food', amt: food, detail: `${people} people, ${days} days` },
     { key: 'rallyfuel', label: 'Rally fuel', amt: rallyfuel, detail: `${Math.round(r.miles)} stage, ${ev.transit} transit mi` },
     { key: 'crew', label: 'Crew', amt: crewPay, detail: crewPay ? 'Pay and travel money' : 'Volunteers' },
+    ...(booked(e) ? [{ key: 'other' as const, label: 'Media', amt: booked(e)!.price, detail: booked(e)!.who }] : []),
     { key: 'tires', label: 'Tire wear', amt: tires, detail: `About ${tiresUsed.toFixed(1)} tires` },
     { key: 'maintenance', label: 'Expected maintenance', amt: maintenance, detail: c ? 'Wear on this car, no surprises' : 'Typical car' },
     { key: 'other', label: 'Sundries', amt: K.sundries + (ev.country !== country(g) ? 45 : 0), detail: ev.country !== country(g) ? 'Timing kit, border paperwork' : 'Timing kit, tape, ice' },
@@ -155,6 +158,7 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   if (e.status !== 'planned') refuse('You are already entered.');
   if (g.day < dl.open) refuse(`Entries open ${fmtDay(dl.open)}.`);
   if (g.day > dl.close) refuse('Entries have closed.');
+  if (e.level === 'national' && (g.ban ?? 0) > g.day) refuse('The stewards will not accept a national entry from you yet.');
   if (e.level === 'national' && finishes(g) < 2 && g.scenario !== 'experienced') refuse('National entries need two finishes on your record first.');
   if (!g.cars.length) refuse('You need a car before you can enter.');
   if (!getCar(g, e.car)) e.car = g.activeCar;
@@ -165,6 +169,7 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   if (!licensed(g, ev, e.start)) { pay(g, 'Safety & license', K.license[ev.series], `${SERIES_CODE[ev.series]} competition license, ${yearOf(e.start)}`); g.licenses[ev.series] = yearOf(e.start); }
   pay(g, 'Entry fee', fee, `${ev.name}, ${e.level} entry`, { entry: e.id });
   e.fee = fee; e.paidDay = g.day; e.status = 'entered';
+  pitchMedia(g, e);
   if (promo) g.promoYear = yearOf(e.start);
 }
 export function withdraw(g: GameState, e: Entry, quiet = false) {

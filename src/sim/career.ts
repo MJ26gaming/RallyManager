@@ -1,3 +1,4 @@
+import { MEDIA_COVERS } from './media';
 import { BIZ } from '../data/names';
 import { SCHOOLS } from '../data/events';
 import { K } from '../data/constants';
@@ -51,8 +52,8 @@ export function resolvePitch(g: GameState, id: string) {
   s.cooldown = g.day + int(g, 25, 45);
   mail(g, s.name, 'Thanks for stopping by', pick(g, ['Not this year, but keep us posted on how the season goes.', 'The budget is spoken for. Come back when you have some results to show.', 'We liked the photos. We are not ready to commit yet.']), 'info');
 }
-export function signDeal(g: GameState, s: Sponsor) {
-  const value = s.kind === 'cash' ? Math.round((250 + g.rep * 11 + range(g, 0, 250)) / 50) * 50 : s.kind === 'labor' ? int(g, 25, 45) : s.kind === 'tires' ? int(g, 8, 15) : int(g, 8, 16);
+export function signDeal(g: GameState, s: Sponsor, bonus = 0) {
+  const value = s.kind === 'cash' ? Math.round((250 + g.rep * 11 + range(g, 0, 250) + bonus) / 50) * 50 : s.kind === 'labor' ? int(g, 25, 45) : s.kind === 'tires' ? int(g, 8, 15) : int(g, 8, 16);
   s.deal = { since: g.day, until: g.day + 365, value, events: 0, shows: 0, needEvents: s.wants === 'results' ? 3 : 2, needShows: s.wants === 'results' ? 0 : 1 };
   s.warmth = 60;
   mail(g, s.name, "Let's do it", `${dealText(s)} In return: ${s.deal.needEvents} rally starts in twelve months${s.deal.needShows ? ' and one Saturday with the car out front' : ''}.`, 'good');
@@ -67,9 +68,11 @@ export function dealText(s: Sponsor) {
 export function checkDeals(g: GameState) {
   for (const s of g.sponsors) {
     if (!s.deal || s.deal.until > g.day) continue;
-    const met = s.deal.events >= s.deal.needEvents && s.deal.shows >= s.deal.needShows;
+    const seen = s.deal.media ?? 0, short = Math.max(0, s.deal.needEvents - s.deal.events) + Math.max(0, s.deal.needShows - s.deal.shows);
+    const met = short === 0 || (short === 1 && seen >= MEDIA_COVERS);
+    if (met && short) mail(g, s.name, 'About our agreement', 'You came up one short, but we saw our name all year. Call it even.', 'good');
     s.deal = null;
-    if (met) { s.warmth = 72; signDeal(g, s); }
+    if (met) { s.warmth = 72; signDeal(g, s, Math.min(400, seen * 30)); }
     else { s.warmth = 10; s.cooldown = g.day + 150; g.rep = clamp(g.rep - 2); mail(g, s.name, 'We are going to pass this year', 'You did not make the starts or appearances we agreed on. No hard feelings, but we have to move on.', 'bad'); }
   }
 }

@@ -1,3 +1,7 @@
+import { FAULT } from '../../data/faults';
+import { fixAtRally, moveUp, nightHours, openUp, plead, pleadable, pleadOdds, siteCost, strictness, strictWord, weekendClass } from '../../sim/tech';
+import { brand } from '../../data/tires';
+import { atRally, matched } from '../../sim/tires';
 import { useState } from 'react';
 import { K } from '../../data/constants';
 import { CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
@@ -9,7 +13,7 @@ import { leaveDays, personOf } from '../../sim/people';
 import { SKILL_NAME } from '../../sim/career';
 import * as R from '../../sim/rally';
 import { departing, goHome, startWeekend } from '../../sim/tick';
-import { bestTires, model } from '../../sim/vehicles';
+import { bestTires, tirePrice, model } from '../../sim/vehicles';
 import type { Aggro, EventReport, GameState, Skill, Surf } from '../../sim/types';
 import { act, go, set, toast, useGame } from '../store';
 import { Bar, Empty, money, num, Panel, Seg, Stat, days } from '../bits';
@@ -84,7 +88,7 @@ function Ladder({ g }: { g: GameState }) {
   return <><ol className="ladder">{out}</ol><small>Stage names and lengths are generated. The total matches the event.</small></>;
 }
 function Standings({ g }: { g: GameState }) {
-  const r = g.rally!, [all, setAll] = useState(false), c = car(g, R.entryOf(g).car)!, rows = R.standings(g, all ? undefined : model(c).cls), me = rows.findIndex((x) => x.you), lead = rows[0]?.time ?? 0;
+  const r = g.rally!, [all, setAll] = useState(false), rows = R.standings(g, all ? undefined : weekendClass(g)), me = rows.findIndex((x) => x.you), lead = rows[0]?.time ?? 0;
   const show = rows.map((x, i) => ({ x, i })).filter(({ i }) => i < 5 || Math.abs(i - me) <= 2);
   return (
     <>
@@ -107,10 +111,18 @@ function Loadout({ g }: { g: GameState }) {
   );
 }
 function Tech({ g }: { g: GameState }) {
-  const r = g.rally!;
+  const r = g.rally!, must = r.mustFix ?? [], soft = pleadable(g), to = openUp[weekendClass(g)], left = nightHours(r), e = R.entryOf(g), up = to && must.some((id) => FAULT[id].kind === 'class' && FAULT[id].cls && !FAULT[id].cls!.includes(to));
+  const home = <button type="button" onClick={() => act((s) => R.retire(s))}>Go home</button>;
   return (
-    <Panel title="Scrutineering">
-      {r.techIssues.length ? <><p>The scrutineer will not pass the car:</p><ul>{r.techIssues.map((t) => <li key={t}>{t}</li>)}</ul><p>You have one evening to sort it out. If the repair fails, the weekend is over.</p><div className="row"><button type="button" className="go" onClick={() => act(R.fixTech)}>Work through the night, about $180</button><button type="button" onClick={() => act((s) => R.retire(s))}>Go home</button></div></> : <><p>Harness dates, helmet tags, lights, cage. The inspector shines a flashlight into the strut towers and nods.</p><div><button type="button" className="go" onClick={() => act(R.passTech)}>Get the sticker</button></div></>}
+    <Panel title="Scrutineering" side={<small>{strictWord(strictness(e))}</small>}>
+      {r.log.filter((l) => l.h === 'Scrutineering').map((l, i) => <p key={i} className={l.tone === 'bad' ? 'note board' : ''}>{l.t}</p>)}
+      {must.length > 0 && <>
+        <p>No sticker until these are right. You have about {num(left, 1)} hours of work left tonight{r.crew.length ? ', counting your crew' : ''}.</p>
+        <ul className="list">{must.map((id) => { const f = FAULT[id]; return <li key={id} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{f.name}</b><br /><small>{f.detail} {f.site ? `${f.hours} hour${f.hours === 1 ? '' : 's'}.` : 'Cannot be done here.'}</small></div>{f.site && <button type="button" disabled={f.hours > left} onClick={() => act((s) => fixAtRally(s, id))}>Fix it, {money(siteCost(id))}</button>}</li>; })}</ul>
+        <div className="row">{soft.length > 0 && <button type="button" onClick={() => act((s) => { plead(s); })}>Promise to fix it by the next one, {Math.round(pleadOdds(g) * 100)}%</button>}{up && <button type="button" onClick={() => act(moveUp)}>Run in {CLASS_NAME[to!]} instead</button>}{home}</div>
+      </>}
+      {r.techIssues.length > 0 && <><p>The scrutineer will not pass the car:</p><ul>{r.techIssues.map((t) => <li key={t}>{t}</li>)}</ul><p>You have one evening to sort it out. If the repair fails, the weekend is over.</p><div className="row"><button type="button" className="go" onClick={() => act(R.fixTech)}>Work through the night, about $180</button>{!must.length && home}</div></>}
+      {!must.length && !r.techIssues.length && <><p>Harness dates, helmet tags, lights, cage. The inspector shines a flashlight into the strut towers and nods.</p><div><button type="button" className="go" onClick={() => act(R.passTech)}>Get the sticker</button></div></>}
     </Panel>
   );
 }
@@ -136,7 +148,8 @@ function LoopSetup({ g }: { g: GameState }) {
       <Forecast g={g} loops={[loop]} />
       <div className="row sb"><h3>Tires on the car</h3><div className="row"><button type="button" className="small" onClick={() => act((s) => R.presetTires(s, 'best'))}>Best gravel</button><button type="button" className="small" onClick={() => act((s) => R.presetTires(s, 'worn'))}>Save the good ones</button><button type="button" className="small" disabled={bestTires(g, 'winter', 4, pool).length < 4} onClick={() => act((s) => R.presetTires(s, 'winter'))}>Winter</button></div></div>
       <div className="tires">{pool.map((t) => { const on = r.mounted.includes(t.id), sp = r.carried.includes(t.id); return <div key={t.id} className="tight"><TireCard t={t} cls={on ? 'on' : sp ? 'spare' : ''} onClick={() => act((s) => R.mountTire(s, t.id))}><span>{on ? 'On the car' : sp ? 'Spare' : 'In the van'}</span></TireCard>{!on && <button type="button" className="small" onClick={() => act((s) => R.carryTire(s, t.id))}>{sp ? 'Leave behind' : 'Carry as spare'}</button>}</div>; })}</div>
-      <div className="row sb"><span>{r.mounted.length} fitted, {r.carried.length} of 2 spares. {winter && r.mounted.some((id) => g.tires.find((t) => t.id === id)?.kind !== 'winter') && <b className="neg">Gravel tires on snow are dangerous.</b>}</span><span className="row"><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, 'used'))}>Buy used, {money(K.tire.used * 1.12)}</button><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, winter ? 'winter' : 'new'))}>Buy {winter ? 'winter' : 'new'}, {money((winter ? K.tire.winter : K.tire.new) * 1.12)}</button></span></div>
+      <div className="row sb"><span>{r.mounted.length} fitted, {r.carried.length} of 2 spares. {winter && r.mounted.some((id) => g.tires.find((t) => t.id === id)?.kind !== 'winter') && <b className="neg">Gravel tires on snow are dangerous.</b>}</span><span className="row"><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, 'used'))}>Buy used, {money(K.tire.used * 1.12)}</button><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, winter ? 'winter' : 'new'))}>Buy {winter ? 'winter' : `new ${brand(atRally(g)).name}`}, {money(tirePrice(g, winter ? 'winter' : 'new', atRally(g)) * 1.12)}</button></span></div>
+      {!winter && <small>{matched(g, r.mounted) ? `Four matching ${brand(matched(g, r.mounted)!.id).name} tires${matched(g, r.mounted)!.ok ? ', all with invoices' : ', but not all with a usable invoice'}.` : 'Mixed tires. No maker pays contingency on those.'}</small>}
       <h3>Plan for this loop</h3><AggroPick g={g} />
       <div><button type="button" className="go" disabled={r.mounted.length !== 4} onClick={() => act(R.startLoop)}>Leave for SS{st[0].n}</button></div>
     </Panel>
@@ -194,10 +207,10 @@ function Service({ g }: { g: GameState }) {
   );
 }
 function Finish({ g }: { g: GameState }) {
-  const r = g.rally!, c = car(g, R.entryOf(g).car)!, rows = R.standings(g, model(c).cls), pos = rows.findIndex((x) => x.you) + 1, e = R.entryOf(g), chk = estimate(g, e).check;
-  return <><StageCard g={g} /><Panel title={r.out ? { crashed: 'The rally ends here', broke: 'Out with a mechanical', retired: 'Retired', dns: 'You do not start', finished: '' }[r.out.result] : `You finished. P${pos} of ${rows.length} in class`}><p>{r.out ? `${r.out.why}. ${r.out.result === 'crashed' ? 'You are both all right. Winch the car onto the trailer and think about it on the drive.' : 'Strap it down. There will be others.'}` : `${R.clock(r.total + r.penalties)} on stage. The car rolls onto the trailer under its own power, which is the whole point.`}</p><p>{num(chk.miles)} miles home, {chk.hours.toFixed(0)} hours{chk.backTight ? <b className="neg">, through the night</b> : ''}. Back {fmtDay(e.back)}.</p><div><button type="button" className="go" onClick={() => { const rep = act(goHome); if (rep) go('dashboard', { report: rep.id }); }}>Drive home</button></div></Panel></>;
+  const r = g.rally!, rows = R.standings(g, weekendClass(g)), pos = rows.findIndex((x) => x.you) + 1, e = R.entryOf(g), chk = estimate(g, e).check;
+  return <><StageCard g={g} /><Panel title={r.out ? { crashed: 'The rally ends here', broke: 'Out with a mechanical', retired: 'Retired', dns: 'You do not start', dq: 'Excluded', finished: '' }[r.out.result] : `You finished. P${pos} of ${rows.length} in class`}><p>{r.out ? `${r.out.why}. ${r.out.result === 'crashed' ? 'You are both all right. Winch the car onto the trailer and think about it on the drive.' : 'Strap it down. There will be others.'}` : `${R.clock(r.total + r.penalties)} on stage. The car rolls onto the trailer under its own power, which is the whole point.`}</p><p>{num(chk.miles)} miles home, {chk.hours.toFixed(0)} hours{chk.backTight ? <b className="neg">, through the night</b> : ''}. Back {fmtDay(e.back)}.</p><div><button type="button" className="go" onClick={() => { const rep = act(goHome); if (rep) go('dashboard', { report: rep.id }); }}>Drive home</button></div></Panel></>;
 }
-export function resultText(r: EventReport) { return r.result === 'finished' ? `P${r.pos} of ${r.of}` : { crashed: 'Crashed', broke: 'Mechanical', retired: 'Retired', dns: 'Did not start', finished: '' }[r.result]; }
+export function resultText(r: EventReport) { return r.result === 'finished' ? `P${r.pos} of ${r.of}` : { crashed: 'Crashed', broke: 'Mechanical', retired: 'Retired', dns: 'Did not start', dq: 'Excluded', finished: '' }[r.result]; }
 export function Reports({ g }: { g: GameState }) {
   return g.reports.length ? <div className="scroll"><table><thead><tr><th>Event</th><th>Car</th><th>Class result</th><th className="r">Stage miles</th><th className="r">Cost</th><th className="r">PTO</th></tr></thead><tbody>{[...g.reports].reverse().map((r) => <tr key={r.id}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => set({ report: r.id })}>{r.name} {r.season}</button></td><td>{r.carName}</td><td className={r.result === 'finished' ? '' : 'neg'}>{resultText(r)}</td><td className="r">{num(r.miles)}</td><td className="r">{money(r.total)}</td><td className="r">{num(r.pto, r.pto % 1 ? 1 : 0)}</td></tr>)}</tbody></table></div> : <Empty>No rallies yet.</Empty>;
 }

@@ -1,12 +1,15 @@
 import { K } from '../data/constants';
 import { boss, car as getCar, dayRate, country, disposable, mail, post, refuse, uid } from './core';
-import { isWeekend, isWorkday, fmtDay, ymd, holidayOn } from './dates';
+import { isWeekend, isWorkday, fmtDay, ymd, holidayOn, yearOf } from './dates';
 import { checkDeals, gain, resolvePitch, runTraining, signDeal, SKILL_NAME } from './career';
 import { leaveDays, processInvites, tripWorkdays } from './people';
 import { deadlines, eventOf, processPto, ptoCost, withdraw } from './plan';
 import { beginRally, closeRally } from './rally';
 import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo } from './vehicles';
 import { dropRig, finishFavor, moodLender, rigValue } from './towing';
+import { mediaDay } from './media';
+import { ageCars, clean, finishFix } from './tech';
+import { fileClaim, tireDay } from './tires';
 import { lockUp, payday, resolveApply, takeJob } from './work';
 import { maybeLife } from './life';
 import { closeSeason } from './champ';
@@ -34,13 +37,14 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'prep' && c) { c.prep = 1; mail(g, 'Garage', 'Preparation finished', 'Every fastener marked, every line checked. Mechanical trouble is less likely at the next event.', 'good'); }
   if (t.kind === 'practice') { gain(g, 'notes', 0.9); gain(g, 'consistency', 0.3); mail(g, 'Practice', 'Evening session done', `${SKILL_NAME.notes} now ${g.skills.notes.toFixed(0)}.`); }
   if (t.kind === 'side') { const a = Math.round((110 + g.skills.mechanic * 1.3) / 5) * 5; post(g, 'Side work', a, 'Side job'); g.fatigue = clamp(g.fatigue + 4); }
+  if (t.kind === 'comply' && c) finishFix(g, c, t.ref!);
   if (t.kind === 'favor') finishFavor(g);
   if (t.kind === 'apply') resolveApply(g, t.ref!);
   if (t.kind === 'pitch') resolvePitch(g, t.ref!);
   if (t.kind === 'appearance') { const s = g.sponsors.find((x) => x.id === t.ref); if (s?.deal) { s.deal.shows++; g.rep = clamp(g.rep + 0.6); mail(g, s.name, 'Great Saturday', 'Kids loved the car. Thank you.', 'good'); } }
   if (t.kind === 'reshell' && c) {
     const s = c.comps.chassis; s.cond = s.known = Math.min(98, 86 + g.skills.mechanic * 0.1); s.err = 3; s.quality = 1; s.miles = 0;
-    c.twist = 0; c.totalled = false; c.hold = false; c.history.push({ day: g.day, text: 'Everything moved into a new caged shell. New logbook issued.' });
+    c.twist = 0; c.totalled = false; c.hold = false; clean(c, 'cage'); clean(c, 'firewall'); c.cert = yearOf(g.day); c.history.push({ day: g.day, text: 'Everything moved into a new caged shell. New logbook issued.' });
     post(g, 'Safety & license', -150, 'New logbook inspection', { car: c.id });
     mail(g, 'Garage', 'The new shell is done', `The ${model(c).short} lives again, and it is straight.`, 'good');
   }
@@ -71,6 +75,7 @@ function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1), fin = reps.filter((r) => r.result === 'finished');
   const best = fin.length ? fin.reduce((a, b) => (b.pos / b.of < a.pos / a.of ? b : a)) : null;
   g.seasons.push({ year: y - 1, cash: g.cash, events: reps.length, finishes: fin.length, spend: rallySpend(g, y - 1), miles: reps.reduce((s, r) => s + r.miles, 0), best: best ? `P${best.pos} of ${best.of}, ${best.name}` : '' });
+  ageCars(g);
   if (boss(g)) {
     g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
     mail(g, 'Your accountant', `Your ${y} numbers`, `The shop is on track for about $${g.job.takeHome.toLocaleString('en-US')} a month. Living costs rose about 2%. Please stop paying for brake pads from the business account.`, 'info');
@@ -116,6 +121,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   if (away) used = awayDay(g, away, g.day);
   else { work(g); g.fatigue = clamp(g.fatigue + EFFORT[g.effort].tired - (g.fatigue > 40 ? 0.9 : 0)); }
 
+  tireDay(g); mediaDay(g);
   for (const s of g.shop.filter((x) => x.done <= g.day)) {
     const c = getCar(g, s.car); g.shop = g.shop.filter((x) => x !== s);
     if (c) { finishRepair(g, c, s.comp, 'pro'); mail(g, 'Rally shop', 'Your car is ready', `${model(c).short}: the work is finished.`, 'good'); }
@@ -228,6 +234,7 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
     if (f.t === 'clients' && boss(g)) g.clients = clamp((g.clients ?? 0) + f.d, 0, 92);
     if (f.t === 'job') takeJob(g, f.job);
     if (f.t === 'tires') addTires(g, f.n, f.kind, 'used', f.tread, 0);
+    if (f.t === 'claim') fileClaim(g, f.pos, f.ahead);
     if (f.t === 'spare') g.spares[f.comp] += f.n;
     if (f.t === 'mail') mail(g, f.from, f.subject, f.body, f.tone);
     if (f.t === 'withdraw') { const e = g.entries.find((x) => x.id === f.entry); if (e?.status === 'entered') withdraw(g, e); }

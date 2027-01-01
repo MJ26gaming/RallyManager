@@ -17,10 +17,11 @@ export const K = {
   license: { ARA: 175, NRS: 110, CRC: 150 } as Record<string, number>,
   sundries: 60,
   shopRate: 105,
-  tire: { new: 215, used: 75, winter: 195, takeoffTread: [38, 68] as [number, number] },
+  tire: { used: 75, winter: 195, takeoffTread: [38, 68] as [number, number] },
   creditLimit: 8000,
   creditMonthly: 0.019,
   proInspection: 340,
+  certify: 140,
   standInCodriver: 400,
 };
 /** Rough cost-of-living and wage index by state or province. 1.0 is Missouri. */
