@@ -4,6 +4,7 @@ import type { GameState } from '../sim/types';
 import { count, Modal } from './bits';
 import { bringBack, earlier, exportGame, type SaveInfo } from './db';
 import { askPromise, copyDue, copyOf, noteCopy, promised } from './copies';
+import { installed, useStored } from './offline';
 import { closeGame, openGame, playHere, playing, toast } from './store';
 
 /** On the dashboard, every few rallies. */
@@ -76,6 +77,28 @@ export function HowSafe({ g }: { g: GameState }) {
         </>
       )}
     </p>
+  );
+}
+/** Under Save and menu. Somebody at a service park with no signal wants to know this before they leave home. */
+export function Offline() {
+  const ok = useStored();
+  return (
+    <details>
+      <summary>Playing without a connection</summary>
+      <div className="tight">
+        <p>
+          {ok
+            ? 'The game is stored on this device, so it opens with no signal. When there is a connection you get the newest version.'
+            : 'The game is not stored on this device yet. Leave it open for a moment with a connection. Some private windows do not allow it.'}
+        </p>
+        {!installed() && (
+          <p>
+            You can also install it from your browser's menu, as an app or on the home screen. On an iPhone or iPad the installed one can
+            start out with no saves, so export your career first and import it there.
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 /** The same career in two tabs. Only the newer one saves. */

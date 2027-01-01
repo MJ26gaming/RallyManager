@@ -1,5 +1,9 @@
 # What changed
 
+## v0.44
+
+It works without a connection. After one visit the game is stored on your device and opens with no signal, saves and all, and you can install it like an app. With a connection you always get the newest version. Save and menu says whether it is ready, which is worth a look before you leave for the woods.
+
 ## v0.43
 
 Looking after your save. If the same career is open in two tabs, only the newer one saves, and the older one says so instead of quietly putting you back a week. Every five rallies the dashboard suggests saving a copy to your computer. Save and menu says whether the browser has promised to keep your save, and can ask it to. If a screen breaks or a save will not open, you can export it or go back to how the career was last time you sat down.

@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.43**: looking after your save. If the same career is open in two tabs, only the newer one saves, and the older one says so instead of quietly putting you back a week. Every five rallies the dashboard suggests saving a copy to your computer. Save and menu says whether the browser has promised to keep your save, and can ask it to. If a screen breaks or a save will not open, you can export it or go back to how the career was last time you sat down. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.44**: it works without a connection. After one visit the game is stored on your device and opens with no signal, saves and all, and you can install it like an app. With a connection you always get the newest version. Save and menu says whether it is ready, which is worth a look before you leave for the woods. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

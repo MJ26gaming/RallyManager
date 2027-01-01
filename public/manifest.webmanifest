@@ -1,0 +1,16 @@
+{
+  "name": "Privateer",
+  "short_name": "Privateer",
+  "description": "Run an amateur stage rally team, and try to be at work on Monday.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1c2b24",
+  "theme_color": "#1c2b24",
+  "icons": [
+    { "src": "./icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "./icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "./icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "./icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}
