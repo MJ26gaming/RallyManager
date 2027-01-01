@@ -2,6 +2,7 @@ import { stamp } from './labels';
 import { STEPS } from '../data/builds';
 import { CAR_BY_ID } from '../data/cars';
 import type { Scenario } from '../data/scenarios';
+import { contested } from './champ';
 import { mail } from './core';
 import { yearOf } from './dates';
 import { signDeal } from './career';
@@ -36,7 +37,7 @@ export function checkGoal(g: GameState) {
   const q = g.goal; if (!q || q.done !== null) return;
   const fin = g.reports.filter((r) => r.result === 'finished'), by: Record<number, number> = {};
   for (const r of fin) by[r.season] = (by[r.season] ?? 0) + 1;
-  const ok = q.id === 'finish' ? fin.length > 0 : q.id === 'three' ? Object.values(by).some((n) => n >= 3) : q.id === 'revive' ? fin.some((r) => r.carName.includes('WRX')) : q.id === 'own' ? g.milestones.homebuilt !== undefined : g.titles.some((t) => t.top[0].you && t.cat !== 'overall' && t.champ !== 'ara-nat' && t.champ !== 'crc');
+  const ok = q.id === 'finish' ? fin.length > 0 : q.id === 'three' ? Object.values(by).some((n) => n >= 3) : q.id === 'revive' ? fin.some((r) => r.carName.includes('WRX')) : q.id === 'own' ? g.milestones.homebuilt !== undefined : g.titles.some((t) => t.top[0].you && contested(t) && t.cat !== 'overall' && t.champ !== 'ara-nat' && t.champ !== 'crc');
   if (!ok) return;
   q.done = g.day; g.rep = clamp(g.rep + 3); g.milestones.goal ??= g.day;
   mail(g, 'You', 'You did it', `${q.text}. That was the whole plan. ${g.cars.length ? `The ${carName(g.cars[0])} does not seem to think it is over.` : 'Now what?'}`, 'good');

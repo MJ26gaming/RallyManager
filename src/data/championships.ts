@@ -12,9 +12,9 @@ export interface Champ { id: ChampId; name: string; short: string; cats: Cat[]; 
 const CLASSES: Cat[] = ['overall', 'L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'];
 const reg = (r: string) => `Best five ${r} rounds count. Your single best round from another SRU region can be one of them. A win pays 17 points at national weekends and 12 at regional ones. Scoring in two national rounds in different regions rules you out.`;
 export const CHAMPS: Champ[] = [
-  { id: 'ara-west', name: 'SRU West Regional Championship', short: 'SRU West', cats: CLASSES, best: 5, est: false, rules: reg('West') },
-  { id: 'ara-central', name: 'SRU Central Regional Championship', short: 'SRU Central', cats: CLASSES, best: 5, est: false, rules: reg('Central') },
-  { id: 'ara-east', name: 'SRU East Regional Championship', short: 'SRU East', cats: CLASSES, best: 5, est: false, rules: reg('East') },
+  { id: 'ara-west', name: 'SRU West Regional Championship', short: 'SRU West', cats: [...CLASSES, 'RC2'], best: 5, est: false, rules: reg('West') },
+  { id: 'ara-central', name: 'SRU Central Regional Championship', short: 'SRU Central', cats: [...CLASSES, 'RC2'], best: 5, est: false, rules: reg('Central') },
+  { id: 'ara-east', name: 'SRU East Regional Championship', short: 'SRU East', cats: [...CLASSES, 'RC2'], best: 5, est: false, rules: reg('East') },
   { id: 'ara-nat', name: 'SRU National Championship', short: 'SRU National', cats: [...CLASSES, 'RC2'], best: 6, est: false, rules: 'National entries only. Best six rounds count and a win pays 22 points. Power stage points and the minimum spread of regions are left out of the game.' },
   { id: 'crc', name: 'True North Rally Championship', short: 'TNR National', cats: ['overall', '2wd'], best: 6, est: false, rules: 'National entries only. Best six rounds count, three at most from one side of the country. A win pays 20 points, plus one for starting and one for finishing. A champion needs three starts.' },
   { id: 'wcrc', name: 'TNR West regional table', short: 'TNR West', cats: ['overall', '2wd'], best: 6, est: true, rules: 'Regional entries. Scored like the national series, which is an estimate.' },

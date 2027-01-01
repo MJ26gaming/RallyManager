@@ -92,7 +92,7 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | Chicanes: 15 seconds for each element moved. Virtual chicanes ask for 25 mph, and cost 10 seconds, or 1 minute at 10 mph or more over | RCR 1.3.2 and 6.2 |
 | 15 mph in the service park, 2 minutes for speeding there | RCR 5.7 and 6.2 |
 | Towed on a transit: 10 minutes, or nothing behind another competitor | RCR 6.2 and 6.7.2 |
-| RC2, a class for Rally2 cars | RTR 4.7. In the game it has a table in the national championship only |
+| RC2, a class for Rally2 cars | RTR 4.7, and Table A for both national and regional events |
 | Rally3 cars run in Limited 4WD | RTR 4.4.35 |
 | Rally2 cars need a novice restrictor and Rally3 cars do not | RTR 3.7.1. Rally3 engines are under 1600cc, and R5 cars are named as an exception |
 | What Rally3 and Rally2 cars cost new | A 2026 Clio Rally3 is 134,490 euros in the [maker's brochure](https://www.cliorally.com/IMG/pdf/brochure_new_clio_rally_2026_en-2.pdf), and new Rally2 cars start at 231,000 to about 274,000 euros before options, all before tax ([Go to the Grid](https://www.gotothegrid.com/en/blog/rally2-the-modern-rallying-success-story)). The game adds options, shipping, import and a first set of spares, as an estimate |

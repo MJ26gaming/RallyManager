@@ -4,6 +4,8 @@ import { RENTALS } from '../src/data/rentals';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
 import { addPlan, needsRestrictor } from '../src/sim/plan';
 import { bookRental, rentalBlock, returnRental } from '../src/sim/rental';
+import { pointsFor } from '../src/data/championships';
+import { closeSeason, pointsEarned } from '../src/sim/champ';
 import { eventIn } from '../src/sim/editions';
 import { buyCar, makeCar, refreshMarket } from '../src/sim/vehicles';
 import { askBlock, askIn, askOdds, doorDay, newPrice, open, orderNew, vouchers } from '../src/sim/works';
@@ -28,4 +30,10 @@ describe('Rally3 and Rally2 cars', () => {
     const e = addPlan(g, 'acre', 2027, 'national'); bookRental(g, e, 'rally2'); const who = e.rental!.who; returnRental(g, e); expect(vouchers(g, 'rally2')[0].name).toBe(who); expect(vouchers(g, 'rally3')[0].name).toBe(who);
   });
   it('follow the novice restrictor rule', () => { const g = start('nov'), ev = eventIn(g, 'acre', 2027); expect(needsRestrictor(g, makeCar(g, CAR_BY_ID.rally3, 90), ev)).toBe(false); expect(needsRestrictor(g, makeCar(g, CAR_BY_ID.rally2, 90), ev)).toBe(true); expect(needsRestrictor(g, makeCar(g, CAR_BY_ID.wrx, 90), ev)).toBe(true); });
+  it('score in their own class at regional events too', () => { const g = start('rc'), ev = eventIn(g, 'acre', 2027); g.rounds = [{ event: 'acre', season: 2027, level: 'regional', rows: [['you', 'RC2', false]] } as never]; const t = pointsEarned(g, { event: 'acre', level: 'regional', season: 2027 }, g.rounds[0]); expect(t.find((x) => x.cat === 'RC2')?.pts).toBe(pointsFor(ev, 'regional', 1)); });
+  it('do not make you much of a champion if nobody else turned up', () => {
+    const close = (rows: unknown[]) => { const g = start('solo'); g.rep = 30; g.rounds = [{ event: 'acre', season: 2027, level: 'regional', rows } as never]; closeSeason(g, 2027); return g; };
+    const solo = close([['you', 'RC2', false]]); expect(solo.milestones.title).toBeUndefined(); expect(solo.rep).toBe(30); expect(solo.mail[0].subject).toMatch(/technically/);
+    const g0 = start('solo'), other = g0.rivals[0].id, real = close([['you', 'RC2', false], [other, 'RC2', false]]); expect(real.milestones.title).toBeDefined(); expect(real.rep).toBeGreaterThan(30);
+  });
 });
