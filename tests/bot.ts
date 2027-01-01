@@ -45,7 +45,7 @@ export function playRally(g: GameState, e: Entry, aggro: Aggro) {
     const p = r().phase;
     if (p === 'loop') { if (!attempt(() => (R.startLoop(g), true))) { R.buyAtEvent(g, 'used'); R.presetTires(g, 'best'); } }
     else if (p === 'stage') R.runStage(g, aggro);
-    else if (p === 'snag') R.resolveSnag(g, r().snag!.kind === 'puncture' ? 'press' : r().snag!.kind === 'stuck' ? 'fix' : 'nurse');
+    else if (p === 'snag') R.resolveSnag(g, r().snag!.kind === 'puncture' ? 'press' : r().snag!.kind === 'stuck' ? 'fix' : r().snag!.kind === 'transit' ? 'tow' : 'nurse');
     else if (p === 'service') { R.autoAssign(g); R.doService(g); }
   }
   return goHome(g);

@@ -123,7 +123,11 @@ export function teardown(g: GameState, e: Entry, c: Car, pos: number): string | 
   const bad = illegal(c, weekendClass(g)); if (!bad.length) return null;
   const s = strictness(g, e), base = s > 0.9 ? 0.2 : s > 0.65 ? 0.08 : 0.025;
   if (!chance(g, Math.min(0.8, base * (pos <= 3 ? 2.3 : 1) * (1 + 0.4 * (bad.length - 1))))) return null;
-  const f = bad[0], meant = f.known, name = FAULT[f.id].name.toLowerCase(), hit = (s > 0.9 ? 12 : s > 0.65 ? 7 : 3) * (meant ? 1 : 0.4);
+  return expel(g, e, c, bad, 'Post-event inspection found this');
+}
+/** Excluded, with everything that follows from it. Returns the reason for the results sheet. */
+export function expel(g: GameState, e: Entry, c: Car, bad: ReturnType<typeof illegal>, how: string): string {
+  const s = strictness(g, e), f = bad[0], meant = f.known, name = FAULT[f.id].name.toLowerCase(), hit = (s > 0.9 ? 12 : s > 0.65 ? 7 : 3) * (meant ? 1 : 0.4);
   f.known = true; f.due = true; g.rep = clamp(g.rep - hit);
   let more = '';
   if (meant) {
@@ -131,6 +135,6 @@ export function teardown(g: GameState, e: Entry, c: Car, pos: number): string | 
     if (s > 0.65) { const fine = Math.round(e.fee * (s > 0.9 ? 1 : 0.4)); post(g, 'Safety & license', -fine, 'Fine from the stewards', { entry: e.id }); more += ` The stewards fined you $${fine}.`; }
     if (n > 1 && eventOf(g, e).series === 'ARA') { const y = yearOf(g.day); g.suspended = dayFrom(n > 2 ? y + 2 : y, 11, 31); more += n > 2 ? ' Your SRU license is revoked. They will hear an appeal in two years.' : ' Your SRU license is suspended for the rest of the season.'; }
   } else more = ' You told them it came with the car. They wrote that down, and believed about half of it.';
-  mail(g, 'Stewards', 'Excluded from the results', `Post-event inspection found this: ${name}. Your result is removed.${more}${s < 0.65 ? ' At an event this size, people mostly just stopped saying hello.' : ''}`, 'bad');
+  mail(g, 'Stewards', 'Excluded from the results', `${how}: ${name}. Your result is removed.${more}${s < 0.65 ? ' At an event this size, people mostly just stopped saying hello.' : ''}`, 'bad');
   return `Excluded after the finish, ${name}`;
 }

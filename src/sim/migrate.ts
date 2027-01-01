@@ -1,4 +1,4 @@
-import { WORKS } from '../data/entries';
+import { RALLY2, WORKS } from '../data/entries';
 import { EVENTS } from '../data/events';
 import { eventDates, yearOf } from './dates';
 import { carFor, record, simulateRound } from './rivals';
@@ -14,7 +14,7 @@ export function migrate(g: GameState): GameState | null {
   // Plans already made keep the events they were made for.
   if (g.tow) g.tow.since ??= g.day;
   g.vary ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season)) + 1;
-  if (g.version === SAVE_VERSION) { splitClasses(g); g.passport = g.passport === undefined ? 0 : g.passport; if (!g.finds) refreshFinds(g); return g; }
+  if (g.version === SAVE_VERSION) { splitClasses(g); ownRc2(g); g.passport = g.passport === undefined ? 0 : g.passport; if (!g.finds) refreshFinds(g); return g; }
   if (g.version !== 1) return null;
   const h = { rng: hash(`${g.seed}|v2`) }, season = yearOf(g.day);
   g.rounds = []; g.titles = []; g.scenario = 'custom'; g.goal = null;
@@ -33,7 +33,7 @@ export function migrate(g: GameState): GameState | null {
     record(g, round);
   }
   g.version = SAVE_VERSION; g.passport ??= 0;
-  splitClasses(g); refreshFinds(g);
+  splitClasses(g); ownRc2(g); refreshFinds(g);
   return g;
 }
 /** Saves from before Limited 4WD existed had every turbo car in Open 4WD. Nobody's results change, only the class they count in. */
@@ -50,4 +50,11 @@ function splitClasses(g: GameState) {
     for (const row of round.rows) if (row[1] === 'O4WD' && (row[0] === YOU ? mine?.cls === 'L4WD' : moved.has(row[0]))) row[1] = 'L4WD';
   }
   g.limited = true;
+}
+/** Rally2 cars used to be counted in Open 4WD. */
+function ownRc2(g: GameState) {
+  const ids = new Set(g.rivals.filter((r) => r.car === RALLY2 && r.cls !== 'RC2').map((r) => r.id)); if (!ids.size) return;
+  for (const r of g.rivals) if (ids.has(r.id)) r.cls = 'RC2';
+  for (const x of g.rally?.field ?? []) if (ids.has(x.id)) x.cls = 'RC2';
+  for (const round of g.rounds) for (const row of round.rows) if (ids.has(row[0])) row[1] = 'RC2';
 }

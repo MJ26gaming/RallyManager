@@ -86,6 +86,13 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | New harnesses after a severe crash | RTR 2.3.4.f |
 | Helmets have to meet a listed standard, and failed ones are kept until after the event | RTR 1.1.1 and 1.1.2. The years in the game are estimates |
 | A head restraint label under five years old | RTR 1.2.1, for devices certified to SFI 38.1 |
+| Protest fees of $100 at regionals and $250 at nationals, returned only if the protest is upheld, and worse for protests in bad faith | ARA General Competition Rules (GCR), 2027 edition, 9.2, 9.9 and 9.11. The game uses them for all three series, settles everything the same evening, lets only finishers protest, and leaves out appeals |
+| An inquiry about a time is free and comes before a protest | GCR 9.2.a |
+| False starts: 10 seconds, then 1 minute, then 3 minutes | RCR 6.2 |
+| Chicanes: 15 seconds for each element moved. Virtual chicanes ask for 25 mph, and cost 10 seconds, or 1 minute at 10 mph or more over | RCR 1.3.2 and 6.2 |
+| 15 mph in the service park, 2 minutes for speeding there | RCR 5.7 and 6.2 |
+| Towed on a transit: 10 minutes, or nothing behind another competitor | RCR 6.2 and 6.7.2 |
+| RC2, a class for Rally2 cars | RTR 4.7. In the game it has a table in the national championship only |
 | One minute for checking in a minute early, and the table of penalties for speeding on transits | ARA Rally Competition Rules (RCR), 2027 edition, 6.2 |
 | Cheating: exclusion, then suspension for the season, then a revoked license | RCR 6.5.1. The rules revoke it for good; the game allows an appeal after two years. Fines stop at the entry fee, RCR 6.8 |
 | A tarp under the car at service | [Ridge Rally service packet, 2025](https://app-cdn.sportity.com/8fbb7d84-75db-4d41-93c3-7bf5567756f0/17e429be-d056-4394-b998-f001ab71be72_2025%20Ridge%20Rally%20Service%20Packet%203.0.pdf) |

@@ -25,9 +25,9 @@ export const COMP: Record<CompKey, CompInfo> = {
   chassis: { name: 'Chassis', hours: 26, wear: 3.5, hazard: 0.004, spare: 'Ratchet straps, tape, sheet steel', low: 'Visible cracking near a strut tower', worn: 'Seam sealer is splitting at one mount' },
 };
 
-export type ClassKey = 'L2WD' | 'O2WD' | 'NA4WD' | 'L4WD' | 'O4WD';
+export type ClassKey = 'L2WD' | 'O2WD' | 'NA4WD' | 'L4WD' | 'O4WD' | 'RC2';
 export const CLASS_NAME: Record<ClassKey, string> = {
-  L2WD: 'Limited 2WD', O2WD: 'Open 2WD', NA4WD: 'Naturally Aspirated 4WD', L4WD: 'Limited 4WD', O4WD: 'Open 4WD',
+  L2WD: 'Limited 2WD', O2WD: 'Open 2WD', NA4WD: 'Naturally Aspirated 4WD', L4WD: 'Limited 4WD', O4WD: 'Open 4WD', RC2: 'RC2',
 };
 
 export interface CarModel {

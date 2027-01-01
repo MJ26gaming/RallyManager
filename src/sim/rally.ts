@@ -2,6 +2,7 @@ import { rentalPlan } from '../data/rentals';
 import { strain } from './cargo';
 import { gearCheck } from './gear';
 import { transitTrouble } from './transit';
+import { chicane, closeBoard, dirty, EDGE, jumpStart, lookedAt, openBoard, parkSpeeding } from './protest';
 import { addRust } from './parts';
 import { crunch, hanging, SIDE, starved } from './body';
 import { neighbor, nextDoor } from './pit';
@@ -97,12 +98,14 @@ function stageList(g: GameState, e: Entry): Stage[] {
     const mph = ev.speed * range(g, 0.93, 1.07) * (s.surface === 'tarmac' ? 1.12 : 1);
     s.base = (s.miles / mph) * 3600;
   });
+  // The quickest roads get something to slow you down. Repeats of a stage share it.
+  for (const nm of names) { const h = { rng: hash(`${g.seed}|slow|${e.id}|${nm}`) }; if (surfOf[nm] !== 'snow' && chance(h, clamp((ev.speed - 49) * 0.02, 0, 0.22))) { const kind = chance(h, 0.4) ? 'virtual' : 'blocks'; for (const s of out) if (s.name.slice(0, s.name.lastIndexOf(' ')) === nm) s.chicane = kind; } }
   if (hasNight(e)) out.forEach((s) => { s.night = s.loop === loops - 1; });
   return out;
 }
 function buildField(g: GameState, e: Entry): Racer[] {
   const ev = eventOf(g, e), surf = mainGround(ev);
-  return fieldFor(g, g, ev, e.level, e.season).map((r) => ({ id: r.id, name: r.name, car: r.car, cls: r.cls, total: 0, out: false, pace: rivalPace(g, r, surf), reliab: r.reliab, skill: r.skill, times: [] }));
+  return fieldFor(g, g, ev, e.level, e.season).map((r) => ({ id: r.id, name: r.name, car: r.car, cls: r.cls, total: 0, out: false, pace: rivalPace(g, r, surf) - (dirty(g, r, e.season) ? EDGE : 0), reliab: r.reliab, skill: r.skill, times: [] }));
 }
 export function beginRally(g: GameState, e: Entry) {
   const bad = startProblems(g, e);
@@ -381,6 +384,7 @@ export function runStage(g: GameState, aggro: Aggro) {
   const wobble = norm(g) * (1.5 - g.skills.consistency / 110);
   let time = st.base * (1 + (pct + wobble) / 100) * (w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1) * (st.night ? (c.lights ? 1.01 : 1.035) : 1);
   let crash = 0;
+  for (const t of [jumpStart(g, st.n), st.chicane && chicane(g, st.chicane, st.n)]) if (t) lines.push(t);
 
   // Wear on the car and tires.
   const symp = 1.12 - g.skills.sympathy / 420;
@@ -487,28 +491,57 @@ function settleStage(g: GameState, time: number | null, lines: string[], aggro: 
 }
 export function standings(g: GameState, cls?: ClassKey) {
   const r = g.rally!, c = rcar(g), mine = model(c);
-  const rows = r.field.filter((x) => !cls || x.cls === cls).map((x) => ({ name: x.name, car: x.car, cls: x.cls, time: x.out ? null : x.total, you: false }));
-  rows.push({ name: g.driver, car: mine.short, cls: weekendClass(g), time: r.out ? null : r.total + r.penalties, you: true });
+  const rows = r.field.filter((x) => !cls || x.cls === cls).map((x) => ({ name: x.name, car: x.car, cls: x.cls, time: x.out ? null : x.total, you: false, dq: !!x.dq, id: x.id }));
+  rows.push({ name: g.driver, car: mine.short, cls: weekendClass(g), time: r.out ? null : r.total + r.penalties, you: true, dq: r.out?.result === 'dq', id: 'you' });
   return rows.sort((a, b) => (a.time ?? 1e9) - (b.time ?? 1e9));
 }
 function advance(g: GameState) {
   const r = g.rally!, was = r.stages[r.next].loop;
   r.next++;
   if (r.next >= r.stages.length) { finishOut(g, 'finished', ''); return; }
-  const slip = transitTrouble(g); if (slip) { r.penalties += slip.s; say(r, `Transit to SS${r.stages[r.next].n}`, slip.t, 'bad'); }
+  if (r.stages[r.next].loop !== was && stall(g)) return;
+  onward(g);
+}
+/** Everything between one stage and the next, once the car is moving. */
+function onward(g: GameState) {
+  const r = g.rally!, was = r.stages[r.next - 1].loop, slip = transitTrouble(g); if (slip) { r.penalties += slip.s; say(r, `Transit to SS${r.stages[r.next].n}`, slip.t, 'bad'); }
   comeback(g, r.next);
   if (r.stages[r.next].loop !== was) openService(g, was); else r.phase = 'stage';
 }
 
 /* ---------- Trouble on the road ---------- */
-export interface SnagChoice { id: 'nurse' | 'fix' | 'retire' | 'press'; label: string; note: string }
+export interface SnagChoice { id: 'nurse' | 'fix' | 'retire' | 'press' | 'beg' | 'tow'; label: string; note: string }
 export function snagChoices(g: GameState): SnagChoice[] {
   const r = g.rally!, s = r.snag!;
   if (s.kind === 'puncture') return [{ id: 'press', label: 'Carry on and beg a tire', note: 'Buy one from another team, 1 minute penalty' }, { id: 'retire', label: 'Retire', note: 'Go home with the car in one piece' }];
+  if (s.kind === 'transit') return [
+    ...(s.tried?.includes('fix') ? [] : [{ id: 'fix' as const, label: 'Fix it at the roadside', note: `${Math.round(fixOdds(g) * 100)}% chance. You have ten minutes in hand, then 10 seconds a minute` }]),
+    ...(s.tried?.includes('beg') ? [] : [{ id: 'beg' as const, label: 'Wave down another competitor', note: `About ${Math.round(strapOdds(g) * 100)}% will stop with a strap. Towed by a competitor, no penalty` }]),
+    { id: 'tow', label: 'Get towed in by anybody else', note: '10 minutes of penalties, and you are still in the rally' },
+    { id: 'retire', label: 'Retire', note: 'Wait for the trailer' }];
   const p = Math.round(fixOdds(g) * 100), have = (r.spares[s.comp!] ?? 0) > 0;
   const fix: SnagChoice = { id: 'fix', label: 'Stop and fix it', note: `${p}% chance, 4 to 14 minutes lost${have ? ', but your spares are at service' : ''}` };
   if (s.kind === 'stuck') return [fix, { id: 'retire', label: 'Call sweep', note: 'Retire from the rally' }];
   return [{ id: 'nurse', label: 'Nurse it to service', note: 'Slower, and three times as likely to break' }, fix, { id: 'retire', label: 'Retire', note: 'Save what is left of it' }];
+}
+/** A limping car may not make it back to service. */
+const STALL = 0.11;
+function stall(g: GameState): boolean {
+  const r = g.rally!, h = { rng: hash(`${g.seed}|stall|${r.entry}|${r.next}`) }, bad = COMPS.filter((k) => r.limp[k]); if (!bad.length || !chance(h, 1 - (1 - STALL) ** bad.length)) return false;
+  r.snag = { kind: 'transit', comp: pick(h, bad), stage: r.stages[r.next - 1].n, text: pick(h, ['It quit at a stop sign, four miles short of service, in front of a church that was letting out.', 'It coasted to a stop in a gas station. You did not plan that, but you will take credit for it.', 'It died on the transit, half in a driveway. The owner came out to see, and then went back for a chair.']) };
+  r.phase = 'snag'; return true;
+}
+export const strapOdds = (g: GameState) => clamp(0.3 + g.rep / 220 + ((nextDoor(g)?.rival.pal ?? 0) >= 12 ? 0.2 : 0), 0.1, 0.85);
+function resolveStall(g: GameState, id: SnagChoice['id']) {
+  const r = g.rally!, s = r.snag!, c = rcar(g), on = `Transit after SS${s.stage}`, late = (m: number) => { const x = Math.max(0, m - 10); r.penalties += x * 10; r.lateMin = (r.lateMin ?? 0) + x; return x ? ` ${x} minute${x > 1 ? 's' : ''} late.` : ' You still checked in on your minute.'; };
+  if (id === 'fix' || id === 'beg') {
+    if (s.tried?.includes(id)) refuse('You already tried that.');
+    const ok = chance(g, id === 'fix' ? fixOdds(g) : strapOdds(g)), m = int(g, id === 'fix' ? 6 : 3, id === 'fix' ? 20 : 9);
+    if (!ok) { (s.tried ??= []).push(id); r.penalties += id === 'fix' ? 60 : 0; r.lateMin = (r.lateMin ?? 0) + (id === 'fix' ? 6 : 0); s.text = id === 'fix' ? 'No good. That took the ten minutes you had in hand, and six more.' : 'Three cars went by. They all waved.'; say(r, on, s.text, 'bad'); return; }
+    if (id === 'fix') { delete r.limp[s.comp!]; c.comps[s.comp!].cond = Math.max(c.comps[s.comp!].cond, 32); say(r, on, `Running again, by the side of the road.${late(m)}`, 'good'); }
+    else say(r, on, `Another crew stopped, had a strap on you in a minute, and towed you to service.${late(m)}`, 'good');
+  } else { r.penalties += 600; say(r, on, 'Towed to service by somebody who is not in the rally. Ten minutes of penalties, but the car is on stands and you are still classified.', 'bad'); }
+  r.snag = null; delete r.broke; onward(g);
 }
 export function fixOdds(g: GameState) {
   const r = g.rally!, s = r.snag!;
@@ -518,7 +551,8 @@ export function fixOdds(g: GameState) {
 export function resolveSnag(g: GameState, id: SnagChoice['id']) {
   const r = g.rally!, s = r.snag!, c = rcar(g), res = r.results[r.results.length - 1];
   if (s.comp) r.broke = s.comp; // Forgotten again below if you get going.
-  if (id === 'retire') { r.snag = null; finishOut(g, s.kind === 'stuck' ? 'broke' : 'retired', s.comp ? `${COMP[s.comp].name} on SS${s.stage}` : `Out of tires on SS${s.stage}`); return; }
+  if (s.kind === 'transit' && id !== 'retire') return resolveStall(g, id);
+  if (id === 'retire') { r.snag = null; finishOut(g, s.kind === 'stuck' || s.kind === 'transit' ? 'broke' : 'retired', s.comp ? `${COMP[s.comp].name} on SS${s.stage}` : `Out of tires on SS${s.stage}`); return; }
   if (id === 'press') {
     addTires(g, 1, eventOf(g, entryOf(g)).surface.snow > 0.5 ? 'winter' : 'gravel', 'used', int(g, 30, 55), 90);
     post(g, 'Tires', -90, 'Used tire from another team', { entry: r.entry });
@@ -684,6 +718,7 @@ export function doService(g: GameState) {
     latest = Math.max(latest, t0);
   }
   if (latest > s.minutes + 0.5) { const m = Math.ceil(latest - s.minutes); r.penalties += m * 10; say(r, `Service ${s.idx + 1}`, `Left ${m} minute${m > 1 ? 's' : ''} late, ${m * 10} seconds of penalties.`, 'bad'); r.lateMin = (r.lateMin ?? 0) + m; }
+  if (parkSpeeding(g, s.idx, latest > s.minutes + 0.5)) { r.penalties += 120; say(r, `Service ${s.idx + 1}`, 'The limit in the service park is 15 mph. You were doing 22, past the one marshal with a radar gun. Two minutes.', 'bad'); }
   if (done.length) say(r, `Service ${s.idx + 1}`, `${done.join('. ')}.`, 'good');
   if (missed.length) say(r, `Service ${s.idx + 1}`, `${missed.join('. ')}.`, 'bad');
   if ((r.lateMin ?? 0) > MAX_LATE) { finishOut(g, 'retired', `Over the ${MAX_LATE} minute lateness limit`); return; }
@@ -765,12 +800,12 @@ export function rejoin(g: GameState) {
 }
 
 /* ---------- The end ---------- */
-function finishOut(g: GameState, result: EventReport['result'], why: string) { const r = g.rally!; r.out = result === 'finished' ? null : { result, why }; r.snag = null; r.svc = null; r.phase = 'finish'; }
+function finishOut(g: GameState, result: EventReport['result'], why: string) { const r = g.rally!; r.out = result === 'finished' ? null : { result, why }; r.snag = null; r.svc = null; r.phase = 'finish'; if (!r.out) openBoard(g); }
 
 export function buildReport(g: GameState): EventReport {
   const r = g.rally!, e = entryOf(g), ev = eventOf(g, e), c = rcar(g), rt = route(ev, e.level), ref = { entry: e.id };
-  const k = weekendClass(g);
-  if (!r.out) { const why = teardown(g, e, c, standings(g, k).findIndex((x) => x.you) + 1); if (why) r.out = { result: 'dq', why }; }
+  const k = weekendClass(g), notices = closeBoard(g);
+  if (!r.out && !lookedAt(g)) { const why = teardown(g, e, c, standings(g, k).findIndex((x) => x.you) + 1); if (why) r.out = { result: 'dq', why }; }
   const result: EventReport['result'] = r.out?.result ?? 'finished';
   const cls = standings(g, k), all = standings(g), pos = cls.findIndex((x) => x.you) + 1, overall = all.findIndex((x) => x.you) + 1;
   const doneMiles = r.results.filter((x) => x.time !== null && x.note !== 'given').reduce((s, x) => s + r.stages[x.n - 1].miles, 0);
@@ -809,7 +844,7 @@ export function buildReport(g: GameState): EventReport {
     result, why: r.out?.why ?? '', pos: result === 'finished' ? pos : 0, of: cls.length, overall: result === 'finished' ? overall : 0, overallOf: all.length, time: r.total + r.penalties, penalties: r.penalties,
     miles: Math.round(doneMiles * 10) / 10, milesTotal: rt.miles, stagesDone: r.results.filter((x) => x.time !== null && x.note !== 'given').length, stagesTotal: r.stages.length,
     costs: Object.entries(costs).filter((x) => x[1] !== 0).map(([cat, amt]) => ({ cat, amt })), total: 0, before: r.before, after: Object.fromEntries(COMPS.map((k) => [k, Math.round(c.comps[k].known)])) as EventReport['after'],
-    skills, rep: Math.round(rep * 10) / 10, award, log: r.results.map((x) => `SS${x.n}: ${x.lines.join(' ')}`), pto: 0, standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
+    skills, rep: Math.round(rep * 10) / 10, award, log: [...r.results.map((x) => `SS${x.n}: ${x.lines.join(' ')}`), ...notices], pto: 0, standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
   };
   c.history.push({ day: g.day, text: result === 'finished' ? `Finished ${ev.name}, P${pos} of ${cls.length} in ${CLASS_NAME[k]}.` : `${ev.name}: ${r.out!.why}.` });
   return rep_;

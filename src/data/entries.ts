@@ -16,12 +16,14 @@ export const CLASS_W: [ClassKey, number][] = [['L2WD', 0.2], ['O2WD', 0.25], ['N
 
 /** [car, entries counted, model whose pace it runs at, parts family] */
 export type FieldCar = [string, number, string, Kin | null];
-export const FIELD: Record<ClassKey, FieldCar[]> = {
+/** Rally2 cars come out of the Open 4WD draw, then run in a class of their own. */
+export const RALLY2 = 'Rally2 car';
+export const ownClass = (car: string, cls: ClassKey): ClassKey => (car === RALLY2 ? 'RC2' : cls);
+export const FIELD: Record<Exclude<ClassKey, 'RC2'>, FieldCar[]> = {
   L2WD: [['Fiesta', 47, 'fiesta', 'fiesta'], ['Corolla', 20, 'focus', null], ['BRZ', 18, 'civic', null], ['BMW 323i', 16, 'volvo', 'e36'], ['Focus ZX3', 9, 'focus', 'focus'], ['Golf', 8, 'golf3', 'vw'], ['Integra', 1, 'integra', 'honda'], ['Mazda2', 1, 'mazda2', 'mazda'], ['Civic', 7, 'civic', 'honda'], ['Jetta 8V', 3, 'jetta', 'vw'], ['Volvo 240', 3, 'volvo', 'volvo'], ['Porsche 944', 2, 'volvo', null], ['Sonic', 3, 'focus', null], ['240SX', 2, 's240', 'nissan'], ['Camaro', 1, 'mustang', 'gm'], ['Neon', 1, 'neon', 'mopar'], ['Metro', 1, 'metro', 'metro'], ['Crown Vic', 1, 'crownvic', 'ford']],
   O2WD: [['Rally4', 28, 'rally4', 'rally4'], ['E36', 18, 'e36', 'e36'], ['E30', 13, 'e30', 'e30'], ['Celica', 15, 'celica', 'toyota'], ['Golf GTI', 9, 'e30', 'vw'], ['RX-7', 9, 'e36', null], ['Mini Cooper', 8, 'e30', null], ['Escort', 8, 'volvo', null], ['Fiesta ST', 7, 'e36', 'fiesta'], ['Jetta VR6', 7, 'e36', 'vw'], ['Civic Si', 7, 'e30', 'honda'], ['Volvo 240', 6, 'volvo', 'volvo'], ['Porsche 911', 3, 'e36', null], ['Mustang', 4, 'mustang', 'ford'], ['Shadow', 2, 'neon', 'mopar'], ['Neon SRT4', 2, 'e30', 'mopar'], ['Volvo 940', 2, 'v940', 'volvo'], ['Colorado', 1, 'colorado', 'gm']],
   NA4WD: [['Impreza NA', 94, 'impreza', 'subaru'], ['Legacy', 6, 'impreza', 'subaru'], ['Galant', 3, 'impreza', null], ['Outback', 1, 'outback', 'subaru'], ['Audi 80', 2, 'impreza', null]],
   L4WD: [['WRX', 70, 'wrx', 'subaru'], ['STI', 31, 'sti', 'subaru'], ['Evo IX', 7, 'evo', 'evo'], ['Countryman', 5, 'wrx', null], ['Legacy Turbo', 4, 'wrx', 'subaru'], ['Eclipse GSX', 2, 'wrx', null], ['Golf R', 2, 'wrx', null]],
-  // Rally2 cars have a class of their own in real results. Here they run in Open 4WD.
   O4WD: [['Open Class STI', 20, 'sti', 'subaru'], ['Open Class Impreza', 24, 'wrx', 'subaru'], ['GR Corolla', 9, 'sti', null], ['Audi 200', 2, 'wrx', null], ['V8 Sonic', 2, 'sti', null], ['Open Class Evo', 2, 'evo', 'evo']],
 };
 /** What the quickest national teams run. */

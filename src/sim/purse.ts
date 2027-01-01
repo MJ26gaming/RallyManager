@@ -3,7 +3,7 @@ import { hash } from './rng';
 import type { GameState, Rival } from './types';
 
 /** Other people's money. Rough, but it decides who turns up. */
-const START: Record<ClassKey, number> = { L2WD: 1500, O2WD: 1800, NA4WD: 1900, L4WD: 2300, O4WD: 3000 };
+const START: Record<ClassKey, number> = { L2WD: 1500, O2WD: 1800, NA4WD: 1900, L4WD: 2300, O4WD: 3000, RC2: 9000 };
 const unit = (s: string) => (hash(s) >>> 0) / 2 ** 32;
 export const bankOf = (r: Rival) => r.bank ?? Math.round(500 + unit(`${r.id}|bank`) * 9000);
 export const startCost = (r: Pick<Rival, 'cls'>) => START[r.cls];

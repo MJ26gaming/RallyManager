@@ -100,6 +100,8 @@ export interface Rival { id: string; name: string; car: string; cls: ClassKey; s
   plan: number; away: number; since: number; met: number; beat: number;
   /** Goodwill from helping each other at service. */
   pal?: number;
+  /** Protests between you that they remember, and the last season they were excluded. */
+  grudge?: number; caught?: number;
   /** Rally savings. Below zero is a credit card. */
   bank?: number }
 /** One finished rally: [driver id, class, did not finish] in finishing order. */
@@ -117,10 +119,12 @@ export interface EventReport {
 /* ---------- Rally weekend ---------- */
 export type Aggro = 'preserve' | 'conservative' | 'normal' | 'push' | 'max';
 export type Surf = 'dry' | 'wet' | 'snow' | 'ice';
-export interface Stage { n: number; name: string; miles: number; loop: number; base: number; surface: 'gravel' | 'tarmac' | 'snow' | 'sand'; night: boolean }
+export interface Stage { n: number; name: string; miles: number; loop: number; base: number; surface: 'gravel' | 'tarmac' | 'snow' | 'sand'; night: boolean;
+  /** Somewhere to slow you down: hay bales, or a box on the dash that wants 25 mph. */
+  chicane?: 'blocks' | 'virtual' }
 export interface StageResult { n: number; time: number | null; pos: number; gap: number; lines: string[]; aggro: Aggro; note?: 'missed' | 'cancelled' | 'given' }
-export interface Racer { id: string; name: string; car: string; cls: ClassKey; total: number; out: boolean; pace: number; reliab: number; skill: number; times: (number | null)[]; outAt?: number; back?: boolean }
-export interface Snag { kind: 'puncture' | 'mech' | 'stuck'; comp?: CompKey; text: string; stage: number }
+export interface Racer { id: string; name: string; car: string; cls: ClassKey; total: number; out: boolean; pace: number; reliab: number; skill: number; times: (number | null)[]; outAt?: number; back?: boolean; dq?: boolean }
+export interface Snag { kind: 'puncture' | 'mech' | 'stuck' | 'transit'; tried?: ('fix' | 'beg')[]; comp?: CompKey; text: string; stage: number }
 export interface SvcTask { id: string; label: string; kind: 'fix' | 'check' | 'tires' | 'bolt' | 'rest'; comp?: CompKey; min: number; spare: boolean; who: string | null; swapIn?: string[] }
 export interface Rally {
   entry: string; event: string; phase: 'loadout' | 'tech' | 'recce' | 'loop' | 'stage' | 'snag' | 'service' | 'finish' | 'report';
@@ -129,6 +133,9 @@ export interface Rally {
   stages: Stage[]; next: number; results: StageResult[]; field: Racer[]; weather: Surf[]; forecast: Record<Surf, number>[]; roadTemp: number;
   aggro: Aggro; notesQ: number; limp: Partial<Record<CompKey, number>>; total: number; penalties: number;
   snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty'; lent?: boolean; mate?: boolean } | null;
+  /** False starts so far, and what is on the notice board after the finish. */
+  jumps?: number;
+  board?: { error?: { n: number; secs: number; state: 'open' | 'fixed' | 'void' | 'lost' }; against?: { by: string; state: 'open' | 'clean' | 'guilty' | 'left' }; filed?: { who: string; ok: boolean } };
   /** Who is parked next to you. */
   pit?: string;
   log: { h: string; t: string; tone?: 'good' | 'bad' }[]; before: Record<CompKey, number>; skillsBefore: Record<Skill, number>;
@@ -184,6 +191,8 @@ export interface GameState {
   footage?: { due: number; kind: MediaKind; who: string; event: string; result: EventReport['result']; podium: boolean; national: boolean; stages: number }[];
   /** Times caught cheating, and the last day of any ban from national entries. */
   strikes?: number; ban?: number;
+  /** Protests you lost. Stewards keep count. */
+  vexed?: number;
   /** Last day your SRU license is suspended. */
   suspended?: number;
   /** Set once the save knows about Limited 4WD. */

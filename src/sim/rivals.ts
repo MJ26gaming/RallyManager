@@ -1,7 +1,7 @@
 import { CARS, type ClassKey } from '../data/cars';
 import { CITIES, crow } from '../data/geo';
 import type { RallyEvent } from '../data/events';
-import { CLASS_W, FIELD, fieldCar, WORKS } from '../data/entries';
+import { CLASS_W, FIELD, fieldCar, ownClass, WORKS } from '../data/entries';
 import { FIRST, LAST } from '../data/names';
 import { YOU } from './champ';
 import { mail, uid } from './core';
@@ -22,7 +22,7 @@ export function rivalPace(h: HasRng, r: Pick<Rival, 'cls' | 'skill' | 'car' | 'n
   return m.pace[surf] + (100 - r.skill) * 0.17 + 3.4 - (r.national ? 2 : 0);
 }
 export function carFor(h: HasRng, cls: ClassKey, national: boolean) {
-  const from = (national && WORKS[cls]) || FIELD[cls]; let x = rand(h) * from.reduce((a, f) => a + f[1], 0);
+  const from = (national && WORKS[cls]) || FIELD[cls === 'RC2' ? 'O4WD' : cls]; let x = rand(h) * from.reduce((a, f) => a + f[1], 0);
   for (const f of from) { x -= f[1]; if (x < 0) return f[0]; }
   return from[0][0];
 }
@@ -30,7 +30,8 @@ function makeRival(g: GameState, names: () => string, rookie: boolean): Rival {
   let x = rand(g), cls: ClassKey = 'L2WD';
   for (const [k, w] of CLASS_W) { x -= w; if (x < 0) { cls = k; break; } }
   const h = pick(g, HOMES), national = !rookie && !!WORKS[cls] && chance(g, cls === 'O4WD' ? 0.5 : 0.2);
-  return { id: uid(g, 'r'), name: names(), car: carFor(g, cls, national), cls, skill: clamp(Math.round((national ? 76 : rookie ? 38 : 50) + norm(g) * (national ? 8 : 15)), 14, 96), home: `${h.name}, ${h.state}`, lat: h.lat, lon: h.lon, reliab: clamp(Math.round(68 + norm(g) * 12), 35, 95), events: 0, wins: 0, national, plan: national ? int(g, 5, 9) : int(g, 2, 7), away: 0, since: yearOf(g.day), met: 0, beat: 0 };
+  const id = uid(g, 'r'), name = names(), car = carFor(g, cls, national);
+  return { id, name, car, cls: ownClass(car, cls), skill: clamp(Math.round((national ? 76 : rookie ? 38 : 50) + norm(g) * (national ? 8 : 15)), 14, 96), home: `${h.name}, ${h.state}`, lat: h.lat, lon: h.lon, reliab: clamp(Math.round(68 + norm(g) * 12), 35, 95), events: 0, wins: 0, national, plan: national ? int(g, 5, 9) : int(g, 2, 7), away: 0, since: yearOf(g.day), met: 0, beat: 0 };
 }
 const HOMES = CITIES.filter((c) => c.pop > 40000);
 const namer = (g: GameState) => { const used = new Set([...g.rivals.map((r) => r.name), ...g.people.map((p) => p.name), g.driver]); return () => { let n = ''; do n = `${pick(g, FIRST)} ${pick(g, LAST)}`; while (used.has(n)); used.add(n); return n; }; };
@@ -86,6 +87,7 @@ export function rivalWinter(g: GameState, season: number) {
   let gone = 0;
   for (const r of g.rivals) {
     r.skill = clamp(r.skill + range(g, -2, 2) + (r.events > 0 ? 0.5 : 0) + (50 - r.skill) * 0.02, 12, 96);
+    if (r.grudge) r.grudge--;
     if (r.away <= season) refill(r, season);
     if (r.away > season) continue;
     if (r.away === season) { r.away = 0; say(r, `${r.name} is back after time away, in a ${r.car}.`); continue; }

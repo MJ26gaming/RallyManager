@@ -72,7 +72,7 @@ describe('2027 rules', () => {
     g.rivals.slice(0, 50).forEach((r, i) => { r.cls = 'O4WD'; r.car = old[i % 5]; }); const jetta = g.rivals.find((r) => r.cls === 'L2WD')!;
     g.reports = [{ event: 'acre', season: 2027, level: 'regional', cls: 'O4WD', carName: '2004 Subaru Impreza WRX', result: 'finished' }] as typeof g.reports;
     g.rounds = [{ event: 'acre', season: 2027, level: 'regional', rows: [[YOU, 'O4WD', 0], [g.rivals[0].id, 'O4WD', 0], [g.rivals[3].id, 'O4WD', 0], [jetta.id, 'L2WD', 0]] }];
-    const n = g.rivals.length; expect(migrate(g)).toBe(g); expect(g.rivals).toHaveLength(n); expect(g.rounds[0].rows.map((r) => r[1])).toEqual(['L4WD', 'L4WD', 'O4WD', 'L2WD']); expect(g.reports[0].cls).toBe('L4WD');
+    const n = g.rivals.length; expect(migrate(g)).toBe(g); expect(g.rivals).toHaveLength(n); expect(g.rounds[0].rows.map((r) => r[1])).toEqual(['L4WD', 'L4WD', 'RC2', 'L2WD']); expect(g.reports[0].cls).toBe('L4WD');
     for (const r of g.rivals) { expect(fieldCar(r.car), r.car).toBeTruthy(); if (r.car === 'STI') expect(r.cls).toBe('L4WD'); } const snap = JSON.stringify(g); migrate(g); expect(JSON.stringify(g)).toBe(snap);
   });
 });
