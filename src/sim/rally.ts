@@ -3,6 +3,7 @@ import { strain } from './cargo';
 import { gearCheck } from './gear';
 import { an, calm, KNACK, knack, overrun, QUICK, type Knack } from './knack';
 import { relabel } from './labels';
+import { bend, cornerWear, PLATED_TIRES, rims, swapEnds, wantsSwap, wheelRoom } from './wheels';
 import { shelf, usedUp } from './reckon';
 import { pulledOver, weakSpot } from './trailer';
 import { transitTrouble } from './transit';
@@ -57,6 +58,7 @@ export function startProblems(g: GameState, e: Entry): string[] {
   if (c.shopUntil > g.day) out.push('The car is still at the shop.');
   if (c.project?.length) out.push('The car is not finished. It is still a street car.');
   if (c.totalled) out.push('The shell is written off.');
+  if (!e.rental && rims(g).ok < 4) out.push(`You have ${rims(g).ok} straight wheels. The car has four corners.`);
   if (c.hold) out.push('The logbook is on hold until the chassis is repaired and inspected.');
   if (g.tasks.some((t) => t.car === c.id && t.kind === 'repair' && t.done > 0 && t.method !== 'service')) out.push('The car is in pieces with a repair half finished.');
   if (!c.project?.length && g.tasks.some((t) => t.car === c.id && t.kind === 'build' && t.done > 0)) out.push('The car is in pieces with an upgrade half finished.');
@@ -133,7 +135,7 @@ export function beginRally(g: GameState, e: Entry) {
   });
   const winter = ev.surface.snow > 0.5;
   const main = bestTires(g, winter ? 'winter' : 'gravel', 8), alt = bestTires(g, winter ? 'gravel' : 'winter', main.length < 4 ? 4 : 0);
-  const theirs = rentalTires(g, e), taken = theirs ?? [...main, ...alt].map((t) => t.id).slice(0, e.transport === 'plated' ? PLATED_TIRES : 99);
+  const theirs = rentalTires(g, e), taken = theirs ?? [...main, ...alt].map((t) => t.id).slice(0, wheelRoom(g, e));
   g.rally = {
     entry: e.id, event: ev.id, phase: 'loadout', taken, spares: theirs ? Object.fromEntries(COMPS.map((k) => [k, 2])) : e.transport === 'plated' ? Object.fromEntries(COMPS.filter((k) => g.spares[k] > 0).slice(0, 3).map((k) => [k, 1])) : { ...g.spares }, mounted: [], carried: [],
     codriver: co ? { id: co.id, name: co.name, notes: co.skill, chem: clamp(co.rel * 0.5 + co.events * 9) } : { id: null, name: '', notes: 0, chem: 0 }, crew,
@@ -154,6 +156,7 @@ export function toggleTire(g: GameState, id: string) {
   const r = g.rally!;
   if (g.tires.find((t) => t.id === id)?.loan) refuse('The rental team decides what goes in their trailer.');
   if (!r.taken.includes(id) && entryOf(g).transport === 'plated' && r.taken.length >= PLATED_TIRES) refuse('Six is all that fits in the back seat.');
+  if (!r.taken.includes(id) && r.taken.length >= wheelRoom(g, entryOf(g))) refuse(`You own ${rims(g).ok} straight wheels, and every tire needs one.`);
   r.taken = r.taken.includes(id) ? r.taken.filter((x) => x !== id) : [...r.taken, id];
 }
 
@@ -287,7 +290,6 @@ export function startLoop(g: GameState) {
   r.phase = 'stage';
 }
 
-const PLATED_TIRES = 6;
 const theirSpares = (g: GameState) => { const x = entryOf(g).rental; return !!x && rentalPlan(x.kind).full; };
 
 /* ---------- Running a stage ---------- */
@@ -406,10 +408,10 @@ export function runStage(g: GameState, aggro: Aggro) {
   }
   c.stageMiles += st.miles;
   const mounted = r.mounted.map((id) => g.tires.find((t) => t.id === id)!);
-  for (const t of mounted) {
+  for (const [i, t] of mounted.entries()) {
     t.heat = cycles(t) + 1;
     const mis = t.kind === 'winter' ? (sk === 'snow' ? 1 : 2.4) : 1, base = sk === 'snow' ? 34 : sk === 'sand' ? 32 : sk === 'tarmac' ? 74 : 40 + ev.rough * 5;
-    t.tread = Math.max(0, t.tread - (st.miles / 100) * base * m.tireWear * mis * brandWear(t) * A.wear * (1 + c.twist * 0.012) * (w === 'wet' ? 0.82 : 1) * range(g, 0.85, 1.15));
+    t.tread = Math.max(0, t.tread - (st.miles / 100) * base * cornerWear(c.model, i) * m.tireWear * mis * brandWear(t) * A.wear * (1 + c.twist * 0.012) * (w === 'wet' ? 0.82 : 1) * range(g, 0.85, 1.15));
   }
 
   const sound = COMPS.map((k) => c.comps[k].cond), straight = c.twist;
@@ -426,6 +428,7 @@ export function runStage(g: GameState, aggro: Aggro) {
     if (crash === 3) { const s = range(g, 60, 420); time += s; const hit = pick(g, [['suspension', 'steering'], ['cooling', 'suspension'], ['steering', 'brakes']] as CompKey[][]); for (const k of hit) damage(c, k, range(g, 16, 40)); damage(c, 'chassis', range(g, 7, 19)); c.twist = Math.round(clamp(c.twist + range(g, 3, 12), 0, 60)); lines.push(`You hit a bank hard with the ${side}. ${COMP[hit[0]].name.toLowerCase()} and ${COMP[hit[1]].name.toLowerCase()} took the impact, and the car sits crooked.`); }
     if (crash === 4) { for (const k of COMPS) if (chance(g, 0.6)) damage(c, k, range(g, 18, 48)); damage(c, 'chassis', range(g, 26, 46)); c.twist = Math.round(clamp(c.twist + range(g, 12, 32), 0, 60)); c.hold = c.hold || c.comps.chassis.cond < 48; if (!faultsOf(c).some((f) => f.id === 'belts')) c.faults = [...faultsOf(c), { id: 'belts', known: true }]; lines.push('The harnesses have to be replaced after a hit like that.'); if (chance(g, 0.3) && !faultsOf(c).some((f) => f.id === 'seat')) c.faults = [...faultsOf(c), { id: 'seat', known: false }]; }
     if (crash === 5) { for (const k of COMPS) damage(c, k, range(g, 12, 50)); c.comps.chassis.cond = 3; c.comps.chassis.known = 5; c.twist = 60; c.totalled = true; c.hold = true; }
+    if (crash >= 3) { const n = bend(g, r, entryOf(g), crash === 3 ? 2 : 4, 0.6); if (n) lines.push(`${n} wheel${n > 1 ? 's' : ''} bent.`); }
     if (crash) { const m = model(c); r.damage = (r.damage ?? 0) + COMPS.reduce((a, k, i) => a + (Math.max(0, sound[i] - c.comps[k].cond) / 100) * m.parts[k], 0) + Math.max(0, c.twist - straight) * 45; }
     if (crash >= 4) {
       const txt = crash === 5 ? pick(g, ['Flat over a crest, the car hooked a rut and rolled five times into the trees. You both climbed out. The shell is finished.', 'You were a foot wide in the fastest corner of the day and a tree did not move. You are both fine. The car is not.']) : pick(g, [`A big one. The ${side} caught a stump and the car went onto its roof. Everyone is OK.`, `Off at speed, hard into the trees with the ${side}. The stage was stopped while they got you clear.`]);
@@ -450,8 +453,8 @@ export function runStage(g: GameState, aggro: Aggro) {
     if (spare) {
       const s = range(g, 125, 230) - g.skills.mechanic * 0.5; time += s;
       r.mounted = r.mounted.map((id) => (id === t.id ? spare.id : id)); r.carried = r.carried.filter((id) => id !== spare.id);
-      lines.push(`Puncture ${(st.miles * range(g, 0.2, 0.8)).toFixed(1)} miles in. You changed the wheel in ${clock(s)}.`);
-    } else { time += st.miles * 14; snag = { kind: 'puncture', stage: st.n, text: 'A flat tire and nothing left to swap it for. You drove out on the rim.' }; damage(c, 'suspension', range(g, 4, 10)); lines.push(snag.text); }
+      lines.push(`Puncture ${(st.miles * range(g, 0.2, 0.8)).toFixed(1)} miles in. You changed the wheel in ${clock(s)}.${bend(g, r, entryOf(g), 1, 0.3) ? ' The old one is no longer round.' : ''}`);
+    } else { bend(g, r, entryOf(g), 1, 0.9); time += st.miles * 14; snag = { kind: 'puncture', stage: st.n, text: 'A flat tire and nothing left to swap it for. You drove out on the rim.' }; damage(c, 'suspension', range(g, 4, 10)); lines.push(snag.text); }
   }
 
   // Mechanical trouble. At most one new failure per stage.
@@ -758,6 +761,7 @@ export function doService(g: GameState) {
   }
   if (latest > s.minutes + 0.5) { const m = Math.ceil(latest - s.minutes); r.penalties += m * 10; say(r, `Service ${s.idx + 1}`, `Left ${m} minute${m > 1 ? 's' : ''} late, ${m * 10} seconds of penalties.`, 'bad'); r.lateMin = (r.lateMin ?? 0) + m; }
   if (parkSpeeding(g, s.idx, latest > s.minutes + 0.5)) { r.penalties += 120; say(r, `Service ${s.idx + 1}`, 'The limit in the service park is 15 mph. You were doing 22, past the one marshal with a radar gun. Two minutes.', 'bad'); }
+  if (wantsSwap(g, r, c.model)) { swapEnds(r); done.push('Front and rear wheels swapped to even out the tires'); }
   if (done.length) say(r, `Service ${s.idx + 1}`, `${done.join('. ')}.`, 'good');
   if (missed.length) say(r, `Service ${s.idx + 1}`, `${missed.join('. ')}.`, 'bad');
   if ((r.lateMin ?? 0) > MAX_LATE) { finishOut(g, 'retired', `Over the ${MAX_LATE} minute lateness limit`); return; }

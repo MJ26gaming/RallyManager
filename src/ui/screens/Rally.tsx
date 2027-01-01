@@ -23,6 +23,7 @@ import { count, Bar, CardTable, Empty, money, num, Panel, Seg, Stat, days } from
 import { TireCard } from './Garage';
 import { ptoWord } from '../Trip';
 import { realTotal } from '../../sim/reckon';
+import { rims, swapEnds } from '../../sim/wheels';
 import { Who } from '../RivalCard';
 import { KNACK } from '../../sim/knack';
 import { Board } from '../Board';
@@ -115,7 +116,7 @@ function Loadout({ g }: { g: GameState }) {
   const r = g.rally!, ts = g.tires.filter((t) => t.status === 'ok' && t.tread > 3).sort((a, b) => a.kind.localeCompare(b.kind) || b.tread - a.tread), sp = COMPS.filter((k) => g.spares[k] > 0), e = R.entryOf(g), cap = room(g, e), packs = cap !== null && !e.rental, too = over(g, e);
   return (
     <Panel title="Load-out">
-      <h3>Tires to bring, {r.taken.length}</h3>
+      <h3>Tires to bring, {r.taken.length}{!e.rental && ` on ${rims(g).ok} wheels`}</h3>
       <div className="tires">{ts.map((t) => <TireCard key={t.id} t={t} cls={r.taken.includes(t.id) ? 'on' : ''} onClick={() => act((s) => R.toggleTire(s, t.id))} />)}</div>
       {packs && sp.length ? <><h3>Spares to bring</h3><div className="row">{sp.map((k) => <button key={k} type="button" className={`small ${r.spares[k] ? 'on' : ''}`} aria-pressed={!!r.spares[k]} onClick={() => act((s) => toggleSpare(s, k))}>{r.spares[k] ? '✓ ' : ''}{COMP[k].spare}{g.spares[k] > 1 ? ` ×${g.spares[k]}` : ''}</button>)}</div></> : <p><b>Spares:</b> {sp.length ? sp.map((k) => COMP[k].spare).join('; ') : 'none. Anything that breaks gets patched, or bought from another team.'}</p>}
       {packs && <p className={too > 0 ? 'note board' : ''}><b>Loaded to {Math.round((load(g) / cap!) * 100)}%.</b> {too > 0 ? `That is too much. Trouble on the road is ${Math.round((strain(g, e) - 1) * 100)}% more likely. Leave something at home, or go anyway.` : 'Tires, tools, spares and everybody\'s bags fit.'}</p>}
@@ -164,8 +165,8 @@ function LoopSetup({ g }: { g: GameState }) {
   return (
     <>{r.why && <StageCard g={g} />}<Panel title={`Loop ${loop + 1}: SS${st[0].n} to SS${st[st.length - 1].n}, ${num(miles, 1)} miles`}>
       <Forecast g={g} loops={[loop]} />
-      <div className="row sb"><h3>Tires on the car</h3><div className="row"><button type="button" className="small" onClick={() => act((s) => R.presetTires(s, 'best'))}>Best gravel</button><button type="button" className="small" onClick={() => act((s) => R.presetTires(s, 'worn'))}>Save the good ones</button><button type="button" className="small" disabled={bestTires(g, 'winter', 4, pool).length < 4} onClick={() => act((s) => R.presetTires(s, 'winter'))}>Winter</button></div></div>
-      <div className="tires">{pool.map((t) => { const on = r.mounted.includes(t.id), sp = r.carried.includes(t.id); return <div key={t.id} className="tight"><TireCard t={t} cls={on ? 'on' : sp ? 'spare' : ''} onClick={() => act((s) => R.mountTire(s, t.id))}><span>{on ? 'On the car' : sp ? 'Spare' : 'In the van'}</span></TireCard>{!on && <button type="button" className="small" onClick={() => act((s) => R.carryTire(s, t.id))}>{sp ? 'Leave behind' : 'Carry as spare'}</button>}</div>; })}</div>
+      <div className="row sb"><h3>Tires on the car</h3><div className="row"><button type="button" className="small" onClick={() => act((s) => R.presetTires(s, 'best'))}>Best gravel</button><button type="button" className="small" onClick={() => act((s) => R.presetTires(s, 'worn'))}>Save the good ones</button><button type="button" className="small" disabled={bestTires(g, 'winter', 4, pool).length < 4} onClick={() => act((s) => R.presetTires(s, 'winter'))}>Winter</button><button type="button" className="small" disabled={r.mounted.length !== 4} onClick={() => act((s) => swapEnds(s.rally!))}>Swap front and rear</button></div></div>
+      <div className="tires">{pool.map((t) => { const on = r.mounted.includes(t.id), sp = r.carried.includes(t.id); return <div key={t.id} className="tight"><TireCard t={t} cls={on ? 'on' : sp ? 'spare' : ''} onClick={() => act((s) => R.mountTire(s, t.id))}><span>{on ? (r.mounted.indexOf(t.id) < 2 ? 'Front' : 'Rear') : sp ? 'Spare' : 'In the van'}</span></TireCard>{!on && <button type="button" className="small" onClick={() => act((s) => R.carryTire(s, t.id))}>{sp ? 'Leave behind' : 'Carry as spare'}</button>}</div>; })}</div>
       <div className="row sb"><span>{r.mounted.length} fitted, {r.carried.length} of 2 spares. {winter && r.mounted.some((id) => g.tires.find((t) => t.id === id)?.kind !== 'winter') && <b className="neg">Gravel tires on snow are dangerous.</b>}</span><span className="row"><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, 'used'))}>Buy used, {money(K.tire.used * 1.12)}</button><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, winter ? 'winter' : 'new'))}>Buy {winter ? 'winter' : `new ${brand(atRally(g)).name}`}, {money(tirePrice(g, winter ? 'winter' : 'new', atRally(g)) * 1.12)}</button></span></div>
       {!winter && <small>{matched(g, r.mounted) ? `Four matching ${brand(matched(g, r.mounted)!.id).name} tires${matched(g, r.mounted)!.ok ? ', all with invoices' : ', but not all with a usable invoice'}.` : 'Mixed tires. No maker pays contingency on those.'}</small>}
       <div className="row sb"><h3>Springs and dampers</h3><Seg label="Setup" value={r.setup ?? 'std'} options={(Object.keys(R.SETTING) as R.Setting[]).map((id) => ({ id, label: R.SETTING[id].name }))} onChange={(v) => act((s) => { s.rally!.setup = v; })} /></div>

@@ -177,6 +177,8 @@ export interface GameState {
   laid?: { day: number; until: number; job: GameState['job'] }; rumor?: number; calm?: number;
   /** What is still owed on the truck, and whether the rig is insured. */
   lien?: { left: number; rate: number; monthly: number }; cover?: boolean;
+  /** Wheels you own, straight and bent. */
+  rims?: { ok: number; bent: number };
   /** Rallies whose organizers owe you a discount, by the day you worked one. */
   vols?: Record<string, number>;
   /** Why rallies were called off, and which lost part of their route, by event:season. */
@@ -194,7 +196,7 @@ export interface GameState {
   /** Wheel Road's driver program, and the year it last shut itself down. */
   wheel?: { closed?: number; claims: { due: number; pos: number; ahead: string }[] };
   /** Where you wrench, what you rent, and the tools you own. */
-  place?: { home: HomePlace; rent: 'shared' | 'unit' | 'campus' | null; tools: ToolId[] };
+  place?: { home: HomePlace; rent: 'shared' | 'unit' | 'pro' | 'campus' | null; tools: ToolId[] };
   /** How often a rally weekend stops for you. Missing means after each loop. */
   stops?: 'stage' | 'loop' | 'trouble';
   helpers?: { id: string; day: number; yes: boolean }[];

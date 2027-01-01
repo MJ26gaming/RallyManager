@@ -7,6 +7,7 @@ import { borrowsLeft, restricted } from '../../sim/plan';
 import { bent, bodyCost, bodyHours, dent, dentWord, hanging, orderBody, SIDE, SIDES, starved } from '../../sim/body';
 import { orderRust, rot, rustCost, rustHours, rustOf, rustWord, seized, symptomOf, verdict, WELD_AT } from '../../sim/parts';
 import { choices, LABEL_NAME, labelText, LABELS, lapsed, onList, RENEW, renew } from '../../sim/labels';
+import { buyWheels, rims, STRAIGHTEN, straighten, WHEEL } from '../../sim/wheels';
 import { buyGear, dated, goodUntil, WORN, WORNS } from '../../sim/gear';
 import { cycles, hardness, hardWord } from '../../sim/rubber';
 import { HUBS, kit, newRubber, packHubs, PLATE, renewPlate, rubberCost } from '../../sim/trailer';
@@ -124,6 +125,9 @@ function TireTab() {
       <Panel title="Tires" side={<small>{ts.filter((t) => t.kind === 'gravel' && t.status === 'ok').length} gravel, {ts.filter((t) => t.kind === 'winter' && t.status === 'ok').length} winter usable</small>}>
         {ts.length ? <div className="tires">{ts.map((t) => <TireCard key={t.id} t={t}><div className="row">{t.status === 'flat' && <button type="button" className="small" onClick={() => act((s) => patchTire(s, t.id))}>Repair, $25</button>}<button type="button" className="small" onClick={() => act((s) => sellTire(s, t.id))}>{tireResale(t) ? `Sell, ${money(tireResale(t))}` : 'Discard'}</button></div></TireCard>)}</div> : <Empty>No tires. You need four to start and two more to finish with any confidence.</Empty>}
       </Panel>
+        <Panel title="Wheels" side={<small>{rims(g).ok} straight, {rims(g).bent} bent</small>}>
+          <div className="row sb"><small>Every tire you take to a rally needs one.</small><div className="row">{[1, 4].map((n) => <button key={n} type="button" className="small" onClick={() => act((s) => { buyWheels(s, n); return true; })}>Buy {n} used, {money(n * WHEEL)}</button>)}{rims(g).bent > 0 && <button type="button" className="small" onClick={() => act((s) => { straighten(s); return true; })}>Straighten one, {money(STRAIGHTEN)}</button>}</div></div>
+        </Panel>
         <Panel title="Tire contingency" fold="g-cont" hint="Small print">
           <p>Finish on four matching tires you bought new. Each maker has its own small print.</p>
           <table><tbody>{BRANDS.map((b) => <tr key={b.id}><td><b>{b.name}</b><br /><small>{b.deal}</small></td><td className="r">{b.id === 'lake' ? (g.promoYear === yearOf(g.day) ? <span className="pos">Registered</span> : <small>Register when you enter</small>) : b.id === 'wheel' ? (inProgram(g) ? <span className="pos">Driver program</span> : g.wheel?.closed === yearOf(g.day) ? <span className="neg">Closed</span> : <button type="button" className="small" onClick={() => act((s) => { joinWheel(s); return true; }) && toast('Approved. 20% off Wheel Road tires')}>Join, free</button>) : null}</td></tr>)}</tbody></table>
@@ -159,7 +163,7 @@ function Logbook({ c }: { c: Car }) {
   );
 }
 function Workshop() {
-  const g = useGame(), at = where(g), p = placeOf(g), own = boss(g), friend = friendWelder(g), spots = own ? [] : (['shared', 'unit'] as const);
+  const g = useGame(), at = where(g), p = placeOf(g), own = boss(g), friend = friendWelder(g), spots = own ? [] : (['shared', 'unit', 'pro'] as const);
   const people = g.people.filter((x) => x.rel >= 35).sort((a, b) => b.rel - a.rel).slice(0, 8), jobs = g.tasks.some((t) => t.car);
   const pace = Math.round(100 / (effort(g) * 1.0));
   return (

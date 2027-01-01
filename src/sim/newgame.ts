@@ -45,7 +45,7 @@ export function newGame(s: Setup): GameState {
     skills: { ...DRIVE[s.driving], mechanic: WRENCH[s.wrench] }, fatigue: 12, effort: 'steady', rep: s.driving === 'novice' ? 4 : s.driving === 'intermediate' ? 14 : 28,
     gear: s.driving !== 'novice', licenses: {}, rig: s.rig, borrows: [], cars: [], activeCar: null, tires: [], spares: Object.fromEntries(COMPS.map((k) => [k, 0])) as GameState['spares'],
     market: [], marketDay: 0, people: [], entries: [], tasks: [], shop: [], sponsors: [], training: [], trainingLog: [], promoYear: 0, mail: [], decisions: [], rally: null, reports: [], rivals: [],
-    milestones: {}, seasons: [], over: null, lifeDay: 38, rounds: [], titles: [], goal: null, limited: true, vary: 2027, prior: s.driving === 'novice' ? 0 : s.driving === 'intermediate' ? 4 : 12,
+    rims: { ok: 8, bent: 0 }, milestones: {}, seasons: [], over: null, lifeDay: 38, rounds: [], titles: [], goal: null, limited: true, vary: 2027, prior: s.driving === 'novice' ? 0 : s.driving === 'intermediate' ? 4 : 12,
   };
   g.place = { home: s.place ?? 'garage', rent: null, tools: s.wrench === 'novice' ? [] : s.wrench === 'intermediate' ? ['impact'] : ['impact', 'welder', 'scan'] };
   if (job.id === 'shop') { g.clients = 42; g.closed = 0; }

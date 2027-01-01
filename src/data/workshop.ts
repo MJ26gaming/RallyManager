@@ -1,6 +1,6 @@
 /** Places to work and tools to own. Rents and prices are estimates, scaled by the local cost index. */
 export type HomePlace = 'apartment' | 'driveway' | 'garage';
-export type PlaceId = HomePlace | 'shared' | 'unit' | 'campus' | 'shop';
+export type PlaceId = HomePlace | 'shared' | 'unit' | 'pro' | 'campus' | 'shop';
 export type ToolId = 'impact' | 'welder' | 'hoist' | 'align' | 'scan';
 export interface Place { id: PlaceId; name: string; rent: number; speed: number; outdoors: boolean; weld: boolean; cars: number; tools: ToolId[]; note: string }
 export const PLACES: Record<PlaceId, Place> = {
@@ -9,6 +9,7 @@ export const PLACES: Record<PlaceId, Place> = {
   garage: { id: 'garage', name: 'Your garage', rent: 0, speed: 1, outdoors: false, weld: true, cars: 3, tools: [], note: 'One bay, good light, and the washing machine.' },
   shared: { id: 'shared', name: 'Shared workshop', rent: 170, speed: 1.1, outdoors: false, weld: true, cars: 3, tools: ['welder', 'hoist'], note: 'Everybody\'s tools, in nobody\'s place. Comes with a welder and a hoist.' },
   unit: { id: 'unit', name: 'Rented industrial unit', rent: 520, speed: 1.25, outdoors: false, weld: true, cars: 3, tools: [], note: 'A roll-up door, a concrete floor, and room to walk around the car.' },
+  pro: { id: 'pro', name: 'A bay at a rally shop', rent: 890, speed: 1.4, outdoors: false, weld: true, cars: 2, tools: ['impact', 'welder', 'hoist', 'align', 'scan'], note: 'A lift, every tool there is, and professionals who watch you work without saying anything.' },
   campus: { id: 'campus', name: 'Campus fabrication shop', rent: 0, speed: 1.1, outdoors: false, weld: true, cars: 2, tools: ['welder', 'hoist', 'scan'], note: 'Yours until you graduate. It closes at ten.' },
   shop: { id: 'shop', name: 'Your own shop', rent: 0, speed: 1.3, outdoors: false, weld: true, cars: 3, tools: ['impact', 'welder', 'hoist', 'align', 'scan'], note: 'The lift is free after six.' },
 };

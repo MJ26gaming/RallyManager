@@ -22,7 +22,7 @@ export function effort(g: GameState, comp?: CompKey) {
 }
 export const jobHours = (g: GameState, base: number, comp?: CompKey) => Math.max(0.5, Math.round(base * effort(g, comp) * 2) / 2);
 
-export function rent(g: GameState, id: 'shared' | 'unit' | null) {
+export function rent(g: GameState, id: 'shared' | 'unit' | 'pro' | null) {
   atHome(g);
   if (boss(g)) refuse('You already have a shop.');
   const p = edit(g); if (p.rent === id) refuse('You are already there.');

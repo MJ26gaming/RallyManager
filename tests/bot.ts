@@ -15,6 +15,7 @@ import type { FaultId } from '../src/data/faults';
 import { certified, certify, faultsOf, fixAtRally, moveUp, orderFix, plead } from '../src/sim/tech';
 import { applyPassport, needsPassport } from '../src/sim/travel';
 import { buyTool, weldBlock } from '../src/sim/workshop';
+import { buyWheels, rims } from '../src/sim/wheels';
 import { joinWheel } from '../src/sim/tires';
 import type { BrandId } from '../src/data/tires';
 import type { Aggro, Entry, GameState } from '../src/sim/types';
@@ -51,6 +52,7 @@ export function playRally(g: GameState, e: Entry, aggro: Aggro) {
   return goHome(g);
 }
 function choose(g: GameState, p: Policy) {
+  if (rims(g).ok < 8 && g.cash > 1500) attempt(() => buyWheels(g, 8 - rims(g).ok));
   if (laid(g)) { const j = openings().slice().sort((x, y) => hireOdds(g, y).p - hireOdds(g, x).p)[0]; attempt(() => apply(g, j.id)); }
   const yr = yearOf(g.day), mine = g.entries.filter((e) => e.season === yr && live(e));
   if (mine.length >= 2 || g.reports.filter((r) => r.season === yr).length + mine.length >= p.maxEvents) return;

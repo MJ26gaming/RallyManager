@@ -1,5 +1,6 @@
 import { lapsed, LABELS, onList } from '../../sim/labels';
 import { faultsOf } from '../../sim/tech';
+import { rims } from '../../sim/wheels';
 import { dated, WORN, WORNS } from '../../sim/gear';
 import { useMemo } from 'react';
 import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
@@ -39,6 +40,7 @@ export function outstanding(g: GameState): Todo[] {
     for (const l of LABELS) if (!onList(g, c, l) && (lapsed(c, l, next.start) || faultsOf(c).some((f) => f.id === l && f.known))) out.push({ text: l === 'belts' ? `New harnesses before ${eventOf(g, next).name}` : `Service the fire bottles before ${eventOf(g, next).name}`, to: 'garage' });
     const kind = eventOf(g, next).surface.snow > 0.5 ? 'winter' : 'gravel', n = bestTires(g, kind, 8).filter((t) => t.tread > 30).length;
     if (n < 6) out.push({ text: `Only ${n} good ${kind} tires for ${eventOf(g, next).name}`, to: 'garage', urgent: n < 4 });
+    if (!next.rental && rims(g).ok < 6) out.push({ text: `Only ${rims(g).ok} straight wheels for ${eventOf(g, next).name}`, to: 'garage', urgent: rims(g).ok < 4 });
     const weak = COMPS.filter((k) => c.comps[k].known < 40);
     if (weak.length) out.push({ text: `Look at the ${weak.map((k) => COMP[k].name.toLowerCase()).join(', ')}`, to: 'garage' });
   }
