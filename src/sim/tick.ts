@@ -10,6 +10,7 @@ import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo 
 import { dropRig, finishFavor, moodLender, rigValue } from './towing';
 import { hasTool, helpToday, where } from './workshop';
 import { mediaDay } from './media';
+import { finishPost, type Topic } from './posts';
 import { labelNotice } from './labels';
 import { clean, finishFix } from './tech';
 import { fileClaim, tireDay } from './tires';
@@ -53,6 +54,7 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'comply' && c) { if (t.ref === 'body:all') finishBody(g, c); else if (t.ref === 'rust:all') finishRust(g, c); else finishFix(g, c, t.ref!); }
   if (t.kind === 'build' && c) finishBuild(g, c, t.ref!);
   if (t.kind === 'favor') finishFavor(g);
+  if (t.kind === 'content') finishPost(g, t.ref as Topic);
   if (t.kind === 'fit') { gain(g, 'stamina', 1.6); g.fatigue = clamp(g.fatigue + 2); mail(g, 'Training', 'A week of early runs', `${SKILL_NAME.stamina} now ${g.skills.stamina.toFixed(0)}. Your co-driver says you have stopped panting into the intercom.`); }
   if (t.kind === 'apply') resolveApply(g, t.ref!);
   if (t.kind === 'pitch') resolvePitch(g, t.ref!);

@@ -8,13 +8,14 @@ import { estimate, eventOf, live } from '../../sim/plan';
 import { HOUR, season } from '../../sim/reckon';
 import { flow, RALLY_CATS } from '../../sim/tick';
 import { SavingsSoFar } from '../Graphs';
-import { act, go, useGame } from '../store';
-import { count, Empty, money, num, Panel, Seg, signed, Stat } from '../bits';
+import { commit, imagine, openTo } from '../../sim/slate';
+import { act, go, toast, useGame } from '../store';
+import { count, Empty, money, num, Panel, Seg, signed, Stat, toggle, usePhone } from '../bits';
 
 export function Finances() {
   const g = useGame(), y = yearOf(g.day), [span, setSpan] = useState<'year' | 'next'>(ymd(g.day).m >= 9 ? 'next' : 'year'), [cat, setCat] = useState('all'), [page, setPage] = useState(1);
-  const until = dayFrom(span === 'year' ? y : y + 1, 11, 31), f = useMemo(() => forecast(g, until), [g, until]), ye = useMemo(() => forecast(g), [g]), st = careerStats(g);
-  const plans = g.entries.filter((e) => live(e) && e.status !== 'active' && e.start <= until), cats = [...new Set(g.ledger.map((t) => t.cat))].sort();
+  const until = dayFrom(span === 'year' ? y : y + 1, 11, 31), [skip, setSkip] = useState<string[]>([]), [extra, setExtra] = useState<{ event: string; season: number }[]>([]), trying = skip.some((id) => g.entries.some((e) => e.id === id && live(e))) || extra.length > 0, maybe = useMemo(() => (trying ? imagine(g, skip, extra) : g), [g, skip, extra, trying]), f = useMemo(() => forecast(maybe, until), [maybe, until]), real = useMemo(() => forecast(g, until), [g, until]), ye = useMemo(() => forecast(g), [g]), st = careerStats(g);
+  const plans = [...g.entries, ...maybe.entries.filter((e) => e.id.startsWith('try:'))].filter((e) => live(e) && e.status !== 'active' && e.start <= until).sort((a, b) => a.start - b.start), kept = plans.filter((e) => !skip.includes(e.id)), cats = [...new Set(g.ledger.map((t) => t.cat))].sort();
   const rows = g.ledger.filter((t) => cat === 'all' || t.cat === cat).reverse(), sum = g.ledger.reduce((s, t) => s + t.amt, 0);
   const spend = Object.entries(g.ledger.filter((t) => yearOf(t.day) === y && RALLY_CATS.includes(t.cat)).reduce<Record<string, number>>((a, t) => ({ ...a, [t.cat]: (a[t.cat] ?? 0) - t.amt }), {})).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]), top = spend[0]?.[1] ?? 1;
   return (
@@ -44,13 +45,16 @@ export function Finances() {
         <Bank />
       </div>
       <Honest />
-      <Panel title="Savings forecast" side={<Seg label="Forecast length" value={span} options={[{ id: 'year', label: `To end of ${y}` }, { id: 'next', label: `To end of ${y + 1}` }]} onChange={setSpan} />}>
+      <Panel title={trying ? 'Savings forecast, trying things out' : 'Savings forecast'} side={<Seg label="Forecast length" value={span} options={[{ id: 'year', label: `To end of ${y}` }, { id: 'next', label: `To end of ${y + 1}` }]} onChange={setSpan} />}>
         <Chart f={f} />
         {f.low.cash < 0 ? <p className="note bad">This plan runs {money(-f.low.cash)} into credit around {fmtShort(f.low.day)}. Drop a trip, pick cheaper lodging or wait.</p> : <p>Lowest point: {money(f.low.cash)} around {fmtShort(f.low.day)}. {f.ptoLow < 0 && <b className="neg">You run out of PTO. {num(-f.ptoLow, 1)} days would be unpaid.</b>} This leaves out crashes, household surprises and anything you have not planned.</p>}
       </Panel>
       <div className="cols c11">
         <Panel title="Season plan" fold="f-plan" hint={`${plans.length} trip${plans.length === 1 ? '' : 's'}`} side={<button type="button" className="small" onClick={() => go('map')}>Add a rally</button>}>
-          {plans.length ? <div className="scroll"><table><thead><tr><th>Date</th><th>Trip</th><th className="r hm">PTO</th><th className="r">Still to spend</th><th className="r">Cash after</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e), after = [...f.points].reverse().find((p) => p.day <= Math.min(until, e.back + 10))?.cash ?? g.cash; return <tr key={e.id}><td className="nowrap">{fmtShort(e.start)}</td><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => go('calendar', { plan: e.id })}>{eventOf(g, e).name}</button><small> {e.status === 'entered' ? 'Entered' : 'Planned'}</small></td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td><td className={`r ${after < 0 ? 'neg' : ''}`}>{money(after)}</td></tr>; })}</tbody><tfoot><tr><td colSpan={2}>{plans.length} trip{plans.length > 1 ? 's' : ''}</td><td className="r hm">{num(plans.reduce((s, e) => s + estimate(g, e).ptoDays, 0), 1)}</td><td className="r">{money(plans.reduce((s, e) => s + estimate(g, e).cash, 0))}</td><td /></tr></tfoot></table></div> : <Empty>Add rallies to your plan to see whether the season is affordable. Planning costs nothing.</Empty>}
+          {plans.length ? <div className="scroll"><table><thead><tr><th><span className="hm">Go</span></th><th>Date</th><th>Trip</th><th className="r">PTO</th><th className="r hm">Still to spend</th><th className="r">Cash after</th></tr></thead><tbody>{plans.map((e) => { const off = skip.includes(e.id), test = e.id.startsWith('try:'), x = estimate(g, e), name = eventOf(g, e).name, after = [...f.points].reverse().find((p) => p.day <= Math.min(until, e.back + 10))?.cash ?? g.cash; return <tr key={e.id} className={test ? 'you' : ''}>
+            <td><input type="checkbox" checked={!off} aria-label={`Count ${name}`} onChange={() => (test ? setExtra(extra.filter((q) => `try:${q.event}:${q.season}` !== e.id)) : setSkip(toggle(skip, e.id)))} /></td><td className="nowrap">{fmtShort(e.start)}</td><td>{test ? name : <button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => go('calendar', { plan: e.id })}>{name}</button>}<small> {test ? 'Trying it out' : e.status === 'entered' ? 'Entered' : 'Planned'}</small></td><td className="r">{off ? '' : num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r hm">{off ? '' : money(x.cash)}</td><td className={`r ${!off && after < 0 ? 'neg' : ''}`}>{off ? 'Skipped' : money(after)}</td></tr>; })}</tbody><tfoot><tr><td /><td colSpan={2}>{kept.length} trip{kept.length === 1 ? '' : 's'}</td><td className="r">{num(kept.reduce((s, e) => s + estimate(g, e).ptoDays, 0), 1)}</td><td className="r hm">{money(kept.reduce((s, e) => s + estimate(g, e).cash, 0))}</td><td /></tr></tfoot></table></div> : <Empty>Add rallies to see whether the season is affordable. Trying them here costs nothing.</Empty>}
+          <label className="f">Try out a rally<select value="" onChange={(v) => { if (!v.target.value) return; const [event, yr] = v.target.value.split(':'); setExtra([...extra, { event, season: Number(yr) }]); }}><option value="">Choose one to see what it does</option>{(span === 'next' ? [y, y + 1] : [y]).flatMap((yr) => openTo(g, 'all', yr).filter(({ ev }) => !extra.some((q) => q.event === ev.id && q.season === yr)).map(({ ev, e }) => <option key={`${ev.id}:${yr}`} value={`${ev.id}:${yr}`}>{ev.name}, {fmtShort(e.start)}{yr === y ? '' : `, ${yr}`}</option>))}</select></label>
+          {trying && <div className="note board tight"><b>{f.end === real.end ? 'No change to your savings' : `${money(Math.abs(f.end - real.end))} ${f.end > real.end ? 'more' : 'less'} on ${fmtShort(until)}`}{f.ptoEnd !== real.ptoEnd && `, ${num(Math.abs(f.ptoEnd - real.ptoEnd), 1)} ${f.ptoEnd > real.ptoEnd ? 'more' : 'fewer'} days off`}</b><small>Compared with your real plan. The graph shows this version.{plans.some((e) => skip.includes(e.id) && e.status === 'entered') && ' Rallies you have entered stay entered. Withdraw from those on the calendar.'}</small><div className="row"><button type="button" className="go" disabled={!extra.length && !plans.some((e) => skip.includes(e.id) && e.status === 'planned')} onClick={() => { if (act((s) => { commit(s, skip, extra); return true; })) { setSkip([]); setExtra([]); toast('Plan updated'); } }}>Make this the plan</button><button type="button" onClick={() => { setSkip([]); setExtra([]); }}>Back to the real plan</button></div></div>}
         </Panel>
         <Panel title={`Where rally money went in ${y}`} fold="f-spend">
           {spend.length ? <table><tbody>{spend.map(([k, v]) => <tr key={k} title={`${k}: ${money(v)}`}><td className="nowrap">{k}</td><td style={{ width: '55%' }}><span style={{ display: 'block', height: 12, width: `${Math.max(1, (v / top) * 100)}%`, background: 'var(--pine2)', borderRadius: '0 3px 3px 0' }} /></td><td className="r">{money(v)}</td></tr>)}</tbody></table> : <Empty>Nothing spent yet this year.</Empty>}
@@ -91,24 +95,24 @@ function Bank() {
 }
 /** Step line of projected savings. One series, so no legend. */
 function Chart({ f }: { f: Forecast }) {
-  const [hover, setHover] = useState<number | null>(null), W = 1000, H = 250, L = 62, R = 70, T = 14, B = 26;
+  const phone = usePhone(), [hover, setHover] = useState<number | null>(null), W = phone ? 400 : 1000, H = phone ? 220 : 250, L = 62, R = phone ? 14 : 70, T = 14, B = 26;
   const a = f.points[0].day, z = Math.max(a + 1, f.points[f.points.length - 1].day), vals = f.points.map((p) => p.cash), rawMin = Math.min(0, ...vals), rawMax = Math.max(1000, ...vals);
   const step = [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000, 100000, 250000].find((s) => (rawMax - rawMin) / s <= 5) ?? 500000, min = Math.floor(rawMin / step) * step, max = Math.ceil(rawMax / step) * step;
   const x = (d: number) => L + ((d - a) / (z - a)) * (W - L - R), y = (v: number) => T + ((max - v) / (max - min)) * (H - T - B);
   let d = `M${x(a)} ${y(vals[0])}`; f.points.slice(1).forEach((p) => { d += `H${x(p.day)}V${y(p.cash)}`; });
   const ticks = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + i * step), months: number[] = []; for (let q = a + 1; q <= z; q++) if (ymd(q).d === 1) months.push(q);
-  const every = Math.max(1, Math.ceil(months.length / 12)), at = hover === null ? null : [...f.points].reverse().find((p) => p.day <= hover) ?? f.points[0], near = hover === null ? [] : f.flows.filter((q) => q.kind !== 'income' && Math.abs(q.day - hover) <= 4), end = f.points[f.points.length - 1];
+  const every = Math.max(1, Math.ceil(months.length / (phone ? 6 : 12))), at = hover === null ? null : [...f.points].reverse().find((p) => p.day <= hover) ?? f.points[0], near = hover === null ? [] : f.flows.filter((q) => q.kind !== 'income' && Math.abs(q.day - hover) <= 4), end = f.points[f.points.length - 1];
   return (
-    <div style={{ position: 'relative' }} className="scroll">
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: 560, display: 'block' }} role="img" aria-label={`Projected savings from ${money(vals[0])} today to ${money(end.cash)}. The season plan table lists each trip.`} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W; setHover(Math.round(Math.min(z, Math.max(a, a + ((px - L) / (W - L - R)) * (z - a))))); }} onPointerLeave={() => setHover(null)}>
+    <div style={{ position: 'relative' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block', touchAction: 'pan-y' }} role="img" aria-label={`Projected savings from ${money(vals[0])} today to ${money(end.cash)}. The season plan table lists each trip.`} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W; setHover(Math.round(Math.min(z, Math.max(a, a + ((px - L) / (W - L - R)) * (z - a))))); }} onPointerLeave={() => setHover(null)}>
         {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#17211c' : '#d7ddd7'} strokeWidth={1} /><text x={L - 8} y={y(t) + 4} fontSize="13" textAnchor="end" fill="#536058">{money(t)}</text></g>)}
         {months.filter((_, i) => i % every === 0).map((q) => <text key={q} x={x(q)} y={H - 6} fontSize="13" fill="#536058">{MONTHS[ymd(q).m].slice(0, 3)}</text>)}
         <path d={d} fill="none" stroke="#1f5f8b" strokeWidth="2.5" strokeLinejoin="round" />
         {f.flows.filter((q) => q.kind === 'event').map((q, i) => { const p = [...f.points].reverse().find((v) => v.day <= q.day)!; return <circle key={i} cx={x(q.day)} cy={y(p.cash)} r={4.5} fill="#1f5f8b" stroke="#f9faf7" strokeWidth={2} />; })}
-        <text x={W - R + 8} y={y(end.cash) + 5} fontSize="15" fontWeight="600" fill="#17211c">{money(end.cash)}</text>
+        <text x={phone ? W - R : W - R + 8} y={phone ? y(end.cash) + (y(end.cash) < T + 24 ? 20 : -9) : y(end.cash) + 5} textAnchor={phone ? 'end' : 'start'} fontSize="15" fontWeight="600" fill="#17211c">{money(end.cash)}</text>
         {hover !== null && at && <g pointerEvents="none"><line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#536058" /><circle cx={x(hover)} cy={y(at.cash)} r={5} fill="#1f5f8b" stroke="#fff" strokeWidth={2} /></g>}
       </svg>
-      {hover !== null && at && <div className="note" style={{ position: 'absolute', top: 6, left: `${Math.min(70, Math.max(7, (x(hover) / W) * 100 + 1))}%`, pointerEvents: 'none', background: '#fff' }}><b>{money(at.cash)}</b> <small>{fmtFull(hover)}</small>{near.map((q, i) => <div key={i}><small>{q.label}, {money(q.amt)}</small></div>)}</div>}
+      {hover !== null && at && <div className="note" style={{ position: 'absolute', top: 6, ...(x(hover) > W / 2 ? { right: `${100 - (x(hover) / W) * 100 + 2}%` } : { left: `${(x(hover) / W) * 100 + 2}%` }), pointerEvents: 'none', background: '#fff' }}><b>{money(at.cash)}</b> <small>{fmtFull(hover)}</small>{near.map((q, i) => <div key={i}><small>{q.label}, {money(q.amt)}</small></div>)}</div>}
     </div>
   );
 }

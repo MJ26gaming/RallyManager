@@ -46,3 +46,15 @@ export function dropPlans(g: GameState, id: GroupId, season: number): number {
   for (const e of mine) withdraw(g, e);
   return mine.length;
 }
+
+/* ---------- Trying out a season ---------- */
+/** The same career with some trips left out and some others added, for looking at only. */
+export function imagine(g: GameState, skip: string[], extra: { event: string; season: number }[]): GameState {
+  const more = extra.filter((x) => !planOf(g, x.event, x.season)).map((x) => ({ ...draft(g, x.event, x.season), id: `try:${x.event}:${x.season}` })).filter((e) => e.depart > g.day);
+  return { ...g, entries: [...g.entries.filter((e) => !skip.includes(e.id)), ...more].sort((a, b) => a.start - b.start) };
+}
+/** Make it real. Trips you have already paid to enter are left alone. */
+export function commit(g: GameState, skip: string[], extra: { event: string; season: number }[]) {
+  for (const e of g.entries.filter((x) => skip.includes(x.id) && x.status === 'planned')) withdraw(g, e);
+  for (const x of extra) if (!planOf(g, x.event, x.season) && draft(g, x.event, x.season).depart > g.day) addPlan(g, x.event, x.season, 'regional', true);
+}

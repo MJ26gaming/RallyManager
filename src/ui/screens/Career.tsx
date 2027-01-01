@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { fmtDay, fmtShort, yearOf } from '../../sim/dates';
 import { careerStats } from '../../sim/forecast';
 import type { Skill } from '../../sim/types';
+import { attention, fans, POST_HOURS, startPost, TOPIC, type Topic, topicBlock } from '../../sim/posts';
 import { records, tally } from '../../sim/records';
 import { act, set, toast, useGame } from '../store';
 import { Bar, Empty, money, CardTable, num, Panel, Seg, Stat } from '../bits';
@@ -44,6 +45,16 @@ function Work() {
     </Panel>
   );
 }
+/** Posting about it, which some businesses pay for and most people do anyway. */
+function Following() {
+  const g = useGame(), a = attention(g);
+  return (
+    <Panel title="Your page" fold="k-page" hint={`${num(fans(g))} followers`} side={<small>{num(fans(g))} followers</small>}>
+      <p>{POST_HOURS} hours of an evening. Businesses that want to be seen look at this. {a < 1 && `You posted ${fmtShort(g.posted!)}, so people will only half notice another one before ${fmtShort(g.posted! + 21)}.`}</p>
+      <table><tbody>{(Object.keys(TOPIC) as Topic[]).map((t) => { const no = topicBlock(g, t); return <tr key={t}><td><b>{TOPIC[t].name}</b><br /><small>{no ?? TOPIC[t].note}.</small></td><td className="r"><button type="button" className="small" disabled={!!no} aria-label={`Write about ${TOPIC[t].name.toLowerCase()}`} onClick={() => act((s) => { startPost(s, t); return true; }) && toast('Added to your work list')}>Write it</button></td></tr>; })}</tbody></table>
+    </Panel>
+  );
+}
 function RecordBook() {
   const g = useGame(), [by, setBy] = useState<'records' | 'event' | 'car' | 'codriver'>('records');
   if (!g.reports.length) return null;
@@ -76,10 +87,11 @@ export function Career() {
         </Panel>
       </div>}
       {tab === 'work' && <><Work />
+      <Following />
       <Panel title="Local businesses" fold="k-biz" hint={`${g.sponsors.length} nearby`}><p>Most say no. Each proposal takes five hours from your evenings, and every visit makes the next one easier.</p>
         <CardTable><thead><tr><th>Business</th><th>Could offer</th><th>Cares about</th><th>Your case</th><th>Status</th></tr></thead><tbody>{g.sponsors.map((s) => { const o = pitchOdds(g, s), working = g.tasks.some((t) => t.kind === 'pitch' && t.ref === s.id); return (
           <tr key={s.id} className={s.deal ? 'you' : ''}><td style={{ minWidth: 220 }}><b>{s.name}</b><br /><small>{s.type}. {s.pitch}</small></td><td>{{ parts: 'Parts discount', labor: 'Cheaper shop labor', tires: 'Tire discount', cash: 'A little cash' }[s.kind]}</td><td>{{ community: 'Showing up locally', results: 'Finishing well', exposure: 'Being seen' }[s.wants]}</td><td><small>{o.reasons.join('. ')}.</small></td>
-            <td style={{ minWidth: 200 }}>{s.deal ? <span>{dealText(s)}<br /><small>{s.deal.events} of {s.deal.needEvents} starts{s.deal.needShows ? `, ${s.deal.shows} of ${s.deal.needShows} appearance` : ''}. Until {fmtShort(s.deal.until)}, {yearOf(s.deal.until)}</small></span> : s.cooldown > g.day + 2000 ? <small>Closed for good</small> : <span className="row"><button type="button" className="small" disabled={working || s.cooldown > g.day} onClick={() => act((x) => pitch(x, s.id))}>{working ? 'On the work list' : 'Prepare a proposal'}</button><small>{s.cooldown > g.day ? `Try again after ${fmtShort(s.cooldown)}` : `${Math.round(o.p * 100)}% chance`}</small></span>}</td></tr>); })}</tbody></CardTable></Panel>
+            <td style={{ minWidth: 200 }}>{s.deal ? <span>{dealText(s)}<br /><small>{s.deal.events} of {s.deal.needEvents} starts{s.deal.needShows ? `, ${s.deal.shows} of ${s.deal.needShows} appearance` : ''}{s.deal.needPosts ? `, ${s.deal.posts ?? 0} of ${s.deal.needPosts} posts` : ''}. Until {fmtShort(s.deal.until)}, {yearOf(s.deal.until)}</small></span> : s.cooldown > g.day + 2000 ? <small>Closed for good</small> : <span className="row"><button type="button" className="small" disabled={working || s.cooldown > g.day} onClick={() => act((x) => pitch(x, s.id))}>{working ? 'On the work list' : 'Prepare a proposal'}</button><small>{s.cooldown > g.day ? `Try again after ${fmtShort(s.cooldown)}` : `${Math.round(o.p * 100)}% chance`}</small></span>}</td></tr>); })}</tbody></CardTable></Panel>
       </>}
       {tab === 'history' && <>{g.reports.length > 1 && <Panel title="Rally by rally"><RallyHistory g={g} /></Panel>}<RecordBook />
       <Panel title="Every rally" fold="k-all" hint={g.reports.length}><Reports g={g} /></Panel>

@@ -1,4 +1,5 @@
 import { presence } from './look';
+import { fans, pullOf, WANT_POSTS } from './posts';
 import { MEDIA_COVERS } from './media';
 import { BIZ } from '../data/names';
 import { EVENTS, SCHOOLS } from '../data/events';
@@ -35,7 +36,7 @@ export function pitchOdds(g: GameState, s: Sponsor): { p: number; reasons: strin
   const reasons = [`Reputation ${Math.round(g.rep)}`, `Interest ${Math.round(s.warmth)}`];
   if (s.wants === 'results') { p += pods * 0.09 + fin * 0.02; reasons.push(`${pods} class podium${pods === 1 ? '' : 's'} in the past year`); }
   if (s.wants === 'community') { p += Math.min(fin, 4) * 0.045 + 0.05; reasons.push(`${fin} finish${fin === 1 ? '' : 'es'} in the past year`); }
-  if (s.wants === 'exposure') { p += Math.min(recent.length, 6) * 0.03 + (recent.some((r) => r.level === 'national') ? 0.08 : 0); reasons.push(`${recent.length} start${recent.length === 1 ? '' : 's'} in the past year`); const own = g.cars.find((x) => x.id === g.activeCar) ?? g.cars[0], look = own && presence(own); if (look) { p += look.p; reasons.push(look.why); } }
+  if (s.wants === 'exposure') { p += Math.min(recent.length, 6) * 0.03 + (recent.some((r) => r.level === 'national') ? 0.08 : 0); reasons.push(`${recent.length} start${recent.length === 1 ? '' : 's'} in the past year`); p += pullOf(g); reasons.push(`${fans(g).toLocaleString('en-US')} followers`); const own = g.cars.find((x) => x.id === g.activeCar) ?? g.cars[0], look = own && presence(own); if (look) { p += look.p; reasons.push(look.why); } }
   if (!g.cars.length) { p *= 0.2; reasons.push('No car to put a sticker on'); }
   return { p: clamp(p, 0.01, 0.85), reasons };
 }
@@ -57,9 +58,9 @@ export function resolvePitch(g: GameState, id: string) {
 }
 export function signDeal(g: GameState, s: Sponsor, bonus = 0) {
   const value = s.kind === 'cash' ? Math.round((250 + g.rep * 11 + range(g, 0, 250) + bonus) / 50) * 50 : s.kind === 'labor' ? int(g, 25, 45) : s.kind === 'tires' ? int(g, 8, 15) : int(g, 8, 16);
-  s.deal = { since: g.day, until: g.day + 365, value, events: 0, shows: 0, needEvents: s.wants === 'results' ? 3 : 2, needShows: s.wants === 'results' ? 0 : 1 };
+  s.deal = { since: g.day, until: g.day + 365, value, events: 0, shows: 0, needEvents: s.wants === 'results' ? 3 : 2, needShows: s.wants === 'results' ? 0 : 1, ...(s.wants === 'exposure' ? { needPosts: WANT_POSTS } : {}) };
   s.warmth = 60;
-  mail(g, s.name, "Let's do it", `${dealText(s)} In return: ${s.deal.needEvents} rally starts in twelve months${s.deal.needShows ? ' and one Saturday with the car out front' : ''}.`, 'good');
+  mail(g, s.name, "Let's do it", `${dealText(s)} In return: ${s.deal.needEvents} rally starts in twelve months${s.deal.needShows ? ' and one Saturday with the car out front' : ''}${s.deal.needPosts ? `, and ${s.deal.needPosts} posts with our name in them` : ''}.`, 'good');
   if (s.kind === 'cash') post(g, 'Sponsor', value, `${s.name} sponsorship`);
   if (s.deal.needShows) g.tasks.push({ id: uid(g, 'task'), kind: 'appearance', title: `Car display for ${s.name}`, hours: 5, done: 0, ready: g.day + 7, ref: s.id });
   g.milestones.firstSponsor ??= g.day;
@@ -71,12 +72,12 @@ export function dealText(s: Sponsor) {
 export function checkDeals(g: GameState) {
   for (const s of g.sponsors) {
     if (!s.deal || s.deal.until > g.day) continue;
-    const seen = s.deal.media ?? 0, short = Math.max(0, s.deal.needEvents - s.deal.events) + Math.max(0, s.deal.needShows - s.deal.shows);
+    const seen = s.deal.media ?? 0, short = Math.max(0, s.deal.needEvents - s.deal.events) + Math.max(0, s.deal.needShows - s.deal.shows) + ((s.deal.posts ?? 0) < (s.deal.needPosts ?? 0) ? 1 : 0);
     const met = short === 0 || (short === 1 && seen >= MEDIA_COVERS);
     if (met && short) mail(g, s.name, 'About our agreement', 'You came up one short, but we saw our name all year. Call it even.', 'good');
     s.deal = null;
     if (met) { s.warmth = 72; signDeal(g, s, Math.min(400, seen * 30)); }
-    else { s.warmth = 10; s.cooldown = g.day + 150; g.rep = clamp(g.rep - 2); mail(g, s.name, 'We are going to pass this year', 'You did not make the starts or appearances we agreed on. No hard feelings, but we have to move on.', 'bad'); }
+    else { s.warmth = 10; s.cooldown = g.day + 150; g.rep = clamp(g.rep - 2); mail(g, s.name, 'We are going to pass this year', 'You did not do everything we agreed on. No hard feelings, but we have to move on.', 'bad'); }
   }
 }
 

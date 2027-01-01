@@ -79,14 +79,14 @@ export interface Entry {
   rental?: { kind: RentalKind; who: string; price: number; paid: number; deposit: number; cap: number; car: Car };
 }
 export interface Task {
-  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply' | 'build' | 'fit';
+  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor' | 'comply' | 'build' | 'fit' | 'content';
   title: string; hours: number; done: number; ready: number; car?: string; comp?: CompKey; method?: Method; ref?: string;
 }
 export type Method = 'service' | 'part' | 'used' | 'new' | 'pro';
 export interface ShopJob { id: string; car: string; comp: CompKey; done: number }
 export interface Sponsor {
   id: string; name: string; type: string; kind: 'parts' | 'labor' | 'tires' | 'cash'; wants: 'community' | 'results' | 'exposure'; pitch: string;
-  warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number; media?: number } | null;
+  warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number; media?: number; posts?: number; needPosts?: number } | null;
 }
 export interface Training { id: string; kind: 'rallycross' | 'test' | 'school' | 'volunteer' | 'sprint' | 'autocross' | 'ice' | 'coach' | 'recce'; school?: string; start: number; end: number; cost: number; ptoDays: number; lead: number }
 export interface Mail { id: number; day: number; from: string; subject: string; body: string; read: boolean; tone: 'info' | 'good' | 'bad' }
@@ -207,6 +207,8 @@ export interface GameState {
   stops?: 'stage' | 'loop' | 'trouble';
   helpers?: { id: string; day: number; yes: boolean }[];
   /** Photos and video still being edited. */
+  /** People following along, the day of the last post, the report it was about, and the year you last added up the bill in public. */
+  fans?: number; posted?: number; told?: string; billed?: number;
   footage?: { due: number; kind: MediaKind; who: string; event: string; result: EventReport['result']; podium: boolean; national: boolean; stages: number }[];
   /** Times caught cheating, and the last day of any ban from national entries. */
   strikes?: number; ban?: number;
