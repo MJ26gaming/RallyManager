@@ -1,3 +1,5 @@
+import { isOpen } from '../../sim/unfold';
+import { StillToCome } from '../Later';
 import { useMemo, useState } from 'react';
 import { K } from '../../data/constants';
 import { boss, dayRate, disposable } from '../../sim/core';
@@ -70,66 +72,72 @@ export function Finances() {
           ) : (
             <Stat label="PTO available" value={num(g.pto, 1)} note={`${num(ye.ptoEnd, 1)} left at year end`} bad={ye.ptoLow < 0} />
           )}
-          <Stat label={`Rally spending, ${y}`} value={money(st.year)} note="Net of refunds and sales" />
-          <Stat
-            label="Cost per stage mile"
-            value={st.miles ? money(st.perMile) : 'No miles yet'}
-            note={st.miles ? `${money(st.eventPerMile)} counting event costs only` : undefined}
-          />
-          <Stat label="Repairs and spares" value={money(st.repairs)} note="Career total" />
-          <Stat label="Entered, finished" value={`${st.entered}, ${st.finished}`} />
+          {isOpen(g, 'books') && (
+            <>
+              <Stat label={`Rally spending, ${y}`} value={money(st.year)} note="Net of refunds and sales" />
+              <Stat
+                label="Cost per stage mile"
+                value={st.miles ? money(st.perMile) : 'No miles yet'}
+                note={st.miles ? `${money(st.eventPerMile)} counting event costs only` : undefined}
+              />
+              <Stat label="Repairs and spares" value={money(st.repairs)} note="Career total" />
+              <Stat label="Entered, finished" value={`${st.entered}, ${st.finished}`} />
+            </>
+          )}
         </div>
       </Panel>
       <div className="cols c11">
-        <Panel title="What it all adds up to" fold="f-sums" hint={st.hours ? `${money(st.perHour)} an hour` : undefined}>
-          <table className="cost">
-            <tbody>
-              <tr>
-                <td>Cost per hour on stage</td>
-                <td className="r">{st.hours ? money(st.perHour) : 'No hours yet'}</td>
-              </tr>
-              <tr>
-                <td>
-                  Cost per championship point<small>{num(st.points, 0)} class points so far</small>
-                </td>
-                <td className="r">{st.points ? money(st.perPoint) : 'No points yet'}</td>
-              </tr>
-              <tr>
-                <td>Days off used for rallies</td>
-                <td className="r">{num(st.pto, 1)}</td>
-              </tr>
-              <tr>
-                <td>
-                  Hours in the garage<small>Nobody pays you for these</small>
-                </td>
-                <td className="r">{num(st.prep, 0)}</td>
-              </tr>
-              <tr>
-                <td>
-                  Tires and spares on the shelf<small>What you could sell them for</small>
-                </td>
-                <td className="r">{money(st.stock)}</td>
-              </tr>
-              <tr>
-                <td>
-                  Repairs you are putting off<small>New parts for anything below 55</small>
-                </td>
-                <td className={`r ${st.due > 1500 ? 'neg' : ''}`}>{money(st.due)}</td>
-              </tr>
-              {g.cars.length > 0 && (
+        {isOpen(g, 'books') && (
+          <Panel title="What it all adds up to" fold="f-sums" hint={st.hours ? `${money(st.perHour)} an hour` : undefined}>
+            <table className="cost">
+              <tbody>
+                <tr>
+                  <td>Cost per hour on stage</td>
+                  <td className="r">{st.hours ? money(st.perHour) : 'No hours yet'}</td>
+                </tr>
                 <tr>
                   <td>
-                    Put into the cars you own<small>They would sell for {money(st.worth)}</small>
+                    Cost per championship point<small>{num(st.points, 0)} class points so far</small>
                   </td>
-                  <td className="r">{money(st.into)}</td>
+                  <td className="r">{st.points ? money(st.perPoint) : 'No points yet'}</td>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </Panel>
-        <Bank />
+                <tr>
+                  <td>Days off used for rallies</td>
+                  <td className="r">{num(st.pto, 1)}</td>
+                </tr>
+                <tr>
+                  <td>
+                    Hours in the garage<small>Nobody pays you for these</small>
+                  </td>
+                  <td className="r">{num(st.prep, 0)}</td>
+                </tr>
+                <tr>
+                  <td>
+                    Tires and spares on the shelf<small>What you could sell them for</small>
+                  </td>
+                  <td className="r">{money(st.stock)}</td>
+                </tr>
+                <tr>
+                  <td>
+                    Repairs you are putting off<small>New parts for anything below 55</small>
+                  </td>
+                  <td className={`r ${st.due > 1500 ? 'neg' : ''}`}>{money(st.due)}</td>
+                </tr>
+                {g.cars.length > 0 && (
+                  <tr>
+                    <td>
+                      Put into the cars you own<small>They would sell for {money(st.worth)}</small>
+                    </td>
+                    <td className="r">{money(st.into)}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </Panel>
+        )}
+        {isOpen(g, 'bank') && <Bank />}
       </div>
-      <Honest />
+      {isOpen(g, 'books') && <Honest />}
       <Panel
         title={trying ? 'Savings forecast, trying things out' : 'Savings forecast'}
         side={
@@ -316,40 +324,42 @@ export function Finances() {
             </div>
           )}
         </Panel>
-        <Panel title={`Where rally money went in ${y}`} fold="f-spend">
-          {spend.length ? (
-            <table>
-              <tbody>
-                {spend.map(([k, v]) => (
-                  <tr key={k} title={`${k}: ${money(v)}`}>
-                    <td className="nowrap">{k}</td>
-                    <td style={{ width: '55%' }}>
-                      <span
-                        style={{
-                          display: 'block',
-                          height: 12,
-                          width: `${Math.max(1, (v / top) * 100)}%`,
-                          background: 'var(--pine2)',
-                          borderRadius: '0 3px 3px 0',
-                        }}
-                      />
-                    </td>
-                    <td className="r">{money(v)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <Empty>Nothing spent yet this year.</Empty>
-          )}
-        </Panel>
+        {isOpen(g, 'books') && (
+          <Panel title={`Where rally money went in ${y}`} fold="f-spend">
+            {spend.length ? (
+              <table>
+                <tbody>
+                  {spend.map(([k, v]) => (
+                    <tr key={k} title={`${k}: ${money(v)}`}>
+                      <td className="nowrap">{k}</td>
+                      <td style={{ width: '55%' }}>
+                        <span
+                          style={{
+                            display: 'block',
+                            height: 12,
+                            width: `${Math.max(1, (v / top) * 100)}%`,
+                            background: 'var(--pine2)',
+                            borderRadius: '0 3px 3px 0',
+                          }}
+                        />
+                      </td>
+                      <td className="r">{money(v)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <Empty>Nothing spent yet this year.</Empty>
+            )}
+          </Panel>
+        )}
       </div>
       {g.day - g.startDay > 30 && (
         <Panel title="Savings so far" fold="f-past" hint={money(g.cash)}>
           <SavingsSoFar g={g} />
         </Panel>
       )}
-      <ByMonth />
+      {isOpen(g, 'books') && <ByMonth />}
       <Panel
         title="Ledger"
         fold="f-ledger"
@@ -410,6 +420,7 @@ export function Finances() {
           )}
         </div>
       </Panel>
+      <StillToCome parts={['books', 'bank']} />
     </>
   );
 }

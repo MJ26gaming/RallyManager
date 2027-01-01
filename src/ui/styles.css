@@ -1788,6 +1788,12 @@ button.on {
   border-color: var(--pine);
   margin-bottom: 16px;
 }
+.later {
+  margin-top: 14px;
+}
+.later small {
+  flex: 1 1 240px;
+}
 .hintbar {
   flex-wrap: nowrap;
   align-items: center;

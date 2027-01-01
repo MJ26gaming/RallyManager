@@ -691,6 +691,8 @@ export interface GameState {
   feats?: Record<string, number>;
   /** Notes for new players: which ones they have read, and whether they want any. */
   intro?: { seen: string[]; off?: boolean };
+  /** Parts of the game that have turned up so far, the ones not looked at yet, and the day of the last batch. Without it, everything shows. */
+  gradual?: { open: string[]; fresh: string[]; day: number };
   fans?: number;
   posted?: number;
   told?: string;

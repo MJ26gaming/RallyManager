@@ -1,3 +1,4 @@
+import { unfold } from '../sim/unfold';
 import { earn, featById } from '../sim/feats';
 import { useSyncExternalStore } from 'react';
 import type { GameState } from '../sim/types';
@@ -106,6 +107,7 @@ export function act<T>(f: (g: GameState) => T): T | undefined {
   try {
     const out = f(next),
       had = ui.game!.feats;
+    unfold(next);
     earn(next);
     set({ game: next });
     if (had) cheer(Object.keys(next.feats!).filter((k) => had[k] === undefined));

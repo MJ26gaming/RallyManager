@@ -1,3 +1,4 @@
+import { isOpen } from './unfold';
 import { FIRST, LAST } from '../data/names';
 import { pack, type MediaKind } from '../data/media';
 import { mail, post, refuse } from './core';
@@ -8,6 +9,7 @@ import type { Entry, EventReport, GameState } from './types';
 const who = (g: GameState) => `${pick(g, FIRST)} ${pick(g, LAST)}`;
 /** Bigger events bring more cameras. Called once, when an entry is paid. */
 export function pitchMedia(g: GameState, e: Entry) {
+  if (!isOpen(g, 'media')) return;
   const ev = eventOf(g, e),
     big = e.level === 'national' ? 0.3 : ev.field >= 50 ? 0.15 : 0,
     kinds: MediaKind[] = [];

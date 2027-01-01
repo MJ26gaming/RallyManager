@@ -1,3 +1,4 @@
+import { unfold } from './unfold';
 import { creep, nextYear, raiseFor, trimmed } from './household';
 import { applyLinked, isLinked, laterDay } from './linked';
 import { closing, review } from './review';
@@ -470,6 +471,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
       'bad',
     );
   }
+  unfold(g);
   if (g.feats) earn(g);
   if (g.cash < -K.creditLimit && !g.decisions.some((x) => x.title === 'The bank has called')) collapse(g);
   return used;

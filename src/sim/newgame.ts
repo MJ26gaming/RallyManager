@@ -1,3 +1,4 @@
+import { unfold } from './unfold';
 import { JOBS } from '../data/constants';
 import { COMPS } from '../data/cars';
 import { mail, post } from './core';
@@ -33,6 +34,8 @@ export interface Setup {
   seed: string;
   scenario?: string;
   passport?: boolean;
+  /** Let the less urgent parts of the game turn up as they start to matter. */
+  gradual?: boolean;
 }
 export const DIFFICULTY = {
   relaxed: { label: 'Relaxed', risk: 0.7, cost: 0.7, note: 'Fewer accidents, kinder bills' },
@@ -191,6 +194,7 @@ export function newGame(s: Setup): GameState {
   seedRivals(g);
   seedSponsors(g);
   refreshMarket(g);
+  if (s.gradual) g.gradual = { open: [], fresh: [], day: -99 };
   const sc = s.scenario ? SCENARIO_BY_ID[s.scenario] : undefined;
   if (sc) applyScenario(g, sc);
   else
@@ -201,5 +205,6 @@ export function newGame(s: Setup): GameState {
       `$${s.savings.toLocaleString()} saved, ${s.pto} days of PTO a year, and no good reason to do this. Find a car, pick a rally you can reach, find someone to read the notes, and get home before work on Monday. Keep some money back for tires, a helmet and the thing that will break first.`,
       'good',
     );
+  unfold(g, true);
   return g;
 }

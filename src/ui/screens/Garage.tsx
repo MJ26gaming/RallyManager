@@ -1,3 +1,5 @@
+import { isOpen } from '../../sim/unfold';
+import { StillToCome } from '../Later';
 import { placed } from '../../sim/decals';
 import { WorksPanel } from '../Works';
 import { restrictable } from '../../sim/plan';
@@ -114,7 +116,8 @@ import { farewell, routine, when } from '../../sim/story';
 type Tab = 'car' | 'shop' | 'tires' | 'rig' | 'market';
 export function Garage() {
   const g = useGame(),
-    [tab, setTab] = useState<Tab>((useUi().tab as Tab | null) ?? (g.cars.length ? 'car' : 'market'));
+    want = useUi().tab,
+    [tab, setTab] = useState<Tab>(want === 'own' ? 'car' : ((want as Tab | null) ?? (g.cars.length ? 'car' : 'market')));
   return (
     <>
       <div className="head">
@@ -130,13 +133,13 @@ export function Garage() {
             { id: 'shop', label: 'Workshop' },
             { id: 'tires', label: `Tires, ${g.tires.filter((t) => t.status === 'ok').length}` },
             { id: 'rig', label: 'Tow rig and spares' },
-            { id: 'market', label: `Cars for sale, ${g.market.length + (g.finds?.length ?? 0)}` },
+            { id: 'market', label: `Cars for sale, ${g.market.length + (isOpen(g, 'build') ? (g.finds?.length ?? 0) : 0)}` },
           ]}
           onChange={setTab}
         />
       </div>
       {tab === 'car' ? (
-        <CarTab toMarket={() => setTab('market')} />
+        <CarTab toMarket={() => setTab('market')} start={want === 'own' ? 'own' : undefined} />
       ) : tab === 'shop' ? (
         <Workshop />
       ) : tab === 'tires' ? (
@@ -146,15 +149,16 @@ export function Garage() {
       ) : (
         <Market onBuy={() => setTab('car')} />
       )}
+      <StillToCome parts={tab === 'market' ? ['build', 'works'] : tab === 'tires' ? ['contingency'] : tab === 'car' ? ['upgrades'] : []} />
     </>
   );
 }
-function CarTab({ toMarket }: { toMarket: () => void }) {
+function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own' }) {
   const g = useGame(),
     c = car(g),
     [k, setK] = useState<CompKey>('suspension'),
     [sell, setSell] = useState(false),
-    [view, setView] = useState<'cond' | 'own' | 'story'>('cond'),
+    [view, setView] = useState<'cond' | 'own' | 'story'>(start === 'own' ? 'own' : 'cond'),
     own = view === 'own',
     cond = view === 'cond',
     story = view === 'story';
@@ -195,7 +199,7 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
         value={view}
         options={[
           { id: 'cond', label: 'Condition and repairs' },
-          { id: 'own', label: 'Upgrades, looks and papers' },
+          { id: 'own', label: isOpen(g, 'upgrades') ? 'Upgrades and looks' : 'Lights and looks' },
           { id: 'story', label: 'Its story' },
         ]}
         onChange={setView}
@@ -365,7 +369,7 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
               </div>
             </Panel>
           )}
-          {own && !c.project?.length && !c.totalled && <UpgradePanel c={c} />}
+          {own && !c.project?.length && !c.totalled && isOpen(g, 'upgrades') && <UpgradePanel c={c} />}
         </div>
         <div className="stack" id="system">
           {cond && (
@@ -424,7 +428,7 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
           {own && (
             <>
               <PaintPanel c={c} />
-              <Shared c={c} />
+              {isOpen(g, 'bank') && <Shared c={c} />}
             </>
           )}
           {story && (
@@ -667,50 +671,52 @@ function TireTab() {
             </div>
           </div>
         </Panel>
-        <Panel title="Tire contingency" fold="g-cont" hint="Small print">
-          <p>Finish on four matching tires you bought new. Each maker has its own small print.</p>
-          <table>
-            <tbody>
-              {BRANDS.map((b) => (
-                <tr key={b.id}>
-                  <td>
-                    <b>{b.name}</b>
-                    <br />
-                    <small>{b.deal}</small>
-                  </td>
-                  <td className="r">
-                    {b.id === 'lake' ? (
-                      g.promoYear === yearOf(g.day) ? (
-                        <span className="pos">Registered</span>
-                      ) : (
-                        <small>Register when you enter</small>
-                      )
-                    ) : b.id === 'wheel' ? (
-                      inProgram(g) ? (
-                        <span className="pos">Driver program</span>
-                      ) : g.wheel?.closed === yearOf(g.day) ? (
-                        <span className="neg">Closed</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="small"
-                          onClick={() =>
-                            act((s) => {
-                              joinWheel(s);
-                              return true;
-                            }) && toast('Approved. 20% off Wheel Road tires')
-                          }
-                        >
-                          Join, free
-                        </button>
-                      )
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
+        {isOpen(g, 'contingency') && (
+          <Panel title="Tire contingency" fold="g-cont" hint="Small print">
+            <p>Finish on four matching tires you bought new. Each maker has its own small print.</p>
+            <table>
+              <tbody>
+                {BRANDS.map((b) => (
+                  <tr key={b.id}>
+                    <td>
+                      <b>{b.name}</b>
+                      <br />
+                      <small>{b.deal}</small>
+                    </td>
+                    <td className="r">
+                      {b.id === 'lake' ? (
+                        g.promoYear === yearOf(g.day) ? (
+                          <span className="pos">Registered</span>
+                        ) : (
+                          <small>Register when you enter</small>
+                        )
+                      ) : b.id === 'wheel' ? (
+                        inProgram(g) ? (
+                          <span className="pos">Driver program</span>
+                        ) : g.wheel?.closed === yearOf(g.day) ? (
+                          <span className="neg">Closed</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="small"
+                            onClick={() =>
+                              act((s) => {
+                                joinWheel(s);
+                                return true;
+                              }) && toast('Approved. 20% off Wheel Road tires')
+                            }
+                          >
+                            Join, free
+                          </button>
+                        )
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
+        )}
       </div>
       <div className="stack">
         <Panel title="Buy tires" fold={ts.length ? 'g-buy' : undefined} hint="Prices">
@@ -1477,7 +1483,7 @@ function Trailer({ g }: { g: GameState }) {
 function Market({ onBuy }: { onBuy: () => void }) {
   const g = useGame(),
     [id, setId] = useState(g.market[0]?.id),
-    finds = g.finds ?? [],
+    finds = isOpen(g, 'build') ? (g.finds ?? []) : [],
     l: Listing | undefined = [...g.market, ...finds].find((x) => x.id === id) ?? g.market[0];
   const short = useShort(g.market, 5, (x) => x.id === l?.id);
   if (!l)
@@ -1538,7 +1544,7 @@ function Market({ onBuy }: { onBuy: () => void }) {
           </div>
           {short.more}
         </Panel>
-        <WorksPanel />
+        {isOpen(g, 'works') && <WorksPanel />}
         {finds.length > 0 && (
           <Panel
             title="Cars to build"

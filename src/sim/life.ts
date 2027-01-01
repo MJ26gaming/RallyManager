@@ -1,3 +1,4 @@
+import { green } from './unfold';
 import { linkedNow, runLinked } from './linked';
 import { an } from './knack';
 import { K } from '../data/constants';
@@ -645,7 +646,9 @@ const EVENTS: LifeEvent[] = [
 
 export function maybeLife(g: GameState) {
   if (g.day < g.lifeDay || g.rally) return;
-  const links = linkedNow(g),
+  // Before the first rally there is enough to learn without a story of its own every month.
+  const first = green(g),
+    links = first ? [] : linkedNow(g),
     ws = [...EVENTS.map((e) => e.w(g)), ...links.map((x) => x.w)],
     sum = ws.reduce((a, b) => a + b, 0);
   let x = range(g, 0, sum);
@@ -657,6 +660,6 @@ export function maybeLife(g: GameState) {
       break;
     }
   }
-  g.lifeDay = g.day + int(g, 24, 52);
+  g.lifeDay = g.day + int(g, 24, 52) * (first ? 2 : 1);
 }
 export const creditLimit = K.creditLimit;

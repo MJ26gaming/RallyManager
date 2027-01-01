@@ -128,7 +128,7 @@ function localPay(jobId: string, home: string) {
 }
 function Create({ onBack }: { onBack: () => void }) {
   useSpot('career setup');
-  const [s, setS] = useState<Setup>(DEFAULT_SETUP),
+  const [s, setS] = useState<Setup>({ ...DEFAULT_SETUP, gradual: true }),
     [q, setQ] = useState('Kansas City, MO'),
     [open, setOpen] = useState(false);
   const up = (p: Partial<Setup>) => setS((x) => ({ ...x, ...p }));
@@ -181,7 +181,7 @@ function Create({ onBack }: { onBack: () => void }) {
               type="button"
               aria-pressed={(s.scenario ?? 'custom') === (x?.id ?? 'custom')}
               onClick={() => {
-                const n: Setup = { ...DEFAULT_SETUP, ...x?.setup, scenario: x?.id };
+                const n: Setup = { ...DEFAULT_SETUP, ...x?.setup, scenario: x?.id, gradual: s.gradual };
                 setS(n);
                 const h = cityOf(n.home);
                 setQ(`${h.name}, ${h.state}`);
@@ -401,6 +401,15 @@ function Create({ onBack }: { onBack: () => void }) {
             onChange={(v) => up({ difficulty: v })}
           />
           <p>{DIFFICULTY[s.difficulty].note}.</p>
+          <label className="check">
+            <input type="checkbox" checked={!!s.gradual} onChange={(e) => up({ gradual: e.target.checked })} />
+            <span>
+              Bring things in gradually{' '}
+              <small>
+                Sponsors, standings, upgrades and the rest turn up when they start to matter. Untick it if you have played before.
+              </small>
+            </span>
+          </label>
         </Panel>
       </div>
       <div className="row">

@@ -1,3 +1,4 @@
+import { showAll } from '../sim/unfold';
 import { TERMS, TIPS } from '../data/intro';
 import { dismiss, fell, learned, lessons, setTips, teaching } from '../sim/intro';
 import { act, go, toast, useGame } from './store';
@@ -60,11 +61,14 @@ export function FirstSteps({ onTerms }: { onTerms: () => void }) {
           type="button"
           className="quiet"
           onClick={() => {
-            act((s) => setTips(s, false));
-            toast('Tips hidden. Turn them back on under Save and menu');
+            act((s) => {
+              setTips(s, false);
+              showAll(s);
+            });
+            toast('Everything is showing. Tips are under Save and menu');
           }}
         >
-          I know how this works, hide the tips
+          I know how this works, show me everything
         </button>
       </div>
     </Panel>

@@ -12,6 +12,9 @@ import { Names } from './Names';
 import { act, closeGame, flush, go, set, toast, useGame, useUi, type Screen } from './store';
 import { exportGame } from './db';
 import { FirstSteps, Terms, Tip } from './Intro';
+import { Fresh, ShowAll } from './Later';
+import { isOpen } from '../sim/unfold';
+import type { GameState } from '../sim/types';
 import { setTips, teaching } from '../sim/intro';
 import { RivalView } from './RivalCard';
 import { Modal, money, num, tone, days } from './bits';
@@ -60,6 +63,7 @@ const GROUPED: [string, [Screen, string][]][] = [
   ],
 ];
 const NAV = GROUPED.flatMap((x) => x[1]);
+const shown = (g: GameState, id: Screen) => id !== 'standings' || isOpen(g, 'standings');
 
 /** What fits in the bar at the bottom of a phone. These never move. The rest is under More, and a running rally has a strip of its own. */
 const MAIN: Screen[] = ['dashboard', 'calendar', 'map', 'garage'];
@@ -102,7 +106,7 @@ function Play() {
         <div className="brand">Privateer</div>
         <div className="team">{g.team}</div>
         <nav aria-label="Main">
-          {GROUPED.flatMap(([head, items]) => [
+          {GROUPED.map(([head, items]) => [head, items.filter(([id]) => shown(g, id))] as const).flatMap(([head, items]) => [
             <span key={head} className="grp">
               {head}
             </span>,
@@ -164,6 +168,7 @@ function Play() {
             </p>
           )}
           {ui.screen === 'dashboard' && <FirstSteps onTerms={() => setTerms(true)} />}
+          {ui.screen === 'dashboard' && <Fresh />}
           <Tip id={ui.screen} />
           {ui.screen === 'dashboard' && <Dashboard />}
           {ui.screen === 'calendar' && <CalendarScreen />}
@@ -179,7 +184,7 @@ function Play() {
       {more && (
         <Modal title="Go to" onClose={() => setMore(false)}>
           <div className="goto">
-            {NAV.filter(([id]) => !MAIN.includes(id)).map(([id, label]) => (
+            {NAV.filter(([id]) => !MAIN.includes(id) && shown(g, id)).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -248,6 +253,12 @@ function Play() {
               {teaching(g) ? 'Hide tips' : 'Show tips'}
             </button>
           </div>
+          {g.gradual && (
+            <div className="row sb note">
+              <span>Some of the game turns up later, when it starts to matter.</span>
+              <ShowAll />
+            </div>
+          )}
           <details>
             <summary>Change your name or the team's</summary>
             <Names />

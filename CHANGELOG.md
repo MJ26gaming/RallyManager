@@ -1,5 +1,9 @@
 # What changed
 
+## v0.36
+
+A quieter start. A new career opens with a car to find, a rally to pick, a job and the people who help. Standings, sponsors, upgrades, season deals, protests and the rest turn up as they start to matter, two at a time, with a line saying why now. Anything you need today does not wait: lose your job and the other jobs are there. Nothing hides again once it has arrived, careers already under way are unchanged, and one button shows everything from the start.
+
 ## v0.35
 
 Somebody else checked the work. An outside review of v0.34 found 23 mistakes and this fixes them. The fight card no longer promises that pushing will catch somebody when you have been pushing all day, and its seconds now count weather and darkness. A roadside repair moves you down the results when it should. The cash forecast knows about raises, prices and the household cutting back. A Saturday promised to an old job ends with the job, a co-driver with a broken wrist misses every rally until it heals, and a wreck on display cannot be repaired while it is out there. Playtest mode counts time, returns and second entries properly.

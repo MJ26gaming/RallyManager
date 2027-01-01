@@ -43,7 +43,7 @@ export const TIPS: Record<string, string> = {
     'Rallies are paid for out of what your job leaves you each month. The forecast already counts every rally in your plan, so look here before you add another.',
   standings: 'Any finish can score points. Nobody has to chase a title, and plenty of people here never do.',
   career:
-    'Training is slow, and it is the only thing you cannot crash. Sponsors are hard to get, and mostly offer parts, discounts or a free afternoon of labor.',
+    'Training is slow, and it is the only thing you cannot crash. Volunteering at a rally costs nearly nothing and shows you how one works.',
   'r-loadout': 'Pack what you might need. Parts you leave at home cannot be fitted at service.',
   'r-tech':
     'An inspector goes over the car before you may start. Most problems can be fixed tonight, for more than they would have cost at home.',

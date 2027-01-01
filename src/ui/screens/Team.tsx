@@ -1,3 +1,5 @@
+import { isOpen } from '../../sim/unfold';
+import { StillToCome } from '../Later';
 import { useState } from 'react';
 import { LODGING } from '../../data/constants';
 import { fmtShort, yearOf } from '../../sim/dates';
@@ -47,7 +49,7 @@ export function Team() {
           options={[
             { id: 'codriver', label: 'Co-drivers' },
             { id: 'crew', label: 'Crew' },
-            { id: 'shop', label: 'Prep shop' },
+            ...(isOpen(g, 'season') ? [{ id: 'shop' as const, label: 'Prep shop' }] : []),
           ]}
           onChange={setRole}
         />
@@ -240,7 +242,7 @@ export function Team() {
                             </small>
                           </span>
                         ))}
-                      {many >= PACT_MIN && <Season p={p} year={year} n={many} />}
+                      {many >= PACT_MIN && isOpen(g, 'season') && <Season p={p} year={year} n={many} />}
                     </td>
                   </tr>
                 );
@@ -250,6 +252,7 @@ export function Team() {
           {short.more}
         </Panel>
       )}
+      <StillToCome parts={['help', 'season']} />
     </>
   );
 }

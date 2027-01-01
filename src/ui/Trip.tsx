@@ -1,3 +1,4 @@
+import { isOpen } from '../sim/unfold';
 import { pack, type MediaKind } from '../data/media';
 import { bookMedia } from '../sim/media';
 import { strictness, strictWord } from '../sim/tech';
@@ -304,7 +305,9 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           Ask people
         </button>
       </div>
-      {!(e.rental && e.rental.kind && x.lines.every((l) => l.key !== 'rallyfuel')) && <HiredHelp g={g} e={e} on={on} />}
+      {isOpen(g, 'help') && !(e.rental && e.rental.kind && x.lines.every((l) => l.key !== 'rallyfuel')) && (
+        <HiredHelp g={g} e={e} on={on} />
+      )}
       <RentalPanel g={g} e={e} />
       {!e.rental && g.cars.length > 1 && (
         <label className="f">
@@ -340,7 +343,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           {e.level === 'national' && finishes(g) === 0 && restricted(g) && (
             <p className="note">SRU will take a first-timer at a national. It is a long, expensive weekend to learn on.</p>
           )}
-          {canPromo && !e.rental && (
+          {canPromo && !e.rental && isOpen(g, 'contingency') && (
             <label className="check">
               <input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} />
               <span>

@@ -18,6 +18,8 @@ The ending turns on a yellow line at the top of the game. It times the first car
 
 Say nothing else unless they are completely stuck. If you are in the room, write down every question they ask out loud. The button only catches the ones they bother to press.
 
+Leave "Bring things in gradually" ticked when they start, even for people who play a lot of management games. If somebody presses Show everything, ask what they were looking for.
+
 ## What to ask afterwards
 
 1. Tell me about your last rally. (Do they describe the driving, or the bill?)

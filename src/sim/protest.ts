@@ -1,3 +1,4 @@
+import { isOpen } from './unfold';
 import type { ClassKey } from '../data/cars';
 import { car as getCar, canPay, post, refuse } from './core';
 import { chance, clamp, hash, int, pick, range } from './rng';
@@ -72,7 +73,7 @@ export function openBoard(g: GameState) {
   }
   // Somebody types the times in by hand.
   const timed = r.results.filter((x) => x.time !== null && !x.note);
-  if (timed.length && chance(h, 0.06)) {
+  if (timed.length && chance(h, 0.06) && isOpen(g, 'protest')) {
     const x = pick(h, timed),
       secs = chance(h, 0.6) ? pick(h, [10, 20, 30, 60]) : -pick(h, [10, 20, 30]);
     if (x.time! + secs > 0) {
@@ -90,14 +91,18 @@ export function openBoard(g: GameState) {
     bad = illegal(c, cls).length;
   const who = behind.find((x) => (rival(g, x.id)?.grudge ?? 0) > 0) ?? (big ? behind[0] : undefined),
     v = who && rival(g, who.id);
-  if (v && chance(h, (0.012 + Math.min(3, bad) * 0.09 + ((v.grudge ?? 0) > 0 ? 0.16 : 0)) * ((v.pal ?? 0) > 20 ? 0.2 : 1)))
+  if (
+    v &&
+    isOpen(g, 'protest') &&
+    chance(h, (0.012 + Math.min(3, bad) * 0.09 + ((v.grudge ?? 0) > 0 ? 0.16 : 0)) * ((v.pal ?? 0) > 20 ? 0.2 : 1))
+  )
     r.board.against = { by: v.id, state: 'open' };
 }
 
 /* ---------- Your protest ---------- */
 export const canProtest = (g: GameState) => {
   const r = g.rally!;
-  return r.phase === 'finish' && !r.out && !!r.board && !r.board.filed;
+  return r.phase === 'finish' && !r.out && !!r.board && !r.board.filed && isOpen(g, 'protest');
 };
 export function protest(g: GameState, id: string): boolean {
   const r = g.rally!,

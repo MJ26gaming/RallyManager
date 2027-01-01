@@ -1,3 +1,5 @@
+import { green, isOpen } from '../../sim/unfold';
+import { StillToCome } from '../Later';
 import { closed, moveName, placed, podiumPay, type Spot, SPOTS, spotOf, wantsTop } from '../../sim/decals';
 import { mood } from '../../sim/layoff';
 import { bookTraining, cancelTraining, dealText, pitch, pitchOdds, SKILL_NAME, trainingOptions, trainingSlot } from '../../sim/career';
@@ -9,7 +11,7 @@ import { careerStats } from '../../sim/forecast';
 import type { Skill } from '../../sim/types';
 import { attention, fans, POST_HOURS, startPost, TOPIC, type Topic, topicBlock } from '../../sim/posts';
 import { records, tally } from '../../sim/records';
-import { act, set, toast, useGame } from '../store';
+import { act, set, toast, useGame, useUi } from '../store';
 import { Bar, Empty, money, CardTable, num, Panel, Seg, Stat, usePhone } from '../bits';
 import { Names } from '../Names';
 import { Achievements, NextFeats } from '../Feats';
@@ -270,7 +272,7 @@ export function Career() {
     skills = Object.keys(SKILL_NAME) as Skill[],
     ops = trainingOptions(g),
     [train, setTrain] = useState<'near' | 'car' | 'school'>('near'),
-    [tab, setTab] = useState<'you' | 'work' | 'feats' | 'history'>('you'),
+    [tab, setTab] = useState<'you' | 'work' | 'feats' | 'history'>(useUi().tab === 'work' ? 'work' : 'you'),
     [year, setYear] = useState<number | null>(null);
   return (
     <>
@@ -303,14 +305,21 @@ export function Career() {
           value={tab}
           options={[
             { id: 'you', label: 'Driver' },
-            { id: 'work', label: phone ? 'Work' : 'Work and sponsors' },
+            ...(isOpen(g, 'jobs') || isOpen(g, 'sponsors')
+              ? [
+                  {
+                    id: 'work' as const,
+                    label: !isOpen(g, 'sponsors') ? 'Work' : !isOpen(g, 'jobs') ? 'Sponsors' : phone ? 'Work' : 'Work and sponsors',
+                  },
+                ]
+              : []),
             { id: 'feats', label: 'Achievements' },
             { id: 'history', label: 'History' },
           ]}
           onChange={setTab}
         />
       </div>
-      {(tab === 'you' || tab === 'history') && (
+      {(tab === 'you' || tab === 'history') && !green(g) && (
         <Panel>
           <div className="stats">
             <Stat label="Starts" value={st.entered} />
@@ -462,109 +471,112 @@ export function Career() {
       )}
       {tab === 'work' && (
         <>
-          <Work />
-          <Following />
-          <Panel title="Local businesses" fold="k-biz" hint={`${g.sponsors.length} nearby`}>
-            <p>
-              Most say no. Each proposal takes five hours from your evenings, and every visit makes the next one easier. There is room on
-              the car for three names, and two businesses in the same trade will not share a door.
-            </p>
-            <CardTable>
-              <thead>
-                <tr>
-                  <th>Business</th>
-                  <th>Could offer</th>
-                  <th>Cares about</th>
-                  <th>Your case</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.sponsors.map((s) => {
-                  const o = pitchOdds(g, s),
-                    working = g.tasks.some((t) => t.kind === 'pitch' && t.ref === s.id),
-                    no = s.deal ? undefined : closed(g, s);
-                  return (
-                    <tr key={s.id} className={s.deal ? 'you' : ''}>
-                      <td style={{ minWidth: 220 }}>
-                        <b>{s.name}</b>
-                        <br />
-                        <small>
-                          {s.type}. {s.pitch}
-                        </small>
-                      </td>
-                      <td>
-                        {{ parts: 'Parts discount', labor: 'Cheaper shop labor', tires: 'Tire discount', cash: 'A little cash' }[s.kind]}
-                      </td>
-                      <td>{{ community: 'Showing up locally', results: 'Finishing well', exposure: 'Being seen' }[s.wants]}</td>
-                      <td>
-                        <small>{o.reasons.join('. ')}.</small>
-                      </td>
-                      <td style={{ minWidth: 200 }}>
-                        {s.deal ? (
-                          <span>
-                            {dealText(s)}
-                            <br />
-                            <small>
-                              {s.deal.events} of {s.deal.needEvents} starts
-                              {s.deal.needShows ? `, ${s.deal.shows} of ${s.deal.needShows} appearance` : ''}
-                              {s.deal.needPosts ? `, ${s.deal.posts ?? 0} of ${s.deal.needPosts} posts` : ''}. Until{' '}
-                              {fmtShort(s.deal.until)}, {yearOf(s.deal.until)}
-                              {podiumPay(s) ? `. ${money(podiumPay(s))} for a class podium` : ''}
-                            </small>
-                            {spotOf(g, s) && (
-                              <label className="f">
-                                Name on the car
-                                <select
-                                  value={spotOf(g, s)}
-                                  onChange={(e) =>
-                                    act((x) => {
-                                      moveName(x, s.id, e.target.value as Spot);
-                                      return true;
-                                    }) && toast(`Moved to the ${SPOTS[e.target.value as Spot].toLowerCase()}`)
-                                  }
-                                >
-                                  {(Object.keys(SPOTS) as Spot[]).map((k) => (
-                                    <option key={k} value={k}>
-                                      {SPOTS[k]}
-                                      {placed(g)[k] && placed(g)[k] !== s ? `, swap with ${placed(g)[k]!.name}` : ''}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                            )}
-                            {wantsTop(s) && spotOf(g, s) !== 'high' && (
-                              <small className="neg">They asked for the top of the door. They will pay less next year.</small>
-                            )}
-                          </span>
-                        ) : s.cooldown > g.day + 2000 ? (
-                          <small>Closed for good</small>
-                        ) : no ? (
-                          <small>{no}.</small>
-                        ) : (
-                          <span className="row">
-                            <button
-                              type="button"
-                              className="small"
-                              disabled={working || s.cooldown > g.day}
-                              onClick={() => act((x) => pitch(x, s.id))}
-                            >
-                              {working ? 'On the work list' : 'Prepare a proposal'}
-                            </button>
-                            <small>
-                              {s.cooldown > g.day ? `Try again after ${fmtShort(s.cooldown)}` : `${Math.round(o.p * 100)}% chance`}
-                            </small>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </CardTable>
-          </Panel>
+          {isOpen(g, 'jobs') && <Work />}
+          {isOpen(g, 'sponsors') && <Following />}
+          {isOpen(g, 'sponsors') && (
+            <Panel title="Local businesses" fold="k-biz" hint={`${g.sponsors.length} nearby`}>
+              <p>
+                Most say no. Each proposal takes five hours from your evenings, and every visit makes the next one easier. There is room on
+                the car for three names, and two businesses in the same trade will not share a door.
+              </p>
+              <CardTable>
+                <thead>
+                  <tr>
+                    <th>Business</th>
+                    <th>Could offer</th>
+                    <th>Cares about</th>
+                    <th>Your case</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.sponsors.map((s) => {
+                    const o = pitchOdds(g, s),
+                      working = g.tasks.some((t) => t.kind === 'pitch' && t.ref === s.id),
+                      no = s.deal ? undefined : closed(g, s);
+                    return (
+                      <tr key={s.id} className={s.deal ? 'you' : ''}>
+                        <td style={{ minWidth: 220 }}>
+                          <b>{s.name}</b>
+                          <br />
+                          <small>
+                            {s.type}. {s.pitch}
+                          </small>
+                        </td>
+                        <td>
+                          {{ parts: 'Parts discount', labor: 'Cheaper shop labor', tires: 'Tire discount', cash: 'A little cash' }[s.kind]}
+                        </td>
+                        <td>{{ community: 'Showing up locally', results: 'Finishing well', exposure: 'Being seen' }[s.wants]}</td>
+                        <td>
+                          <small>{o.reasons.join('. ')}.</small>
+                        </td>
+                        <td style={{ minWidth: 200 }}>
+                          {s.deal ? (
+                            <span>
+                              {dealText(s)}
+                              <br />
+                              <small>
+                                {s.deal.events} of {s.deal.needEvents} starts
+                                {s.deal.needShows ? `, ${s.deal.shows} of ${s.deal.needShows} appearance` : ''}
+                                {s.deal.needPosts ? `, ${s.deal.posts ?? 0} of ${s.deal.needPosts} posts` : ''}. Until{' '}
+                                {fmtShort(s.deal.until)}, {yearOf(s.deal.until)}
+                                {podiumPay(s) ? `. ${money(podiumPay(s))} for a class podium` : ''}
+                              </small>
+                              {spotOf(g, s) && (
+                                <label className="f">
+                                  Name on the car
+                                  <select
+                                    value={spotOf(g, s)}
+                                    onChange={(e) =>
+                                      act((x) => {
+                                        moveName(x, s.id, e.target.value as Spot);
+                                        return true;
+                                      }) && toast(`Moved to the ${SPOTS[e.target.value as Spot].toLowerCase()}`)
+                                    }
+                                  >
+                                    {(Object.keys(SPOTS) as Spot[]).map((k) => (
+                                      <option key={k} value={k}>
+                                        {SPOTS[k]}
+                                        {placed(g)[k] && placed(g)[k] !== s ? `, swap with ${placed(g)[k]!.name}` : ''}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
+                              {wantsTop(s) && spotOf(g, s) !== 'high' && (
+                                <small className="neg">They asked for the top of the door. They will pay less next year.</small>
+                              )}
+                            </span>
+                          ) : s.cooldown > g.day + 2000 ? (
+                            <small>Closed for good</small>
+                          ) : no ? (
+                            <small>{no}.</small>
+                          ) : (
+                            <span className="row">
+                              <button
+                                type="button"
+                                className="small"
+                                disabled={working || s.cooldown > g.day}
+                                onClick={() => act((x) => pitch(x, s.id))}
+                              >
+                                {working ? 'On the work list' : 'Prepare a proposal'}
+                              </button>
+                              <small>
+                                {s.cooldown > g.day ? `Try again after ${fmtShort(s.cooldown)}` : `${Math.round(o.p * 100)}% chance`}
+                              </small>
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </CardTable>
+            </Panel>
+          )}
         </>
       )}
+      {(tab === 'you' || tab === 'work') && <StillToCome parts={['sponsors', 'jobs']} />}
       {tab === 'feats' && <Achievements />}
       {tab === 'history' && (
         <>

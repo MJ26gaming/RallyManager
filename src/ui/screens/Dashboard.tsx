@@ -1,3 +1,4 @@
+import { green, isOpen } from '../../sim/unfold';
 import { learned, teaching } from '../../sim/intro';
 import { checklist, outstanding } from '../../sim/todo';
 import { freeHours } from '../../sim/tick';
@@ -195,7 +196,9 @@ export function Dashboard() {
     y = yearOf(g.day),
     f = forecast(g),
     st = careerStats(g),
-    next = nextEntry(g);
+    next = nextEntry(g),
+    // Nothing to put in them yet.
+    bare = green(g);
   const tables = useMemo(() => myTables(g), [g]),
     week = Array.from({ length: 7 }, (_, i) => freeHours(g, g.day + 1 + i)).reduce((a, b) => a + b, 0);
   return (
@@ -241,77 +244,85 @@ export function Dashboard() {
               </p>
             )}
           </Panel>
-          <Panel
-            title={c ? carName(c) : 'No car'}
-            fold="d-car"
-            hint={c ? `${readiness(c)}% ready` : undefined}
-            side={
-              <button type="button" className="small" onClick={() => go('garage')}>
-                Garage
-              </button>
-            }
-          >
-            {c ? (
-              <table>
-                <tbody>
-                  {COMPS.map((k) => (
-                    <tr key={k}>
-                      <td>{COMP[k].name}</td>
-                      <td style={{ width: '38%' }}>
-                        <Bar v={c.comps[k].known} err={c.comps[k].err} />
-                      </td>
-                      <td className="r soft">{condWord(c.comps[k].known)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <Empty>The market has {num(g.market.length)} cars listed.</Empty>
-            )}
-          </Panel>
-          <WorkList fold />
+          {(c || !bare) && (
+            <>
+              <Panel
+                title={c ? carName(c) : 'No car'}
+                fold="d-car"
+                hint={c ? `${readiness(c)}% ready` : undefined}
+                side={
+                  <button type="button" className="small" onClick={() => go('garage')}>
+                    Garage
+                  </button>
+                }
+              >
+                {c ? (
+                  <table>
+                    <tbody>
+                      {COMPS.map((k) => (
+                        <tr key={k}>
+                          <td>{COMP[k].name}</td>
+                          <td style={{ width: '38%' }}>
+                            <Bar v={c.comps[k].known} err={c.comps[k].err} />
+                          </td>
+                          <td className="r soft">{condWord(c.comps[k].known)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <Empty>The market has {num(g.market.length)} cars listed.</Empty>
+                )}
+              </Panel>
+              <WorkList fold />
+            </>
+          )}
         </div>
       </div>
       <div className="cols c21 after">
-        <Panel
-          title={`${y} season`}
-          fold="d-strip"
-          hint={`${g.reports.filter((r) => r.season === y).length} run, ${g.entries.filter((e) => e.season === y && live(e)).length} to come`}
-          side={
-            <button type="button" className="small" onClick={() => go('map')}>
-              Event map
-            </button>
-          }
-        >
-          <SeasonStrip g={g} year={y} />
-        </Panel>
-        <Panel
-          title="Standings and totals"
-          fold="d-season"
-          hint={tables[0] ? `P${tables[0].pos} of ${tables[0].of}` : undefined}
-          side={
-            <button type="button" className="small" onClick={() => go('standings')}>
-              Standings
-            </button>
-          }
-        >
-          {g.goal && (
-            <p>
-              <b>{g.goal.done === null ? 'Goal' : 'Goal reached'}:</b> {g.goal.text}
+        {(g.entries.length > 0 || !bare) && (
+          <Panel
+            title={`${y} season`}
+            fold="d-strip"
+            hint={`${g.reports.filter((r) => r.season === y).length} run, ${g.entries.filter((e) => e.season === y && live(e)).length} to come`}
+            side={
+              <button type="button" className="small" onClick={() => go('map')}>
+                Event map
+              </button>
+            }
+          >
+            <SeasonStrip g={g} year={y} />
+          </Panel>
+        )}
+        {isOpen(g, 'standings') && (
+          <Panel
+            title="Standings and totals"
+            fold="d-season"
+            hint={tables[0] ? `P${tables[0].pos} of ${tables[0].of}` : undefined}
+            side={
+              <button type="button" className="small" onClick={() => go('standings')}>
+                Standings
+              </button>
+            }
+          >
+            {g.goal && (
+              <p>
+                <b>{g.goal.done === null ? 'Goal' : 'Goal reached'}:</b> {g.goal.text}
+              </p>
+            )}
+            {tables.slice(0, 2).map((m) => (
+              <p key={m.champ + m.cat}>
+                P{m.pos} of {m.of} in {CHAMP_BY_ID[m.champ].short}, {CAT_NAME[m.cat]}. {m.pts} points
+                {m.behind ? `, ${m.behind} behind` : ', leading'}.
+              </p>
+            ))}
+            <p className="soft">
+              {st.entered
+                ? `${st.entered} start${st.entered === 1 ? '' : 's'}, ${st.finished} finish${st.finished === 1 ? '' : 'es'}, ${num(st.miles)} stage miles. ${money(st.year)} on rallies in ${y}.`
+                : 'No starts yet.'}
             </p>
-          )}
-          {tables.slice(0, 2).map((m) => (
-            <p key={m.champ + m.cat}>
-              P{m.pos} of {m.of} in {CHAMP_BY_ID[m.champ].short}, {CAT_NAME[m.cat]}. {m.pts} points
-              {m.behind ? `, ${m.behind} behind` : ', leading'}.
-            </p>
-          ))}
-          <p className="soft">
-            {st.entered
-              ? `${st.entered} start${st.entered === 1 ? '' : 's'}, ${st.finished} finish${st.finished === 1 ? '' : 'es'}, ${num(st.miles)} stage miles. ${money(st.year)} on rallies in ${y}.`
-              : 'No starts yet.'}
-          </p>
-        </Panel>
+          </Panel>
+        )}
       </div>
     </>
   );
