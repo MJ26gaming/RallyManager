@@ -6,6 +6,7 @@ import { TRAILERS, TRUCKS } from '../../data/rigs';
 import { borrowsLeft, restricted } from '../../sim/plan';
 import { bent, bodyCost, bodyHours, dent, dentWord, hanging, orderBody, SIDE, SIDES, starved } from '../../sim/body';
 import { orderRust, rot, rustCost, rustHours, rustOf, rustWord, seized, symptomOf, verdict, WELD_AT } from '../../sim/parts';
+import { buyGear, dated, goodUntil, WORN, WORNS } from '../../sim/gear';
 import { cycles, hardness, hardWord } from '../../sim/rubber';
 import { clearLien, setCover, TRUCK_MONTHS, truckLoanBlock, truckRate, truckTerms, buyTrailer, buyTruck, lender, lenderWord, offerFavor, rigValue, sellRig, serviceCost, serviceRig, tow, towMpg, towTrouble, trailerOf, trailerPrice, truckOf, truckPrice } from '../../sim/towing';
 import { howCommon } from '../../data/entries';
@@ -197,12 +198,13 @@ function Auction() {
 }
 function RigTab() {
   const g = useGame(), c = car(g);
-  return <div className="cols c11"><Rig />
+  return <div className="cols c11"><Rig /><div className="stack">
         <Panel title="Spares for the service van">
           <table><tbody>{COMPS.map((k) => <tr key={k}><td>{COMP[k].spare}<br /><small>For {COMP[k].name.toLowerCase()}</small></td><td className="r"><b>{g.spares[k]}</b></td><td className="r"><button type="button" className="small" aria-label={`Buy ${COMP[k].spare}`} disabled={!c} onClick={() => act((s) => buySpare(s, k))}>{money(sparePrice(g, c, k))}</button></td></tr>)}</tbody></table>
-          <small>{c ? `Priced for the ${model(c).short}. Spares come to every event.` : 'Buy a car first.'}</small>
+          <small>{c ? `Priced for the ${model(c).short}. You choose what to bring when you load up.` : 'Buy a car first.'}</small>
         </Panel>
-  </div>;
+        {g.gear && <Panel title="What you wear" fold="g-worn" hint={WORNS.some((w) => dated(g, w, g.day)) ? 'Out of date' : 'In date'}><ul className="list">{WORNS.map((w) => <li key={w} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{WORN[w].name}</b><br /><small>{dated(g, w, g.day) ? <span className="neg">Out of date. An inspector would keep it</span> : goodUntil(g, w)}. {WORN[w].note}.</small></div><button type="button" className="small" aria-label={`Replace ${WORN[w].name.toLowerCase()}`} onClick={() => act((s) => { buyGear(s, w); return true; }) && toast('New label, good for years')}>Replace, {money(WORN[w].price)}</button></li>)}</ul></Panel>}
+  </div></div>;
 }
 function Rig() {
   const g = useGame(), t = tow(g), l = lender(g), left = borrowsLeft(g), [shop, setShop] = useState(false);

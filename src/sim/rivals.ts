@@ -7,6 +7,7 @@ import { YOU } from './champ';
 import { mail, uid } from './core';
 import { calledOff, datesIn, eventIn } from './editions';
 import { yearOf } from './dates';
+import { bankOf, broke, refill, spend } from './purse';
 import { chance, clamp, hash, int, norm, pick, rand, range, type HasRng } from './rng';
 import { newListing } from './vehicles';
 import type { EventReport, GameState, Rival, Round } from './types';
@@ -40,7 +41,7 @@ export function fieldFor(g: GameState, h: HasRng, ev: RallyEvent, level: Level, 
   const n = Math.max(6, Math.round(ev.field * (level === 'national' ? 0.38 : ev.national ? 0.62 : 0.95) * range(h, 0.85, 1.1)));
   const starts = new Map<string, number>(), busy = new Set<string>();
   for (const r of g.rounds) if (r.season === season) for (const [id] of r.rows) { starts.set(id, (starts.get(id) ?? 0) + 1); if (r.event === ev.id) busy.add(id); }
-  return g.rivals.filter((r) => r.away <= season && !busy.has(r.id)).map((r) => ({ r, w: Math.exp(-crow(r.lat, r.lon, ev.lat, ev.lon) / 750) * Math.exp(-0.7 * Math.max(0, (starts.get(r.id) ?? 0) - r.plan + 1)) * (level === 'national' ? (r.national ? 3 : r.skill > 55 ? 0.6 : 0.1) : r.national ? 0.12 : 1) * range(h, 0.3, 1.4) })).sort((a, b) => b.w - a.w).slice(0, n).map((x) => x.r);
+  return g.rivals.filter((r) => r.away <= season && !busy.has(r.id)).map((r) => ({ r, w: Math.exp(-crow(r.lat, r.lon, ev.lat, ev.lon) / 750) * Math.exp(-0.7 * Math.max(0, (starts.get(r.id) ?? 0) - r.plan + 1)) * (broke(r) ? 0.3 : 1) * (level === 'national' ? (r.national ? 3 : r.skill > 55 ? 0.6 : 0.1) : r.national ? 0.12 : 1) * range(h, 0.3, 1.4) })).sort((a, b) => b.w - a.w).slice(0, n).map((x) => x.r);
 }
 /** Decide a round the player is not driving in. Uses its own seed, so it never disturbs the player's luck. */
 export function simulateRound(g: GameState, ev: RallyEvent, level: Level, season: number): Round {
@@ -53,7 +54,7 @@ export function record(g: GameState, round: Round) {
   if (g.rounds.some((r) => r.event === round.event && r.season === round.season && r.level === round.level)) return;
   g.rounds.push(round);
   const by = new Map(g.rivals.map((r) => [r.id, r])), won = new Set<ClassKey>();
-  for (const [id, cls, out] of round.rows) { const r = by.get(id); if (r) r.events++; if (!out && !won.has(cls)) { won.add(cls); if (r) r.wins++; } }
+  for (const [id, cls, out] of round.rows) { const r = by.get(id); if (r) { r.events++; spend(r, `${round.event}|${round.season}`, !!out); } if (!out && !won.has(cls)) { won.add(cls); if (r) r.wins++; } }
 }
 function endingOn(g: GameState, day: number): RallyEvent[] {
   const y = yearOf(day); return datesIn(g, y).filter((x) => x.end === day).map((x) => x.ev);
@@ -85,20 +86,21 @@ export function rivalWinter(g: GameState, season: number) {
   let gone = 0;
   for (const r of g.rivals) {
     r.skill = clamp(r.skill + range(g, -2, 2) + (r.events > 0 ? 0.5 : 0) + (50 - r.skill) * 0.02, 12, 96);
+    if (r.away <= season) refill(r, season);
     if (r.away > season) continue;
     if (r.away === season) { r.away = 0; say(r, `${r.name} is back after time away, in a ${r.car}.`); continue; }
     if (r.away) continue;
-    const roll = rand(g);
-    if (roll < 0.035) { r.away = 9999; gone++; say(r, `${r.name} has retired from rally.`); sellRivalCar(g, r); }
-    else if (roll < 0.085) { r.away = season + int(g, 1, 3); gone++; say(r, `${r.name} ${pick(g, ['ran out of money', 'has a new baby at home', 'wrote off the car', 'is changing jobs'])} and will miss ${season}.`); if (chance(g, 0.4)) sellRivalCar(g, r); }
-    else if (roll < 0.15 && !r.national) {
-      const up = chance(g, 0.6), order: ClassKey[] = ['L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'], cls = order[clamp(order.indexOf(r.cls) + (up ? 1 : -1), 0, order.length - 1)], was = r.car;
+    const roll = rand(g), poor = !r.national && bankOf(r) < 0, quit = poor ? 0.07 : 0.025, rest = quit + (broke(r) ? 0.3 : poor ? 0.1 : 0.03);
+    if (roll < quit) { r.away = 9999; gone++; say(r, `${r.name} has retired from rally.`); sellRivalCar(g, r); }
+    else if (roll < rest) { r.away = season + int(g, 1, 3); gone++; say(r, `${r.name} ${poor ? 'ran out of money' : pick(g, ['has a new baby at home', 'is building a house', 'hurt their back at work', 'is changing jobs'])} and will miss ${season}.`); if (chance(g, 0.4)) sellRivalCar(g, r); }
+    else if (roll < rest + 0.065 && !r.national) {
+      const up = !poor && chance(g, bankOf(r) > 9000 ? 0.9 : 0.5), order: ClassKey[] = ['L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'], cls = order[clamp(order.indexOf(r.cls) + (up ? 1 : -1), 0, order.length - 1)], was = r.car;
       r.cls = cls; r.car = carFor(g, cls, false); if (r.car !== was) say(r, `${r.name} sold the ${was} and bought a ${r.car}.`);
     }
     r.plan = clamp(r.plan + int(g, -1, 1), 2, 9);
   }
   // Keep the grid full. Long-gone drivers are dropped once nobody has raced them.
-  const nm = namer(g); for (let i = 0; i < gone; i++) g.rivals.push(makeRival(g, nm, true));
+  const nm = namer(g); for (let i = 0, racing = g.rivals.filter((r) => r.away <= season).length; i < gone && racing + i < 190; i++) g.rivals.push(makeRival(g, nm, true));
   g.rivals = g.rivals.filter((r) => r.away !== 9999 || r.met > 0);
   news.sort((a, b) => b.met - a.met);
   if (news.length) mail(g, 'Service park gossip', `What changed over the winter`, news.slice(0, 5).map((n) => n.text).join(' '), 'info');

@@ -1,4 +1,7 @@
 import { rentalPlan } from '../data/rentals';
+import { strain } from './cargo';
+import { gearCheck } from './gear';
+import { transitTrouble } from './transit';
 import { addRust } from './parts';
 import { crunch, hanging, SIDE, starved } from './body';
 import { neighbor, nextDoor } from './pit';
@@ -167,7 +170,7 @@ export function driveOut(g: GameState) {
   say(r, 'Travel', `${chk.miles} miles to ${ev.town}, about ${chk.hours.toFixed(0)} hours ${pulls(e.transport) ? 'with the trailer' : e.transport === 'plated' ? 'in the rally car, with earplugs' : chk.hours === 9 && chk.miles > 850 ? 'by plane' : 'in a car with working air conditioning'}. ${chk.drivers > 1 ? `${chk.drivers} people shared the driving.` : 'You drove all of it.'}`);
   let held = false;
   if (ev.country !== country(g)) { const x = rand(g); held = x < 0.08; say(r, 'Border', held ? 'Four hours at the border. They wanted a list of every spare part with its value, and then they wanted to see every spare part.' : x < 0.3 ? 'Two hours at the border explaining what a co-driver is.' : 'Border crossing without trouble. They asked if it was fast.', held ? 'bad' : undefined); if (held) g.fatigue = clamp(g.fatigue + 5); }
-  const trouble = (chk.miles / 1000) * towTrouble(g, e.transport);
+  const trouble = (chk.miles / 1000) * towTrouble(g, e.transport) * strain(g, e);
   if (chance(g, trouble)) {
     const [t, cost, f] = pick(g, e.transport === 'plated' ? [['A wheel stud sheared at a gas station. Nobody within forty miles had one.', 90, 6], ['It overheated in traffic, which it was never built to sit in.', 60, 5]] as [string, number, number][] : [['A trailer tire let go on the interstate. One hour on the shoulder.', 190, 4], ['A trailer wheel bearing failed. You found the last parts store open in the county.', 260, 7], ['The truck went into limp mode on a long grade. A sensor and a prayer fixed it.', 320, 6]] as [string, number, number][]);
     post(g, 'Towing', -cost, 'Roadside breakdown', ref); g.fatigue = clamp(g.fatigue + f); say(r, 'Breakdown', t, 'bad');
@@ -183,6 +186,7 @@ export function driveOut(g: GameState) {
     if (!c.novice) { post(g, 'Safety & license', -K.noviceRestrictor, 'Novice restrictor', { entry: e.id, car: c.id }); c.novice = true; }
     say(r, 'Scrutineering', `The inspector sealed the 30 mm restrictor. It stays until you have four rallies behind you. You have ${counted(g)}.`);
   }
+  for (const t of gearCheck(g, e.id)) say(r, 'Scrutineering', t, 'bad');
   r.techIssues = techCheck(g, c);
   const found = scrutineer(g, e, c); r.mustFix = found.must;
   if (found.noted.length) say(r, 'Scrutineering', `Written in the logbook, to fix before your next rally: ${found.noted.map((x) => FAULT[x].name.toLowerCase()).join('; ')}.`, 'bad');
@@ -491,6 +495,7 @@ function advance(g: GameState) {
   const r = g.rally!, was = r.stages[r.next].loop;
   r.next++;
   if (r.next >= r.stages.length) { finishOut(g, 'finished', ''); return; }
+  const slip = transitTrouble(g); if (slip) { r.penalties += slip.s; say(r, `Transit to SS${r.stages[r.next].n}`, slip.t, 'bad'); }
   comeback(g, r.next);
   if (r.stages[r.next].loop !== was) openService(g, was); else r.phase = 'stage';
 }
@@ -604,11 +609,14 @@ export function workers(g: GameState): Worker[] {
   const r = g.rally!;
   const hired = entryOf(g).rental, out = r.crew.map((id) => { const p = personOf(g, id)!; return { id, name: p.name, skill: p.skill, speed: 0.72 + p.skill / 190 + p.org / 420 }; });
   if (hired && rentalPlan(hired.kind).full) out.push({ id: 'h1', name: 'Rental mechanic', skill: 82, speed: 1.3 }, { id: 'h2', name: 'Rental apprentice', skill: 60, speed: 1.1 });
+  if (entryOf(g).shared && !(hired && rentalPlan(hired.kind).full) && sharedHere(g)) out.push({ id: 'shared', name: 'Shared mechanic', skill: 70, speed: 1.1 });
   const by = r.svc?.mate && nextDoor(g); if (by) out.push({ id: 'pit', name: `${by.rival.name}, next door`, skill: Math.max(45, by.rival.skill), speed: 0.95 + by.rival.skill / 400 });
   out.push({ id: 'you', name: `${g.driver} (you)`, skill: g.skills.mechanic, speed: 0.62 + g.skills.mechanic / 200 });
   out.push({ id: 'co', name: r.codriver.name, skill: 30, speed: 0.62 });
   return out;
 }
+/** The mechanic you split with another team is at their car for about a third of the services. */
+export const sharedHere = (g: GameState) => { const r = g.rally!; return !r.svc || (hash(`${g.seed}|half|${r.entry}|${r.svc.idx}`) >>> 0) % 100 >= 35; };
 export const taskMinutes = (t: SvcTask, w: Worker) => Math.round(t.kind === 'rest' ? t.min : t.min / w.speed);
 export function assign(g: GameState, taskId: string, who: string | null) {
   const s = g.rally!.svc!, t = s.tasks.find((x) => x.id === taskId)!;

@@ -8,6 +8,7 @@ import { road } from '../data/geo';
 import { boss, laid, car as getCar, dayRate, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
 import { calledOff, eventIn } from './editions';
 import { DETOUR, RESTED, roomBill, stopBlock, stopsBack } from './road';
+import { freshGear } from './gear';
 import { lineFor } from './waitlist';
 import { eventDates, fmtDay, isWorkday, yearOf } from './dates';
 import { invite, leaveDays, personOf, tripWorkdays } from './people';
@@ -132,6 +133,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
     { key: 'other', label: 'Sundries', amt: K.sundries + (ev.country !== country(g) ? 45 : 0), detail: ev.country !== country(g) ? 'Timing kit, border paperwork' : 'Timing kit, tape, ice' },
   ];
   if (check.nights) lines.push({ key: 'lodging', label: 'Motel on the way', amt: roomBill(people) * check.nights, detail: check.nights > 1 ? 'One night each way' : 'One night, on the way there' });
+  if (e.shared && !full) lines.push({ key: 'crew', label: 'Shared mechanic', amt: K.sharedCrew, detail: 'Half of somebody, when their own car is not on fire' });
   const toll = tolls(g, ev, e.transport); if (toll) lines.push({ key: 'other', label: 'Tolls', amt: toll, detail: 'Both ways, estimated' });
   if (share > 0) lines.push({ key: 'crew', label: 'Co-driver contribution', amt: -Math.round(fee * share), detail: `${Math.round(share * 100)}% of entry` });
   if (shut) lines.push({ key: 'other', label: 'Shop closed', amt: shut * dayRate(g), detail: `${shut} workday${shut === 1 ? '' : 's'} of income` });
@@ -195,7 +197,7 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   const fee = entryFee(g, ev, e.level, e.start);
   const setup = setupCost(g, ev, e);
   if (!canPay(g, fee + setup)) refuse('You cannot cover the entry fee.');
-  if (!g.gear) { pay(g, 'Safety & license', K.safetyGear, 'Helmet, head restraint, suit, gloves, shoes'); g.gear = true; }
+  if (!g.gear) { pay(g, 'Safety & license', K.safetyGear, 'Helmet, head restraint, suit, gloves, shoes'); g.gear = true; freshGear(g); }
   if (!licensed(g, ev, e.start)) { pay(g, 'Safety & license', K.license[ev.series], `${SERIES_CODE[ev.series]} competition license, ${yearOf(e.start)}`); g.licenses[ev.series] = yearOf(e.start); }
   pay(g, 'Entry fee', fee, `${ev.name}, ${e.level} entry`, { entry: e.id });
   if (volunteered(g, ev.id)) delete g.vols![ev.id];
@@ -262,7 +264,7 @@ export function processPto(g: GameState) {
     }
   }
 }
-export function changeTrip(g: GameState, e: Entry, patch: Partial<Pick<Entry, 'depart' | 'back' | 'afterWork' | 'transport' | 'lodging' | 'car' | 'stop'>>) {
+export function changeTrip(g: GameState, e: Entry, patch: Partial<Pick<Entry, 'depart' | 'back' | 'afterWork' | 'transport' | 'lodging' | 'car' | 'stop' | 'shared'>>) {
   if (e.status !== 'planned' && e.status !== 'entered') refuse('The trip is already under way.');
   const was = tripWorkdays(g, e);
   const next = { ...e, ...patch };

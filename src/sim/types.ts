@@ -63,6 +63,8 @@ export interface Entry {
   level: 'regional' | 'national'; car: string | null; fee: number; paidDay: number;
   /** Place on the waiting list, and the day you hear. */
   wait?: { place: number; day: number };
+  /** Split the cost of a mechanic with another team. */
+  shared?: boolean;
   /** Sleep in a motel partway instead of driving through. */
   stop?: boolean;
   depart: number; afterWork: boolean; back: number; transport: Transport; lodging: Lodging;
@@ -97,7 +99,9 @@ export interface Rival { id: string; name: string; car: string; cls: ClassKey; s
   /** Starts they can afford this year, the season they return (0 when racing), and the record against you. */
   plan: number; away: number; since: number; met: number; beat: number;
   /** Goodwill from helping each other at service. */
-  pal?: number }
+  pal?: number;
+  /** Rally savings. Below zero is a credit card. */
+  bank?: number }
 /** One finished rally: [driver id, class, did not finish] in finishing order. */
 export interface Round { event: string; season: number; level: 'regional' | 'national'; rows: [string, ClassKey, 0 | 1][] }
 export interface Title { season: number; champ: ChampId; cat: Cat; top: { name: string; pts: number; you: boolean }[]; you: { pos: number; of: number; pts: number } | null }
@@ -146,7 +150,7 @@ export interface GameState {
   job: { id: string; title: string; salary: number; takeHome: number; living: number; pto: number; flex: 'Low' | 'Moderate' | 'High'; overtime: number };
   cash: number; ledger: Txn[]; pto: number; standing: number; standingWarn: number;
   skills: Record<Skill, number>; fatigue: number; effort: 'light' | 'steady' | 'allin'; rep: number;
-  gear: boolean; licenses: Record<string, number>; rig: boolean; borrows: number[];
+  gear: boolean; worn?: { helmet: number; fhr: number }; licenses: Record<string, number>; rig: boolean; borrows: number[];
   cars: Car[]; activeCar: string | null; tires: Tire[]; spares: Record<CompKey, number>; market: Listing[]; marketDay: number;
   /** Day a passport is good from. Missing means you never applied. */
   passport?: number | null;

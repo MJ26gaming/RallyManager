@@ -84,6 +84,9 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | Cages without windshield braces banned from January 1, 2028 | RTR 2.2.2.c.5 |
 | Three triangles and a spill kit | RTR 2.3.7 and 2.3.11 |
 | New harnesses after a severe crash | RTR 2.3.4.f |
+| Helmets have to meet a listed standard, and failed ones are kept until after the event | RTR 1.1.1 and 1.1.2. The years in the game are estimates |
+| A head restraint label under five years old | RTR 1.2.1, for devices certified to SFI 38.1 |
+| One minute for checking in a minute early, and the table of penalties for speeding on transits | ARA Rally Competition Rules (RCR), 2027 edition, 6.2 |
 | Cheating: exclusion, then suspension for the season, then a revoked license | RCR 6.5.1. The rules revoke it for good; the game allows an appeal after two years. Fines stop at the entry fee, RCR 6.8 |
 | A tarp under the car at service | [Ridge Rally service packet, 2025](https://app-cdn.sportity.com/8fbb7d84-75db-4d41-93c3-7bf5567756f0/17e429be-d056-4394-b998-f001ab71be72_2025%20Ridge%20Rally%20Service%20Packet%203.0.pdf) |
 | Parking near similar cars to share parts, and checking the notice board early | [NASA Rally Sport](https://nasarallysport.com/main/node/673) |

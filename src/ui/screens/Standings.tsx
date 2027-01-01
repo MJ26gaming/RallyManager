@@ -5,6 +5,7 @@ import { road } from '../../data/geo';
 import { calendar, myTables, placed, table, YOU } from '../../sim/champ';
 import { car } from '../../sim/core';
 import { fmtSpan, yearOf } from '../../sim/dates';
+import { bankWord } from '../../sim/purse';
 import { nemeses } from '../../sim/rivals';
 import { model } from '../../sim/vehicles';
 import { calledOff } from '../../sim/editions';
@@ -43,7 +44,7 @@ export function Standings() {
         </div>
         <div className="stack">
           <Panel title="People you race" fold="s-foes" hint={foes.length}>
-            {foes.length ? <table><thead><tr><th>Driver</th><th className="r">Met</th><th className="r">You, them</th></tr></thead><tbody>{foes.map((r) => <tr key={r.id}><td><b>{r.name}</b><br /><small>{r.car}, {r.home}.{r.away ? r.away > 9000 ? ' Retired.' : ` Away until ${r.away}.` : ''}</small></td><td className="r">{r.met}</td><td className={`r ${r.met - r.beat > r.beat ? 'pos' : r.met - r.beat < r.beat ? 'neg' : ''}`}>{r.met - r.beat}, {r.beat}</td></tr>)}</tbody></table> : <Empty>Head-to-head records start with your first rally.</Empty>}
+            {foes.length ? <table><thead><tr><th>Driver</th><th className="r">Met</th><th className="r">You, them</th></tr></thead><tbody>{foes.map((r) => <tr key={r.id}><td><b>{r.name}</b><br /><small>{r.car}, {r.home}. {bankWord(r)}.{r.away ? r.away > 9000 ? ' Retired.' : ` Away until ${r.away}.` : ''}</small></td><td className="r">{r.met}</td><td className={`r ${r.met - r.beat > r.beat ? 'pos' : r.met - r.beat < r.beat ? 'neg' : ''}`}>{r.met - r.beat}, {r.beat}</td></tr>)}</tbody></table> : <Empty>Head-to-head records start with your first rally.</Empty>}
             {foes.length > 0 && <small>Meetings in your class where at least one of you finished.</small>}
           </Panel>
           {mine.length > 0 && <Panel title="Your tables"><table><tbody>{mine.map((m) => <tr key={m.champ + m.cat}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { setChamp(m.champ); setPick(m.cat); }}>{CHAMP_BY_ID[m.champ].short}</button><br /><small>{CAT_NAME[m.cat]}</small></td><td className="r">P{m.pos} of {m.of}</td><td className="r">{m.pts} pts</td></tr>)}</tbody></table></Panel>}

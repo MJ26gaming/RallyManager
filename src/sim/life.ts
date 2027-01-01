@@ -1,5 +1,6 @@
 import { K } from '../data/constants';
 import { CARS, COMP, COMPS, type CompKey } from '../data/cars';
+import { bankOf, seller } from './purse';
 import { boss, laid, car as getCar, mail, uid } from './core';
 import { fmtDay } from './dates';
 import { eventOf, lodgingNight } from './plan';
@@ -177,6 +178,16 @@ const EVENTS: LifeEvent[] = [
   { // Sponsors are small businesses.
     w: (g) => (g.sponsors.some((s) => s.deal) ? 0.25 : 0),
     run: (g) => { const s = pick(g, g.sponsors.filter((x) => x.deal)); s.deal = null; s.cooldown = g.day + 9999; mail(g, s.name, 'We are closing', 'We are shutting the doors at the end of the month. Thank you for carrying our name through the mud.', 'bad'); },
+  },
+  { // Somebody you race against is short.
+    w: (g) => (seller(g) ? 0.5 : 0),
+    run: (g) => {
+      const r = seller(g)!, n = int(g, 2, 4), tread = int(g, 62, 84), amt = Math.round((n * tread * 1.05) / 5) * 5; r.bank = bankOf(r) + amt;
+      decide(g, `${r.name} is selling tires`, `They need the money for a head gasket. ${n} gravel tires, about ${tread}% tread, $${amt} for the lot.`, [
+        { label: `Buy them, $${amt}`, fx: [{ t: 'cash', amt: -amt, cat: 'Tires', memo: `${n} used tires from ${r.name}` }, { t: 'tires', n, kind: 'gravel', tread }] },
+        { label: 'Not this time', fx: [] },
+      ]);
+    },
   },
   { // Organisers remember volunteers.
     w: (g) => (g.fatigue < 60 ? 0.6 : 0),

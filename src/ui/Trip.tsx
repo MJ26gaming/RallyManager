@@ -78,6 +78,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
         <span>Co-driver: <b>{personOf(g, e.codriver)?.name ?? 'None yet'}</b>. Crew: <b>{e.crew.length ? e.crew.map((i) => personOf(g, i)!.name).join(', ') : 'None'}</b></span>
         <button type="button" onClick={() => go('team', { plan: e.id })}>Ask people</button>
       </div>
+      {!(e.rental && e.rental.kind && x.lines.every((l) => l.key !== 'rallyfuel')) && <label className="check"><input type="checkbox" checked={!!e.shared} onChange={(v) => ch({ shared: v.target.checked })} /><span>Share a mechanic with another team, {money(K.sharedCrew)}. <small>Good hands at most services. At the others, their car comes first.</small></span></label>}
       <RentalPanel g={g} e={e} />
       {!e.rental && g.cars.length > 1 && <label className="f">Car<select value={e.car ?? ''} onChange={(v) => ch({ car: v.target.value })}>{g.cars.map((k) => <option key={k.id} value={k.id}>{k.year} {model(k).name}</option>)}</select></label>}
       {e.status === 'planned' ? (

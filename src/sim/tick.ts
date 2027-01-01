@@ -15,6 +15,7 @@ import { fileClaim, tireDay } from './tires';
 import { lockUp, payday, resolveApply, takeJob } from './work';
 import { maybeLife } from './life';
 import { finishBody } from './body';
+import { gearNotice } from './gear';
 import { jobWeather } from './layoff';
 import { finishRust, rustYear } from './parts';
 import { hearList } from './waitlist';
@@ -88,7 +89,7 @@ function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1), fin = reps.filter((r) => r.result === 'finished');
   const best = fin.length ? fin.reduce((a, b) => (b.pos / b.of < a.pos / a.of ? b : a)) : null;
   g.seasons.push({ year: y - 1, cash: g.cash, events: reps.length, finishes: fin.length, spend: rallySpend(g, y - 1), miles: reps.reduce((s, r) => s + r.miles, 0), best: best ? `P${best.pos} of ${best.of}, ${best.name}` : '' });
-  ageCars(g); rustYear(g);
+  ageCars(g); rustYear(g); gearNotice(g, y);
   if (laid(g)) g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
   else if (boss(g)) {
     g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;

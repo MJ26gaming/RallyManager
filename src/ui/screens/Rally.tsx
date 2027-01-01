@@ -8,6 +8,8 @@ import { CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
 import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
 import { car } from '../../sim/core';
 import { fmtDay, fmtSpan } from '../../sim/dates';
+import { load, over, room, strain, toggleSpare } from '../../sim/cargo';
+import { bankWord } from '../../sim/purse';
 import { callIn, LEND, lendHand, nextDoor, owesYou, theyNeed } from '../../sim/pit';
 import { eventOf, estimate, live, withdraw } from '../../sim/plan';
 import { leaveDays, personOf } from '../../sim/people';
@@ -105,12 +107,13 @@ function Standings({ g }: { g: GameState }) {
   );
 }
 function Loadout({ g }: { g: GameState }) {
-  const r = g.rally!, ts = g.tires.filter((t) => t.status === 'ok' && t.tread > 3).sort((a, b) => a.kind.localeCompare(b.kind) || b.tread - a.tread), sp = COMPS.filter((k) => g.spares[k] > 0);
+  const r = g.rally!, ts = g.tires.filter((t) => t.status === 'ok' && t.tread > 3).sort((a, b) => a.kind.localeCompare(b.kind) || b.tread - a.tread), sp = COMPS.filter((k) => g.spares[k] > 0), e = R.entryOf(g), cap = room(g, e), packs = cap !== null && !e.rental, too = over(g, e);
   return (
     <Panel title="Load-out">
       <h3>Tires to bring, {r.taken.length}</h3>
       <div className="tires">{ts.map((t) => <TireCard key={t.id} t={t} cls={r.taken.includes(t.id) ? 'on' : ''} onClick={() => act((s) => R.toggleTire(s, t.id))} />)}</div>
-      <p><b>Spares in the van:</b> {sp.length ? sp.map((k) => `${COMP[k].spare}${g.spares[k] > 1 ? ` ×${g.spares[k]}` : ''}`).join('; ') : 'none. Anything that breaks gets patched, or bought from another team.'}</p>
+      {packs && sp.length ? <><h3>Spares to bring</h3><div className="row">{sp.map((k) => <button key={k} type="button" className={`small ${r.spares[k] ? 'on' : ''}`} aria-pressed={!!r.spares[k]} onClick={() => act((s) => toggleSpare(s, k))}>{r.spares[k] ? '✓ ' : ''}{COMP[k].spare}{g.spares[k] > 1 ? ` ×${g.spares[k]}` : ''}</button>)}</div></> : <p><b>Spares:</b> {sp.length ? sp.map((k) => COMP[k].spare).join('; ') : 'none. Anything that breaks gets patched, or bought from another team.'}</p>}
+      {packs && <p className={too > 0 ? 'note board' : ''}><b>Loaded to {Math.round((load(g) / cap!) * 100)}%.</b> {too > 0 ? `That is too much. Trouble on the road is ${Math.round((strain(g, e) - 1) * 100)}% more likely. Leave something at home, or go anyway.` : 'Tires, tools, spares and everybody\'s bags fit.'}</p>}
       {!r.codriver.name && <div className="note bad row sb"><span>You need a co-driver to start.</span><button type="button" onClick={() => act(R.hireStandIn)}>Take the stand-in, {money(K.standInCodriver)}</button></div>}
       <div className="dock"><button type="button" className="go" disabled={!r.codriver.name} onClick={() => act(R.driveOut)}>Hit the road</button></div>
     </Panel>
@@ -210,7 +213,7 @@ function NextDoor({ g }: { g: GameState }) {
   const n = nextDoor(g), s = g.rally!.svc!; if (!n) return null;
   const job = theyNeed(g), owed = owesYou(g);
   return (
-    <div className="note board row sb"><span><b>{n.rival.name}</b> is parked next to you with a {n.rival.car}. {n.racer.out ? 'They are out, and eating your chips.' : s.mate ? 'They are under your car.' : s.lent ? 'They will remember that.' : job ? `They have ${job}.` : owed ? 'They owe you one.' : 'They have it under control.'}</span>
+    <div className="note board row sb"><span><b>{n.rival.name}</b> is parked next to you with a {n.rival.car}. {n.racer.out ? 'They are out, and eating your chips.' : s.mate ? 'They are under your car.' : s.lent ? 'They will remember that.' : job ? `They have ${job}.` : owed ? 'They owe you one.' : 'They have it under control.'} <small>{bankWord(n.rival)}.</small></span>
       <span className="row">{job && !s.lent && <button type="button" className="small" disabled={s.minutes <= LEND + 4} onClick={() => act(lendHand)}>Help them, {LEND} min</button>}{owed && !s.mate && <button type="button" className="small" onClick={() => act(callIn)}>Call in the favor</button>}</span></div>);
 }
 function Service({ g }: { g: GameState }) {
