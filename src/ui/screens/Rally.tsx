@@ -22,6 +22,7 @@ import { act, go, set, toast, useGame } from '../store';
 import { count, Bar, CardTable, Empty, money, num, Panel, Seg, Stat, days } from '../bits';
 import { TireCard } from './Garage';
 import { ptoWord } from '../Trip';
+import { realTotal } from '../../sim/reckon';
 import { Board } from '../Board';
 import { chicaneOdds } from '../../sim/protest';
 
@@ -93,7 +94,7 @@ function Ladder({ g }: { g: GameState }) {
   r.stages.forEach((s, i) => {
     if (i && r.stages[i - 1].loop !== s.loop) { const n = r.stages[i - 1].loop; out.push(<li key={`s${n}`} className={`svc ${r.next > i || (r.next === i && r.phase !== 'service') ? 'past' : ''}`}><span>Service {n + 1}</span><span>{ev.services[n]} min</span></li>); }
     const x = r.results[i];
-    out.push(<li key={s.n} className={`${i === r.next && !['service', 'finish'].includes(r.phase) ? 'now' : ''} ${s.night ? 'night' : ''}`}><b>SS{s.n}</b><span>{s.name}<br /><small>{s.miles} mi, {s.surface}{s.night ? ', dark' : ''}{s.chicane ? ', chicane' : ''}</small></span><span className="r">{x ? (x.time === null ? x.note === 'missed' ? 'Missed' : x.note === 'cancelled' ? 'Cancelled' : 'Out' : <>{R.clock(x.time)}<br /><small>{x.note === 'given' ? 'Given' : `P${x.pos}`}</small></>) : ''}</span></li>);
+    out.push(<li key={s.n} className={`${i === r.next && !['service', 'finish'].includes(r.phase) ? 'now' : ''} ${s.night ? 'night' : ''}`}><b>SS{s.n}</b><span>{s.name}<br /><small>{s.miles} mi, {s.surface}{s.night ? ', dark' : ''}{s.chicane ? ', chicane' : ''}{R.ruts(s) ? ', rutted' : ''}</small></span><span className="r">{x ? (x.time === null ? x.note === 'missed' ? 'Missed' : x.note === 'cancelled' ? 'Cancelled' : 'Out' : <>{R.clock(x.time)}<br /><small>{x.note === 'given' ? 'Given' : `P${x.pos}`}</small></>) : ''}</span></li>);
   });
   return <><ol className="ladder">{out}</ol><small>Stage names and lengths are generated. The total matches the event.</small></>;
 }
@@ -201,6 +202,7 @@ function StageControl({ g }: { g: GameState }) {
       <StageCard g={g} />
       <Panel title={`SS${st.n}, ${st.name}`} side={<span>{st.miles} miles, {st.surface}, {R.SURF_NAME[w].toLowerCase()}{st.night ? ', dark' : ''}</span>}>
         <AggroPick g={g} />
+        {R.ruts(st) > 0 && <small>{R.ruts(st) > 1 ? 'Third time over this road. It is mostly holes now.' : 'Second time over this road, and the ruts are deeper.'} Harder on suspension, steering and tires.</small>}
         {st.chicane && <small>{st.chicane === 'virtual' ? 'Virtual chicane: slow to 25 mph until the box on the dash is happy, or take 10 seconds to a minute.' : 'Hay bale chicane, 15 seconds for each one you move.'} About {Math.round(chicaneOdds(g) * 100)}% likely to cost you at this pace.</small>}
         <Go g={g} />
         <details><summary>What is costing you time</summary><table><tbody>{fs.filter((f) => Math.abs(f.v) > 0.05).map((f) => <tr key={f.label}><td>{f.label}</td><td className="r">{f.v > 0 ? '+' : ''}{f.v.toFixed(1)}%</td></tr>)}</tbody><tfoot><tr><td>Behind a perfect run in the fastest car</td><td className="r">{fs.reduce((s, f) => s + f.v, 0).toFixed(1)}%</td></tr></tfoot></table></details>
@@ -264,6 +266,7 @@ export function ReportView({ r }: { r: EventReport }) {
         <div><h3>The car, before and after</h3><table><tbody>{COMPS.map((k) => <tr key={k}><td>{COMP[k].name}</td><td className="r">{r.before[k]}</td><td className={`r ${r.before[k] - r.after[k] > 20 ? 'neg' : ''}`}>{r.after[k]}</td></tr>)}</tbody></table></div>
         <div><h3>What you learned</h3><table><tbody>{(Object.entries(r.skills) as [Skill, number][]).map(([k, v]) => <tr key={k}><td>{SKILL_NAME[k]}</td><td className="r">{v > 0 ? '+' : ''}{v.toFixed(1)}</td></tr>)}<tr><td>Reputation</td><td className="r">{r.rep > 0 ? '+' : ''}{r.rep.toFixed(1)}</td></tr></tbody></table></div>
       </div>
+      {r.real && <details><summary>What the ledger leaves out: about {money(realTotal(r) - r.total)}</summary><table><tbody><tr><td>Tires used up</td><td className="r">{money(r.real.tires)}</td></tr><tr><td>Wear on the car</td><td className="r">{money(r.real.wear)}</td></tr><tr><td>Your garage hours<br /><small>{r.real.hours} since the last rally</small></td><td className="r">{money(r.real.mine)}</td></tr><tr><td>Friends who worked for food</td><td className="r">{money(r.real.crew)}</td></tr><tr><td>Paid days off used</td><td className="r">{money(r.real.pto)}</td></tr></tbody><tfoot><tr><td>All in</td><td className="r">{money(realTotal(r))}</td></tr></tfoot></table></details>}
       <details><summary>Stage by stage</summary><ul className="list">{r.log.map((l, i) => <li key={i}>{l}</li>)}</ul></details>
       <details><summary>Class results</summary><table><tbody>{r.standings.map((x, i) => <tr key={i} className={x.you ? 'you' : ''}><td>{x.time === null ? '' : i + 1}</td><td>{x.name}</td><td>{x.car}</td><td className="r">{x.time === null ? 'DNF' : R.clock(x.time)}</td></tr>)}</tbody></table></details>
     </div>

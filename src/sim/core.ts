@@ -23,7 +23,9 @@ export const canPay = (g: GameState, amt: number) => spendable(g) >= amt;
 export const car = (g: GameState, id = g.activeCar): Car | undefined => g.cars.find((c) => c.id === id) ?? (id ? g.entries.find((e) => e.rental?.car.id === id)?.rental!.car : undefined);
 /** This month's workshop rent. */
 export const rentNow = (g: GameState) => { const r = g.place?.rent; return r && !boss(g) ? Math.round((PLACES[r].rent * (0.4 + 0.6 * costIndex(g))) / 5) * 5 : 0; };
-export const disposable = (g: GameState) => g.job.takeHome - g.job.living - rentNow(g) - (g.loan?.monthly ?? 0) - (g.lien?.monthly ?? 0) - (g.cover && g.rig ? K.rigCover : 0);
+/** An apartment has nowhere to leave a trailer. */
+export const storage = (g: GameState) => (g.rig && g.place?.home === 'apartment' && !g.place.rent && !boss(g) ? K.storage : 0);
+export const disposable = (g: GameState) => g.job.takeHome - g.job.living - rentNow(g) - storage(g) - (g.loan?.monthly ?? 0) - (g.lien?.monthly ?? 0) - (g.cover && g.rig ? K.rigCover : 0);
 export const dayRate = (g: GameState) => Math.round((g.job.takeHome * 12) / 260);
 /** True when the player runs their own shop, so nobody approves or pays for days off. */
 export const boss = (g: GameState) => g.job.id === 'shop';

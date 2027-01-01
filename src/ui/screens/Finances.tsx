@@ -5,6 +5,7 @@ import { dayFrom, fmtFull, fmtShort, MONTHS, yearOf, ymd } from '../../sim/dates
 import { careerStats, forecast, type Forecast } from '../../sim/forecast';
 import { clearLoan, LOAN_MONTHS, loanBlock, loanPayment, loanRate, LOANS, takeLoan } from '../../sim/loan';
 import { estimate, eventOf, live } from '../../sim/plan';
+import { HOUR, season } from '../../sim/reckon';
 import { RALLY_CATS } from '../../sim/tick';
 import { act, go, useGame } from '../store';
 import { count, Empty, money, num, Panel, Seg, signed, Stat } from '../bits';
@@ -41,6 +42,7 @@ export function Finances() {
         </Panel>
         <Bank />
       </div>
+      <Honest />
       <Panel title="Savings forecast" side={<Seg label="Forecast length" value={span} options={[{ id: 'year', label: `To end of ${y}` }, { id: 'next', label: `To end of ${y + 1}` }]} onChange={setSpan} />}>
         <Chart f={f} />
         {f.low.cash < 0 ? <p className="note bad">This plan runs {money(-f.low.cash)} into credit around {fmtShort(f.low.day)}. Drop a trip, pick cheaper lodging or wait.</p> : <p>Lowest point: {money(f.low.cash)} around {fmtShort(f.low.day)}. {f.ptoLow < 0 && <b className="neg">You run out of PTO. {num(-f.ptoLow, 1)} days would be unpaid.</b>} This leaves out crashes, household surprises and anything you have not planned.</p>}
@@ -58,6 +60,20 @@ export function Finances() {
         <div className="row sb"><small>{rows.length} transactions totalling {signed(rows.reduce((s, t) => s + t.amt, 0))}. The full ledger adds up to {money(sum)}, {sum === g.cash ? 'matching your savings' : 'which does not match your savings'}.</small>{rows.length > page * 25 && <button type="button" className="small" onClick={() => setPage(page + 1)}>Show more</button>}</div>
       </Panel>
     </>
+  );
+}
+/** The year with the quiet costs included. */
+function Honest() {
+  const g = useGame(), now = yearOf(g.day), y = season(g, now).n ? now : now - 1, s = season(g, y); if (!s.n) return null;
+  const row = (k: string, v: number, note?: string) => <tr><td>{k}{note && <small>{note}</small>}</td><td className="r">{money(v)}</td></tr>;
+  return (
+    <Panel title={`What ${y} really cost`} fold="f-real" hint={money(s.total + s.truck)}>
+      <table className="cost"><tbody>
+        {row('Paid for rallies', s.paid, `${count(s.n, 'rally', 'rallies')}, from the ledger`)}{row('Tires used up', s.tires, 'Bought earlier, gone now')}{row('Wear on the car', s.wear, 'At new part prices')}{s.truck > 0 && row('Value the truck loses in a year', s.truck)}
+        {row('Your garage hours', s.mine, `${num(s.hours)} hours at what work pays you`)}{row('Friends who worked for food', s.crew, `At $${HOUR} an hour, which they would laugh at`)}{row('Paid days off used', s.pto)}
+      </tbody><tfoot><tr><td>All in{s.miles > 0 && `, ${money((s.total + s.truck) / s.miles)} per stage mile`}</td><td className="r">{money(s.total + s.truck)}</td></tr></tfoot></table>
+      <small>Estimates. None of this leaves your savings by itself, but it all comes due one way or another.</small>
+    </Panel>
   );
 }
 function Bank() {

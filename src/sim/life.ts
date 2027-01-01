@@ -11,6 +11,11 @@ import { tow } from './towing';
 import { carName, carValue, model, newListing } from './vehicles';
 import type { Choice, GameState } from './types';
 
+/** Somebody quicker who wants the person in your right seat. */
+function poach(g: GameState) {
+  const p = g.people.filter((x) => x.role === 'codriver' && x.events >= 3 && x.skill >= 50 && x.blackout <= g.day).sort((a, b) => b.events - a.events)[0], c = getCar(g); if (!p || !c) return null;
+  const r = g.rivals.filter((x) => x.met > 0 && !x.away && x.skill > 55 && !x.national).sort((a, b) => b.skill - a.skill)[0]; return r ? { p, r } : null;
+}
 const decide = (g: GameState, title: string, body: string, choices: Choice[]) => g.decisions.push({ id: uid(g, 'd'), day: g.day, title, body, choices });
 
 interface LifeEvent { w: (g: GameState) => number; run: (g: GameState) => void }
@@ -186,6 +191,18 @@ const EVENTS: LifeEvent[] = [
       decide(g, `${r.name} is selling tires`, `They need the money for a head gasket. ${n} gravel tires, about ${tread}% tread, $${amt} for the lot.`, [
         { label: `Buy them, $${amt}`, fx: [{ t: 'cash', amt: -amt, cat: 'Tires', memo: `${n} used tires from ${r.name}` }, { t: 'tires', n, kind: 'gravel', tread }] },
         { label: 'Not this time', fx: [] },
+      ]);
+    },
+  },
+  { // Good co-drivers get phone calls.
+    w: (g) => (poach(g) ? 0.55 : 0),
+    run: (g) => {
+      const { p, r } = poach(g)!, until = g.day + int(g, 240, 330), stays = chance(g, clamp(p.rel / 115, 0.1, 0.85)), fee = 180;
+      const go = { t: 'away' as const, id: p.id, until };
+      decide(g, `${r.name} called ${p.name}`, `They need somebody to read notes for the rest of the season, in a ${r.car} that is quicker than yours. ${firstName(p)} told you before answering, which says something.`, [
+        { label: 'Tell them to take it', note: 'They will remember that. Gone for most of a year', fx: [go, { t: 'rel', id: p.id, d: 8 }, { t: 'mail', from: p.name, subject: 'Thank you', body: 'I learned to do this in your car. I will be back, and I will be insufferable.', tone: 'info' }] },
+        { label: 'Ask them to stay', note: p.rel >= 70 ? 'They probably will' : p.rel >= 45 ? 'It could go either way' : 'You have not known each other long', fx: stays ? [{ t: 'rel', id: p.id, d: -2 }, { t: 'mail', from: p.name, subject: 'I said no to them', body: 'They have a coffee machine in the trailer. I hope you understand what I gave up.', tone: 'good' }] : [go, { t: 'rel', id: p.id, d: -6 }, { t: 'mail', from: p.name, subject: 'I am going to do it', body: 'It is a proper car and I would always wonder. I am sorry. Find somebody who does not get carsick.', tone: 'bad' }] },
+        ...(p.share > 0 ? [{ label: 'Stop charging them for the seat', note: `They stay, and you pay the ${Math.round(p.share * 100)}% of each entry they used to`, fx: [{ t: 'share' as const, id: p.id, to: 0 }, { t: 'rel' as const, id: p.id, d: 5 }] }] : [{ label: `Buy them a proper helmet, $${fee}`, note: 'They stay', fx: [{ t: 'cash' as const, amt: -fee, cat: 'Crew' as const, memo: `Helmet for ${p.name}` }, { t: 'rel' as const, id: p.id, d: 6 }] }]),
       ]);
     },
   },

@@ -16,6 +16,7 @@ import { CITIES, road } from '../src/data/geo';
 import { COMPS } from '../src/data/cars';
 import { dayFrom, eventDates, fmtDay, isWorkday, toDay, yearOf, ymd } from '../src/sim/dates';
 import { DEFAULT_SETUP, newGame, type Setup } from '../src/sim/newgame';
+import { newRubber, packHubs } from '../src/sim/trailer';
 import { borrowed, buyTrailer, buyTruck, finishFavor, hasBunk, lender, loans, sellRig, serviceRig, tow, towMpg, towTrouble, wearRig } from '../src/sim/towing';
 import { addPlan, changeTrip, checkTrip, draft, estimate, register, setLevel, withdraw } from '../src/sim/plan';
 import { orderRepair, quotes, buyCar, buyTires, tireResale, failChance, finishRepair, makeCar, sellNow } from '../src/sim/vehicles';
@@ -263,7 +264,7 @@ describe('tow rigs', () => {
     const before = estimate(g, draft(g, 'acre', 2027)).lines.find((l) => l.key === 'fuel')!.amt; buyTruck(g, 'diesel'); expect(estimate(g, draft(g, 'acre', 2027)).lines.find((l) => l.key === 'fuel')!.amt).toBeLessThan(before);
     sellRig(g); expect(g.rig).toBe(false); expect(tow(g)).toBeNull(); expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash);
   });
-  it('wears out, breaks more, and can be serviced', () => { const g = rig(), fresh = towTrouble(g, 'owned'); wearRig(g, 15000); expect(towTrouble(g, 'owned')).toBeGreaterThan(fresh * 1.3); serviceRig(g); expect(towTrouble(g, 'owned')).toBeLessThan(fresh); });
+  it('wears out, breaks more, and can be serviced', () => { const g = rig(), fresh = towTrouble(g, 'owned'); wearRig(g, 15000); expect(towTrouble(g, 'owned')).toBeGreaterThan(fresh * 1.3); serviceRig(g); expect(towTrouble(g, 'owned')).toBeGreaterThan(fresh); newRubber(g); packHubs(g); expect(towTrouble(g, 'owned')).toBeLessThan(fresh); });
   it('cannot be flipped for profit', () => { const g = rig(), cash = g.cash; for (const id of ['diesel', 'gas', 'van', 'diesel', 'suv', 'gas'] as const) buyTruck(g, id); expect(g.cash).toBeLessThan(cash); });
   it('always has a real person to borrow from', () => { for (let i = 0; i < 300; i++) { const l = lender({ seed: i * 7919 - 1e6, scenario: 'custom', job: { id: 'tech' } } as unknown as GameState); expect(`${l.name} ${l.who}`).not.toContain('undefined'); } });
   it('lends a truck until patience runs out, and favors bring it back', () => {

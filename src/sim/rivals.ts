@@ -99,6 +99,8 @@ export function rivalWinter(g: GameState, season: number) {
       const up = !poor && chance(g, bankOf(r) > 9000 ? 0.9 : 0.5), order: ClassKey[] = ['L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'], cls = order[clamp(order.indexOf(r.cls) + (up ? 1 : -1), 0, order.length - 1)], was = r.car;
       r.cls = cls; r.car = carFor(g, cls, false); if (r.car !== was) say(r, `${r.name} sold the ${was} and bought a ${r.car}.`);
     }
+    const h = { rng: hash(`${g.seed}|seat|${r.id}|${season}`) };
+    if (chance(h, 0.08)) { const d = range(h, -3, 4); r.skill = clamp(r.skill + d, 12, 96); say(r, `${r.name} has a new co-driver${d > 1.5 ? ', and is expected to find time in it' : d < -1 ? ', after the last one stopped returning calls' : ''}.`); }
     r.plan = clamp(r.plan + int(g, -1, 1), 2, 9);
   }
   // Keep the grid full. Long-gone drivers are dropped once nobody has raced them.

@@ -8,6 +8,7 @@ import { bent, bodyCost, bodyHours, dent, dentWord, hanging, orderBody, SIDE, SI
 import { orderRust, rot, rustCost, rustHours, rustOf, rustWord, seized, symptomOf, verdict, WELD_AT } from '../../sim/parts';
 import { buyGear, dated, goodUntil, WORN, WORNS } from '../../sim/gear';
 import { cycles, hardness, hardWord } from '../../sim/rubber';
+import { HUBS, kit, newRubber, packHubs, PLATE, renewPlate, rubberCost } from '../../sim/trailer';
 import { clearLien, setCover, TRUCK_MONTHS, truckLoanBlock, truckRate, truckTerms, buyTrailer, buyTruck, lender, lenderWord, offerFavor, rigValue, sellRig, serviceCost, serviceRig, tow, towMpg, towTrouble, trailerOf, trailerPrice, truckOf, truckPrice } from '../../sim/towing';
 import { howCommon } from '../../data/entries';
 import { useState } from 'react';
@@ -15,7 +16,8 @@ import { BRANDS, KITANO, type BrandId } from '../../data/tires';
 import { askingNow, bidOn, inProgram, joinWheel, tireLabel } from '../../sim/tires';
 import { K } from '../../data/constants';
 import { CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
-import { atHome, boss, car, disposable, rentNow } from '../../sim/core';
+import type { GameState } from '../../sim/types';
+import { atHome, boss, car, disposable, rentNow, storage } from '../../sim/core';
 import { fmtShort, yearOf } from '../../sim/dates';
 import { buyOut, buyoutPrice, offerShare, partners, buyCar, buySpare, buyTires, carName, carValue, failChance, inspectListing, listForSale, model, orderRepair, patchTire, proInspect, quickOffer, quotes, readiness, reshell, sellNow, sellTire, sparePrice, tirePrice, tireResale, wearRate, type TireDeal } from '../../sim/vehicles';
 import type { Car, Listing, Tire } from '../../sim/types';
@@ -214,8 +216,9 @@ function Rig() {
     <Panel title="Tow rig" side={<button type="button" className="small" onClick={() => setShop(!shop)}>{shop ? 'Done' : t ? 'Trade in' : 'Shop for one'}</button>}>
       {t ? <>
         <p><b>{truckOf(t).name}, {trailerOf(t).name.toLowerCase()}.</b> About {num(towMpg(g, 'owned'), 1)} mpg towing, {Math.round(towTrouble(g, 'owned') * 100)}% chance of trouble every 1,000 miles.</p>
-        <Bar v={t.cond} label={`Rig condition ${Math.round(t.cond)}%`} />
-        <div className="row"><button type="button" className="small" disabled={t.cond >= 88} onClick={() => act(serviceRig)}>{t.cond >= 88 ? 'Serviced' : `Service it, ${money(serviceCost(g))}`}</button><button type="button" className="small" onClick={() => act(sellRig)}>Sell both, {money(rigValue(g))}</button></div>
+        <Bar v={t.cond} label={`Truck condition ${Math.round(t.cond)}%`} />
+        <div className="row"><button type="button" className="small" disabled={t.cond >= 88} onClick={() => act(serviceRig)}>{t.cond >= 88 ? 'Serviced' : `Service the truck, ${money(serviceCost(g))}`}</button><button type="button" className="small" onClick={() => act(sellRig)}>Sell both, {money(rigValue(g))}</button></div>
+        <Trailer g={g} />
         {g.lien && <div className="row sb"><small>{money(g.lien.left)} still owed on the truck, {money(g.lien.monthly)} a month.</small><button type="button" className="small" disabled={g.cash < g.lien.left} onClick={() => act(clearLien)}>Pay it off</button></div>}
         <label className="check"><input type="checkbox" checked={!!g.cover} disabled={!!g.lien} onChange={(x) => act((s) => setCover(s, x.target.checked))} /><span>Insure the rig and the car on it, {money(K.rigCover)} a month. <small>{g.lien ? 'The lender insists.' : `An accident on the highway then costs you ${money(K.rigExcess)}. Ordinary insurance stops at the word “race”.`}</small></span></label>
       </> : <p>Without a rig you rent at about {money(K.rentPerDay)} a day, or borrow.</p>}
@@ -227,6 +230,15 @@ function Rig() {
       <div className="row sb"><span><b>{l.name}</b>, your {l.who}, has a truck.<br /><small>{lenderWord(l.mood)}. {left > 0 ? `Good for ${left} more loan${left === 1 ? '' : 's'}` : 'No more loans for now'}. Breaking it costs extra goodwill.</small></span><button type="button" className="small" disabled={g.tasks.some((x) => x.kind === 'favor')} onClick={() => act((s) => { offerFavor(s); return true; }) && toast('Added to your work list')}>Help them move, 7 h</button></div>
     </Panel>
   );
+}
+function Trailer({ g }: { g: GameState }) {
+  const k = kit(g)!, y = yearOf(g.day), fee = storage(g);
+  const row = (name: string, v: number, note: string, cost: number, f: (s: GameState) => void) => <li className="row sb" style={{ flexWrap: 'nowrap' }}><div style={{ flex: 1 }}><b>{name}</b><br /><small>{note}</small><Bar plain v={v} /></div><button type="button" className="small" disabled={v > 92} aria-label={`Replace ${name.toLowerCase()}`} onClick={() => act(f)}>{v > 92 ? 'Fresh' : `Replace, ${money(cost)}`}</button></li>;
+  return <ul className="list">
+    {row('Trailer tires', k.rub, k.rub < 30 ? 'Cracked, and older than some of your crew' : k.rub < 45 ? 'Getting thin' : 'Good', rubberCost(g), newRubber)}
+    {row('Trailer bearings', k.hubs, k.hubs < 30 ? 'They hum along with the radio' : k.hubs < 45 ? 'Due for grease' : 'Quiet', HUBS, packHubs)}
+    <li className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>Registration</b><br /><small>{k.plate >= y ? `Good through ${k.plate}` : <span className="neg">Ran out at the end of {k.plate}</span>}{fee ? `. Storage costs ${money(fee)} a month, because you park at an apartment` : ''}.</small></div>{k.plate < y && <button type="button" className="small" onClick={() => act((s) => renewPlate(s, y))}>Renew, {money(PLATE)}</button>}</li>
+  </ul>;
 }
 function Market({ onBuy }: { onBuy: () => void }) {
   const g = useGame(), [id, setId] = useState(g.market[0]?.id), finds = g.finds ?? [], l: Listing | undefined = [...g.market, ...finds].find((x) => x.id === id) ?? g.market[0];

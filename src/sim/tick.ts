@@ -18,6 +18,8 @@ import { finishBody } from './body';
 import { gearNotice } from './gear';
 import { jobWeather } from './layoff';
 import { finishRust, rustYear } from './parts';
+import { trailerYear } from './trailer';
+import { storage } from './core';
 import { hearList } from './waitlist';
 import { payLoan, payRig } from './loan';
 import { cancelRental } from './rental';
@@ -89,7 +91,7 @@ function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1), fin = reps.filter((r) => r.result === 'finished');
   const best = fin.length ? fin.reduce((a, b) => (b.pos / b.of < a.pos / a.of ? b : a)) : null;
   g.seasons.push({ year: y - 1, cash: g.cash, events: reps.length, finishes: fin.length, spend: rallySpend(g, y - 1), miles: reps.reduce((s, r) => s + r.miles, 0), best: best ? `P${best.pos} of ${best.of}, ${best.name}` : '' });
-  ageCars(g); rustYear(g); gearNotice(g, y);
+  ageCars(g); rustYear(g); gearNotice(g, y); trailerYear(g, y);
   if (laid(g)) g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
   else if (boss(g)) {
     g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
@@ -121,6 +123,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     if (g.lender && g.lender.mood < 65) moodLender(g, 1.5);
     post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
     if (rentNow(g)) post(g, 'Workshop', -rentNow(g), `Rent, ${where(g).name.toLowerCase()}`);
+    if (storage(g)) post(g, 'Workshop', -storage(g), 'Trailer storage lot');
     payLoan(g); payRig(g);
     if (g.cash < 0) post(g, 'Interest', Math.min(-1, g.cash * K.creditMonthly), 'Credit card interest');
     g.pto = Math.round((g.pto + g.job.pto / 12) * 100) / 100;
@@ -238,6 +241,7 @@ export function goHome(g: GameState): EventReport {
   if (unpaid && !had) rep.costs.push({ cat: 'Unpaid leave', amt: unpaid }); else if (had) had.amt = unpaid;
   rep.total = rep.costs.reduce((s, c) => s + c.amt, 0);
   rep.pto = used;
+  if (rep.real) rep.real.pto = Math.round(used * dayRate(g));
   checkGoal(g);
   return rep;
 }
@@ -264,6 +268,8 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
     if (f.t === 'withdraw') { const e = g.entries.find((x) => x.id === f.entry); if (e?.status === 'entered') withdraw(g, e); }
     if (f.t === 'sellcar') { const c = getCar(g, f.car); if (c) { sellTo(g, c, f.amt, `Sold the ${model(c).short}`); } }
     if (f.t === 'renew') { const s = g.sponsors.find((x) => x.id === f.sponsor); if (s) signDeal(g, s); }
+    if (f.t === 'away') { const p = g.people.find((x) => x.id === f.id); if (p) { p.blackout = f.until; for (const e of g.entries) if (['planned', 'entered'].includes(e.status) && e.codriver === p.id && e.depart < f.until) { e.codriver = null; e.invites[p.id] = { state: 'no', day: g.day, why: 'Sitting with somebody else' }; } } }
+    if (f.t === 'share') { const p = g.people.find((x) => x.id === f.id); if (p) p.share = f.to; }
     if (f.t === 'endcareer') g.over = 'You sold the last of the spares, paid off the cards, and kept the helmet on a shelf.';
   }
 }

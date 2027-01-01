@@ -1,9 +1,11 @@
 import { FIRST, LAST } from '../data/names';
 import { K, type Transport } from '../data/constants';
 import { TRAILERS, TRUCKS, type Trailer, type TrailerId, type Truck, type TruckId } from '../data/rigs';
+import { yearOf } from './dates';
 import { loanPayment, loanRate } from './loan';
 import { atHome, disposable, mail, pay, post, refuse, uid } from './core';
 import { bodyCost, crunch } from './body';
+import { trailerMiles, trailerRisk } from './trailer';
 import { clamp, hash, int, pick, range } from './rng';
 import type { Car, Entry, GameState } from './types';
 
@@ -42,7 +44,7 @@ export function buyTruck(g: GameState, id: TruckId, credit = false) {
   const memo = t ? `${n.name}, after trade-in` : `${n.name} and an open trailer`, terms = truckTerms(g, id);
   settle(g, credit ? terms.down : truckPrice(g, id), credit ? `${memo}, money down` : memo);
   if (credit) { g.lien = { left: terms.left, rate: truckRate(g), monthly: terms.monthly }; g.cover = true; }
-  g.rig = true; g.tow = { truck: id, trailer: t?.trailer ?? 'open', cond: 80, since: g.day };
+  g.rig = true; g.tow = { ...t, truck: id, trailer: t?.trailer ?? 'open', cond: 80, since: g.day, plate: t?.plate ?? yearOf(g.day) };
 }
 export function buyTrailer(g: GameState, id: TrailerId) {
   atHome(g);
@@ -51,7 +53,7 @@ export function buyTrailer(g: GameState, id: TrailerId) {
   if (t.trailer === id) refuse('You already have one.');
   if (id === 'enclosed' && !truckOf(t).heavy) refuse(`The ${truckOf(t).name.toLowerCase()} cannot pull that.`);
   settle(g, trailerPrice(g, id), `${n.name}, after trade-in`);
-  g.tow = { ...t, trailer: id };
+  g.tow = { ...t, trailer: id, rub: 88, hubs: 88, plate: yearOf(g.day) };
 }
 export function dropRig(g: GameState, memo: string) {
   post(g, 'Tow rig', rigValue(g), memo); g.rig = false; delete g.tow; delete g.cover;
@@ -63,10 +65,10 @@ export const serviceCost = (g: GameState) => { const t = tow(g); return t ? Math
 export function serviceRig(g: GameState) {
   atHome(g); const t = tow(g); if (!t) return refuse('You do not own a rig.');
   if (t.cond >= 88) refuse('It does not need anything.');
-  pay(g, 'Towing', serviceCost(g), 'Truck and trailer service'); g.tow = { ...t, cond: 92 };
+  pay(g, 'Towing', serviceCost(g), 'Truck service'); g.tow = { ...t, cond: 92 };
 }
 /** Towing miles and bad days wear the rig out. */
-export function wearRig(g: GameState, miles: number, extra = 0) { const t = tow(g); if (t) g.tow = { ...t, cond: clamp(t.cond - (miles / 1000) * 2.6 - extra, 5, 100) }; }
+export function wearRig(g: GameState, miles: number, extra = 0) { const t = tow(g); if (t) g.tow = { ...t, cond: clamp(t.cond - (miles / 1000) * 2.6 - extra, 5, 100) }; if (miles) trailerMiles(g, miles); }
 
 /** Chance of a proper accident per 1,000 miles with your own rig. */
 export const ROAD = 0.014;
@@ -84,7 +86,7 @@ export function roadCrash(g: GameState, c: Car, ref: { entry: string }): string 
 export function towMpg(g: GameState, t: Transport) { const r = tow(g); return t === 'owned' && r ? Math.round(truckOf(r).mpg * trailerOf(r).mpg * 10) / 10 : t === 'owned' || t === 'borrowed' || t === 'rented' ? K.towMpg[t] : K.transitMpg; }
 export const upkeep = (g: GameState) => { const r = tow(g); return r ? truckOf(r).upkeep : K.rigUpkeepPerMile; };
 /** Chance of roadside trouble per 1,000 miles. */
-export function towTrouble(g: GameState, t: Transport) { const r = tow(g); return t === 'rented' ? 0.05 : t === 'shared' ? 0.08 : t === 'plated' ? 0.12 : t === 'car' || t === 'hauler' ? 0 : t === 'borrowed' ? 0.16 : r ? truckOf(r).trouble * trailerOf(r).trouble * (1.9 - r.cond * 0.011) : 0.13; }
+export function towTrouble(g: GameState, t: Transport) { const r = tow(g); return t === 'rented' ? 0.05 : t === 'shared' ? 0.08 : t === 'plated' ? 0.12 : t === 'car' || t === 'hauler' ? 0 : t === 'borrowed' ? 0.16 : r ? truckOf(r).trouble * trailerOf(r).trouble * (1.9 - r.cond * 0.011) * trailerRisk(g) : 0.13; }
 /** True when sleeping in the rig means a real bunk. */
 export function hasBunk(g: GameState, e: Pick<Entry, 'transport'>) { const r = tow(g); return !!r && e.transport === 'owned' && (truckOf(r).bunk || r.trailer === 'enclosed'); }
 export const benchMinutes = (g: GameState, e: Pick<Entry, 'transport'>) => (e.transport === 'owned' && tow(g)?.trailer === 'enclosed' ? 4 : 0);

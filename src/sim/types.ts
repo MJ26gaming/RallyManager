@@ -92,7 +92,7 @@ export type Fx =
   | { t: 'rel'; id: string; d: number } | { t: 'fatigue'; d: number } | { t: 'standing'; d: number } | { t: 'rep'; d: number } | { t: 'pto'; d: number }
   | { t: 'tires'; n: number; tread: number; kind: 'gravel' | 'winter' } | { t: 'spare'; comp: CompKey; n: number }
   | { t: 'mail'; from: string; subject: string; body: string; tone: Mail['tone'] } | { t: 'withdraw'; entry: string } | { t: 'forceleave'; entry: string }
-  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' } | { t: 'claim'; pos: number; ahead: string } | { t: 'clients'; d: number } | { t: 'twist'; car: string; d: number } | { t: 'delay'; task: string; d: number } | { t: 'lodging'; entry: string; to: Lodging } | { t: 'raise'; k: number; flex: GameState['job']['flex'] } | { t: 'job'; job: GameState['job'] };
+  | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' } | { t: 'away'; id: string; until: number } | { t: 'share'; id: string; to: number } | { t: 'claim'; pos: number; ahead: string } | { t: 'clients'; d: number } | { t: 'twist'; car: string; d: number } | { t: 'delay'; task: string; d: number } | { t: 'lodging'; entry: string; to: Lodging } | { t: 'raise'; k: number; flex: GameState['job']['flex'] } | { t: 'job'; job: GameState['job'] };
 export interface Decision { id: string; day: number; title: string; body: string; choices: Choice[] }
 
 export interface Rival { id: string; name: string; car: string; cls: ClassKey; skill: number; home: string; lat: number; lon: number; reliab: number; events: number; wins: number; national: boolean;
@@ -113,7 +113,10 @@ export interface EventReport {
   id: string; entry: string; event: string; name: string; start: number; season: number; level: 'regional' | 'national'; cls: ClassKey; carName: string; car: string; codriver: string; crew: string[];
   result: 'finished' | 'retired' | 'crashed' | 'broke' | 'dns' | 'dq'; why: string; pos: number; of: number; overall: number; overallOf: number; time: number; penalties: number;
   miles: number; milesTotal: number; stagesDone: number; stagesTotal: number; costs: { cat: string; amt: number }[]; total: number;
-  before: Record<CompKey, number>; after: Record<CompKey, number>; skills: Partial<Record<Skill, number>>; rep: number; award: string | null; log: string[]; pto: number; standings: { name: string; car: string; time: number | null; you: boolean }[]; points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
+  before: Record<CompKey, number>; after: Record<CompKey, number>; skills: Partial<Record<Skill, number>>; rep: number; award: string | null; log: string[]; pto: number;
+  /** What the ledger leaves out: tires and parts used up, your hours, other people's hours, and days off, in dollars. */
+  real?: { tires: number; wear: number; hours: number; mine: number; crew: number; pto: number };
+  standings: { name: string; car: string; time: number | null; you: boolean }[]; points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
 }
 
 /* ---------- Rally weekend ---------- */
@@ -136,6 +139,8 @@ export interface Rally {
   /** False starts so far, and what is on the notice board after the finish. */
   jumps?: number;
   board?: { error?: { n: number; secs: number; state: 'open' | 'fixed' | 'void' | 'lost' }; against?: { by: string; state: 'open' | 'clean' | 'guilty' | 'left' }; filed?: { who: string; ok: boolean } };
+  /** What the tires at home were worth when you left. */
+  shelf?: Record<string, number>;
   /** Who is parked next to you. */
   pit?: string;
   log: { h: string; t: string; tone?: 'good' | 'bad' }[]; before: Record<CompKey, number>; skillsBefore: Record<Skill, number>;
@@ -200,7 +205,11 @@ export interface GameState {
   /** Rallies finished before the career began. Missing in older saves, which count as experienced. */
   prior?: number;
   auction?: { start: number; end: number; tread: number; top: number; max: number; text: string };
-  tow?: { truck: TruckId; trailer: TrailerId; cond: number; since?: number }; lender?: { name: string; who: string; mood: number };
+  tow?: { truck: TruckId; trailer: TrailerId; cond: number; since?: number;
+    /** Trailer tires and bearings, 0 to 100, and the last year it is registered for. */
+    rub?: number; hubs?: number; plate?: number }; lender?: { name: string; who: string; mood: number };
+  /** Garage hours already charged to a rally. */
+  counted?: number;
   clients?: number; closed?: number; jobSince?: number; jobCool?: number;
   lifeDay: number; rounds: Round[]; titles: Title[]; goal: Goal | null;
 }
