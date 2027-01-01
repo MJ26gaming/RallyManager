@@ -109,7 +109,7 @@ function TopBar() {
   };
   useEffect(() => { document.title = `${g.team}, ${fmtDay(g.day)} ${yearOf(g.day)}`; }, [g.day, g.team]);
   return (
-    <div className={`top ${useUi().screen === 'dashboard' ? 'full' : ''}`}>
+    <div className="top">
       <div className="date">{atRally ? fmtSpan(atRally.start, atRally.end) : fmtFull(g.day)}<small>{g.rally ? 'At the rally' : dep ? 'Departure day' : `Fatigue ${Math.round(g.fatigue)}`}</small></div>
       <dl>
         <div><dt>Cash</dt><dd className={g.cash < 0 ? 'neg' : ''}>{money(g.cash)}</dd></div>

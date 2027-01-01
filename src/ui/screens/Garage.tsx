@@ -3,7 +3,7 @@ import { askHelp, buyTool, canWeld, effort, freezing, friendWelder, hasTool, hel
 import { FAULT, FAULTS } from '../../data/faults';
 import { certFee, certified, certify, faultsOf, orderFix } from '../../sim/tech';
 import { TRAILERS, TRUCKS } from '../../data/rigs';
-import { borrowsLeft } from '../../sim/plan';
+import { borrowsLeft, restricted } from '../../sim/plan';
 import { buyTrailer, buyTruck, lender, lenderWord, offerFavor, rigValue, sellRig, serviceCost, serviceRig, tow, towMpg, towTrouble, trailerOf, trailerPrice, truckOf, truckPrice } from '../../sim/towing';
 import { howCommon } from '../../data/entries';
 import { useState } from 'react';
@@ -16,7 +16,8 @@ import { fmtShort, yearOf } from '../../sim/dates';
 import { buyCar, buySpare, buyTires, carName, carValue, failChance, inspectListing, listForSale, model, orderRepair, patchTire, proInspect, quickOffer, quotes, readiness, reshell, sellNow, sellTire, sparePrice, symptom, tirePrice, tireResale, wearRate, type TireDeal } from '../../sim/vehicles';
 import type { Car, Listing, Tire } from '../../sim/types';
 import { act, toast, useGame } from '../store';
-import { Bar, condWord, Empty, money, num, jump, Panel, Seg, Stat } from '../bits';
+import { count, Bar, condWord, Empty, money, num, jump, Panel, Seg, Stat, useShort } from '../bits';
+import { buyLights, LIGHTS } from '../../sim/rally';
 import { CarDiagram } from '../CarDiagram';
 import { WorkList } from '../WorkList';
 
@@ -46,6 +47,7 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
             <CarDiagram car={c} sel={k} onPick={setK} />
             <div className="stats"><Stat label="Readiness" value={`${readiness(c)}%`} /><Stat label="Straightness" value={c.twist < 5 ? 'Straight' : c.twist < 15 ? 'Slightly off' : c.twist < 30 ? 'Bent' : 'Badly bent'} bad={c.twist >= 15} note={c.twist >= 5 ? `Costs ${(c.twist * 0.06).toFixed(1)}% pace, ${Math.round(c.twist * 1.2)}% more tire wear` : undefined} /><Stat label="Stage miles with you" value={num(c.stageMiles)} /><Stat label="Worth about" value={money(carValue(c))} /></div>
           </Panel>
+          {!c.lights && !c.totalled && <Panel title="Light pod" fold="g-lights" hint="Not fitted"><div className="row sb" style={{ flexWrap: 'nowrap' }}><small>A few winter and late season rallies finish in the dark. Without one you are slower there and go off more. The event page says which.</small><button type="button" disabled={coming} onClick={() => act((s) => buyLights(s, c.id))}>Fit one, {money(LIGHTS)}</button></div></Panel>}
           <Panel title="Systems" side={<div className="row"><button type="button" className="small" disabled={coming} onClick={() => act((s) => proInspect(s))}>Shop inspection, {money(K.proInspection)}</button></div>}>
             <div>{COMPS.map((y) => { const z = c.comps[y]; return <button key={y} type="button" className="comp" aria-pressed={y === k} onClick={() => { setK(y); jump('system'); }}><span>{COMP[y].name}</span><Bar v={z.known} err={z.err} /><span className="r">{condWord(z.known)}</span><small>{symptom(y, z.known)}. {Math.round(failChance(c, y) * 100)}% chance of trouble per 100 stage miles.</small></button>; })}</div>
           </Panel>
@@ -59,9 +61,9 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
             )}
           </Panel>
           <Logbook c={c} />
-          <WorkList />
-          <Panel title="History"><ul className="list" style={{ maxHeight: 210, overflowY: 'auto' }} tabIndex={0} aria-label="Car history">{[...c.history].reverse().map((h, i) => <li key={i}>{h.text} <small>{fmtShort(h.day)}, {yearOf(h.day)}</small></li>)}</ul></Panel>
-          <Panel title="Sell this car">{c.coOwner && <p><b>{g.people.find((p) => p.id === c.coOwner!.person)?.name} owns {Math.round(c.coOwner.share * 100)}% of this car</b>, pays that share of repairs, and gets it back when you sell.</p>}
+          <WorkList fold />
+          <Panel title="History" fold="g-hist" hint={count(c.history.length, 'entry', 'entries')}><ul className="list" style={{ maxHeight: 210, overflowY: 'auto' }} tabIndex={0} aria-label="Car history">{[...c.history].reverse().map((h, i) => <li key={i}>{h.text} <small>{fmtShort(h.day)}, {yearOf(h.day)}</small></li>)}</ul></Panel>
+          <Panel title="Sell this car" fold="g-sell" hint={`${money(quickOffer(c))} today`}>{c.coOwner && <p><b>{g.people.find((p) => p.id === c.coOwner!.person)?.name} owns {Math.round(c.coOwner.share * 100)}% of this car</b>, pays that share of repairs, and gets it back when you sell.</p>}
             <p>A dealer would give you {money(quickOffer(c))} today. Advertising it takes two to six weeks and usually brings more.</p>
             <div className="row"><button type="button" onClick={() => act((s) => listForSale(s, c.id))}>{c.saleListed ? `Listed at ${money(c.saleListed.ask)}. Take it down` : 'Advertise it'}</button>{sell ? <><button type="button" className="danger" onClick={() => { act((s) => sellNow(s, c.id)); setSell(false); }}>Yes, sell for {money(quickOffer(c))}</button><button type="button" className="quiet" onClick={() => setSell(false)}>Keep it</button></> : <button type="button" className="quiet" onClick={() => setSell(true)}>Sell today</button>}</div>
           </Panel>
@@ -85,13 +87,13 @@ function TireTab() {
       <Panel title="Tires" side={<small>{ts.filter((t) => t.kind === 'gravel' && t.status === 'ok').length} gravel, {ts.filter((t) => t.kind === 'winter' && t.status === 'ok').length} winter usable</small>}>
         {ts.length ? <div className="tires">{ts.map((t) => <TireCard key={t.id} t={t}><div className="row">{t.status === 'flat' && <button type="button" className="small" onClick={() => act((s) => patchTire(s, t.id))}>Repair, $25</button>}<button type="button" className="small" onClick={() => act((s) => sellTire(s, t.id))}>{tireResale(t) ? `Sell, ${money(tireResale(t))}` : 'Discard'}</button></div></TireCard>)}</div> : <Empty>No tires. You need four to start and two more to finish with any confidence.</Empty>}
       </Panel>
-        <Panel title="Tire contingency">
+        <Panel title="Tire contingency" fold="g-cont" hint="Small print">
           <p>Finish on four matching tires you bought new. Each maker has its own small print.</p>
           <table><tbody>{BRANDS.map((b) => <tr key={b.id}><td><b>{b.name}</b><br /><small>{b.deal}</small></td><td className="r">{b.id === 'lake' ? (g.promoYear === yearOf(g.day) ? <span className="pos">Registered</span> : <small>Register when you enter</small>) : b.id === 'wheel' ? (inProgram(g) ? <span className="pos">Driver program</span> : g.wheel?.closed === yearOf(g.day) ? <span className="neg">Closed</span> : <button type="button" className="small" onClick={() => act((s) => { joinWheel(s); return true; }) && toast('Approved. 20% off Wheel Road tires')}>Join, free</button>) : null}</td></tr>)}</tbody></table>
         </Panel>
       </div>
       <div className="stack">
-        <Panel title="Buy tires">
+        <Panel title="Buy tires" fold={ts.length ? 'g-buy' : undefined} hint="Prices">
           <table><tbody>
             {BRANDS.map((b) => row('new', b.name, `${b.note} ${b.pace ? `${b.pace}% off the pace` : 'Fastest'}, ${b.wear < 0.95 ? 'wears slowly' : b.wear > 1.1 ? 'wears fast' : 'normal wear'}, ${b.punct < 0.9 ? 'hard to puncture' : b.punct > 1.2 ? 'punctures easily' : 'average punctures'}.`, b.id))}
             {row('used', 'Used gravel', 'Whatever takeoffs turn up, 38 to 68% tread')}
@@ -107,13 +109,13 @@ function Logbook({ c }: { c: Car }) {
   const g = useGame(), y = yearOf(g.day), ok = certified(c, y), known = faultsOf(c).filter((f) => f.known), fee = certFee(g, c), off = c.readyDay > g.day || c.totalled || c.shopUntil > g.day, cls = CAR_BY_ID[c.model].cls;
   const busy = (id: string) => g.tasks.some((t) => t.car === c.id && t.ref?.endsWith(`:${id}`)), mods = FAULTS.filter((f) => f.kind === 'class' && (!f.cls || f.cls.includes(cls)) && !known.some((k) => k.id === f.id));
   return (
-    <Panel title="Logbook" side={ok ? <span className="pos">Signed for {y}</span> : <span className="neg">Not signed for {y}</span>}>
+    <Panel title="Logbook" fold={known.length || !ok ? undefined : 'g-log'} hint={`Signed for ${y}`} side={ok ? <span className="pos">Signed for {y}</span> : <span className="neg">Not signed for {y}</span>}>
       {!ok && <div className="row sb"><span>Get it signed here, or let the next rally do the full inspection and hope.</span><button type="button" disabled={off} onClick={() => act((s) => { certify(s, c.id); return true; }) && toast('The inspector wrote to you')}>{fee ? `Annual inspection, ${money(fee)}` : 'Bring it back, free'}</button></div>}
-      {known.length > 0 && <ul className="list">{known.map((k) => { const f = FAULT[k.id]; return <li key={k.id} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{f.name}</b>{k.due && <span className="neg"> Due before your next rally</span>}<br /><small>{f.detail} {f.gain ? `Worth ${f.gain}%. ` : ''}{f.hours} hour{f.hours === 1 ? '' : 's'}.</small></div><button type="button" style={{ whiteSpace: 'nowrap' }} disabled={off || busy(k.id)} onClick={() => act((s) => { orderFix(s, c.id, k.id); return true; }) && toast('Added to the work list')}>{busy(k.id) ? 'Queued' : `${f.gain ? 'Make legal' : 'Fix'}, ${money(f.cost)}`}</button></li>; })}</ul>}
+      {known.length > 0 && <ul className="list">{known.map((k) => { const f = FAULT[k.id]; return <li key={k.id} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{f.name}</b>{FAULT[k.id].from && FAULT[k.id].from! > g.day && <span className="amb"> Needed by {fmtShort(FAULT[k.id].from!)}, {yearOf(FAULT[k.id].from!)}</span>}{k.due && <span className="neg"> Due before your next rally</span>}<br /><small>{f.detail} {f.gain ? `Worth ${f.gain}%. ` : ''}{f.hours} hour{f.hours === 1 ? '' : 's'}.</small></div><button type="button" style={{ whiteSpace: 'nowrap' }} disabled={off || busy(k.id)} onClick={() => act((s) => { orderFix(s, c.id, k.id); return true; }) && toast('Added to the work list')}>{busy(k.id) ? 'Queued' : `${f.gain ? 'Make legal' : 'Fix'}, ${money(f.cost)}`}</button></li>; })}</ul>}
       <details><summary>Bend the rules</summary>
-        <p>Small events rarely check a finished car. National events put podium cars on scales and take them apart. Get caught on purpose and you lose the result, some reputation, and maybe your national entries.</p>
-        {g.strikes ? <p className="neg">Caught {g.strikes} time{g.strikes === 1 ? '' : 's'}.{(g.ban ?? 0) > g.day ? ` No national entries until ${fmtShort(g.ban!)}, ${yearOf(g.ban!)}.` : ''}</p> : null}
-        <ul className="list">{mods.map((f) => <li key={f.id} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{{ cams: 'Cams nobody mentions', diff: 'A better differential', restrictor: 'A generous restrictor', ballast: 'Forget the ballast' }[f.id as string]}</b><br /><small>About {f.gain}% quicker. {f.hours} hour{f.hours === 1 ? '' : 's'}.</small></div><button type="button" disabled={off || busy(f.id)} onClick={() => act((s) => { orderFix(s, c.id, f.id, true); return true; }) && toast('Added to the work list')}>{busy(f.id) ? 'Queued' : f.fit ? money(f.fit) : 'Free'}</button></li>)}</ul>
+        <p>Small events rarely check a finished car. National events put podium cars on scales and take them apart. Get caught on purpose and you lose the result and some reputation. A second time costs your SRU license for the rest of the season, and a third time costs the license.</p>
+        {g.strikes ? <p className="neg">Caught {g.strikes} time{g.strikes === 1 ? '' : 's'}.{(g.ban ?? 0) > g.day ? ` No national entries until ${fmtShort(g.ban!)}, ${yearOf(g.ban!)}.` : ''}{(g.suspended ?? 0) > g.day ? ` SRU license suspended until ${fmtShort(g.suspended!)}, ${yearOf(g.suspended!)}.` : ''}</p> : null}
+        <ul className="list">{mods.map((f) => <li key={f.id} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{{ cams: 'Port the cylinder head', diff: 'Longer control arms', restrictor: 'A generous restrictor', ballast: 'Forget the ballast' }[f.id as string]}</b><br /><small>About {f.gain}% quicker. {f.hours} hour{f.hours === 1 ? '' : 's'}.</small></div><button type="button" disabled={off || busy(f.id)} onClick={() => act((s) => { orderFix(s, c.id, f.id, true); return true; }) && toast('Added to the work list')}>{busy(f.id) ? 'Queued' : f.fit ? money(f.fit) : 'Free'}</button></li>)}</ul>
       </details>
     </Panel>
   );
@@ -132,11 +134,11 @@ function Workshop() {
             {p.rent && <li className="row sb"><div><b>{PLACES[p.home].name}</b><br /><small>{PLACES[p.home].note} No rent.</small></div><button type="button" className="small" onClick={() => act((s) => { rent(s, null); return true; }) && toast('You moved home, and got the deposit back')}>Move home</button></li>}
             {spots.filter((x) => x !== p.rent).map((x) => <li key={x} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{PLACES[x].name}, {money(rentFor(g, x))} a month</b><br /><small>{PLACES[x].note} {Math.round(PLACES[x].speed * 100)}% work speed. One month of deposit, which you get back.</small></div><button type="button" className="small" onClick={() => act((s) => { rent(s, x); return true; }) && toast(`Moved into the ${PLACES[x].name.toLowerCase()}`)}>Rent</button></li>)}</ul>}
         </Panel>
-        <Panel title="Tools"><table><tbody>{TOOLS.map((t) => { const mine = p.tools.includes(t.id), here = at.tools.includes(t.id); return <tr key={t.id}><td><b>{t.name}</b><br /><small>{t.note}</small></td><td className="r">{mine ? <button type="button" className="small" aria-label={`Sell ${t.name}`} onClick={() => act((s) => { sellTool(s, t.id); return true; }) && toast('Sold')}>Sell, {money(toolResale(t.id))}</button> : <>{here && <small>Provided here </small>}<button type="button" className="small" aria-label={`Buy ${t.name}`} onClick={() => act((s) => { buyTool(s, t.id); return true; }) && toast('Yours')}>{money(t.price)}</button></>}</td></tr>; })}</tbody></table></Panel>
+        <Panel title="Tools" fold="g-tools" hint={`${p.tools.length} of ${TOOLS.length} yours`}><table><tbody>{TOOLS.map((t) => { const mine = p.tools.includes(t.id), here = at.tools.includes(t.id); return <tr key={t.id}><td><b>{t.name}</b><br /><small>{t.note}</small></td><td className="r">{mine ? <button type="button" className="small" aria-label={`Sell ${t.name}`} onClick={() => act((s) => { sellTool(s, t.id); return true; }) && toast('Sold')}>Sell, {money(toolResale(t.id))}</button> : <>{here && <small>Provided here </small>}<button type="button" className="small" aria-label={`Buy ${t.name}`} onClick={() => act((s) => { buyTool(s, t.id); return true; }) && toast('Yours')}>{money(t.price)}</button></>}</td></tr>; })}</tbody></table></Panel>
       </div>
       <div className="stack">
         <WorkList />
-        <Panel title="Ask for help on Saturday">
+        <Panel title="Ask for help on Saturday" fold="g-help" hint={count(people.length, 'person', 'people')}>
           <p>An extra pair of hands does most of a day's work, for {money(PIZZA)} of pizza each. Have a car job on the list, and do not ask the same person every week.{!jobs && <b className="neg"> There is no car job on your list right now.</b>}</p>
           {people.length ? <table><tbody>{people.map((x) => { const h = g.helpers?.find((y) => y.id === x.id); return <tr key={x.id}><td><b>{x.name}</b><br /><small>{x.job}. {x.role === 'crew' ? `Wrenching ${Math.round(x.skill)}` : 'Co-driver, willing hands'}</small></td><td className="r">{h ? <span className={h.yes ? 'pos' : 'soft'}>{h.yes ? `Coming ${fmtShort(h.day)}` : 'Cannot make it'}</span> : <button type="button" className="small" aria-label={`Ask ${x.name}`} onClick={() => act((s) => { askHelp(s, x.id); return true; })}>Ask, {Math.round(helpOdds(g, x) * 100)}%</button>}</td></tr>; })}</tbody></table> : <Empty>You do not know anyone well enough yet. Take people to rallies first.</Empty>}
         </Panel>
@@ -190,12 +192,14 @@ function Rig() {
 }
 function Market({ onBuy }: { onBuy: () => void }) {
   const g = useGame(), [id, setId] = useState(g.market[0]?.id), l: Listing | undefined = g.market.find((x) => x.id === id) ?? g.market[0];
+  const short = useShort(g.market, 5, (x) => x.id === l?.id);
   if (!l) return <Panel><Empty>No cars listed. Check again in two weeks.</Empty></Panel>;
   const m = CAR_BY_ID[l.car.model], left = g.cash - l.price - l.haul, wear = COMPS.reduce((s, k) => s + (wearRate(l.car, k) / 100) * m.parts[k], 0), tires = 0.65 * m.tireWear * 4 * 170, fuel = (100 / m.stageMpg) * K.rallyFuel;
   return (
     <div className="cols c32">
       <Panel title="Cars for sale" side={<small>New listings every two weeks</small>}>
-        <div className="scroll"><table><thead><tr><th>Car</th><th className="hm">Class</th><th>Overall look</th><th className="r hm">Distance</th><th className="r">Price</th></tr></thead><tbody>{g.market.map((x) => <tr key={x.id} className={x.id === l.id ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { setId(x.id); jump('listing'); }}>{carName(x.car)}</button></td><td className="hm">{CLASS_NAME[CAR_BY_ID[x.car.model].cls]}</td><td><Bar v={readiness(x.car)} err={x.inspected ? 0 : 12} /></td><td className="r hm">{num(x.miles)} mi</td><td className="r">{money(x.price)}</td></tr>)}</tbody></table></div>
+        <div className="scroll"><table><thead><tr><th>Car</th><th className="hm">Class</th><th>Overall look</th><th className="r hm">Distance</th><th className="r">Price</th></tr></thead><tbody>{short.rows.map((x) => <tr key={x.id} className={x.id === l.id ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { setId(x.id); jump('listing'); }}>{carName(x.car)}</button></td><td className="hm">{CLASS_NAME[CAR_BY_ID[x.car.model].cls]}</td><td><Bar v={readiness(x.car)} err={x.inspected ? 0 : 12} /></td><td className="r hm">{num(x.miles)} mi</td><td className="r">{money(x.price)}</td></tr>)}</tbody></table></div>
+        {short.more}
       </Panel>
       <div className="stack" id="listing">
         <Panel title={carName(l.car)} side={<b>{money(l.price)}</b>}>
@@ -203,10 +207,11 @@ function Market({ onBuy }: { onBuy: () => void }) {
           <p>{m.blurb}</p><p className="soft">"{l.blurb}" {l.seller} {l.city}.</p>
           <table><tbody>
             <tr><td>Class</td><td className="r">{CLASS_NAME[m.cls]}, {m.drive}</td></tr>
+            {restricted(g) && ['L4WD', 'O4WD'].includes(m.cls) && m.engine.includes('turbo') && <tr><td>Novice restrictor</td><td className="r" style={{ whiteSpace: 'normal' }}>Needed at SRU until you have four finishes</td></tr>}
             <tr><td>Off the pace of a top car</td><td className="r">{m.pace.gravel}% gravel, {m.pace.snow}% snow</td></tr>
             <tr><td>Seen on entry lists<br /><small>More of them means more people with parts to lend</small></td><td className="r">{howCommon(m.id)}</td></tr>
             <tr><td>Logbook</td><td className="r">{certified(l.car, yearOf(g.day)) ? `Signed for ${yearOf(g.day)}` : <span className="neg">Lapsed, needs an inspection</span>}</td></tr>
-            <tr><td>Inspection problems</td><td className="r">{l.inspected ? faultsOf(l.car).filter((f) => f.known).map((f) => FAULT[f.id].name).join('; ') || 'None found' : 'Unknown until you look'}</td></tr>
+            <tr><td>Inspection problems</td><td className="r" style={{ whiteSpace: 'normal' }}>{l.inspected ? faultsOf(l.car).filter((f) => f.known).map((f) => FAULT[f.id].name).join('; ') || 'None found' : 'Unknown until you look'}</td></tr>
             <tr><td>Running cost per 100 stage miles</td><td className="r">{money(wear + tires + fuel)}</td></tr>
             <tr><td><small>Parts, tires, fuel</small></td><td className="r"><small>{money(wear)}, {money(tires)}, {money(fuel)}</small></td></tr>
             <tr><td>Bring it home</td><td className="r">{money(l.haul)}, {num(l.miles)} mi</td></tr>

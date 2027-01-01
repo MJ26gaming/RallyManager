@@ -1,6 +1,6 @@
 import { K } from '../data/constants';
 import { boss, car as getCar, dayRate, country, disposable, mail, post, refuse, uid, rentNow } from './core';
-import { isWeekend, isWorkday, fmtDay, ymd, holidayOn, yearOf } from './dates';
+import { isWeekend, isWorkday, fmtDay, ymd, holidayOn, yearOf, dayFrom } from './dates';
 import { checkDeals, gain, resolvePitch, runTraining, signDeal, SKILL_NAME } from './career';
 import { leaveDays, processInvites, tripWorkdays } from './people';
 import { deadlines, eventOf, processPto, ptoCost, withdraw } from './plan';
@@ -124,6 +124,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   else { work(g); g.fatigue = clamp(g.fatigue + EFFORT[g.effort].tired - (g.fatigue > 40 ? 0.9 : 0)); }
 
   tireDay(g); mediaDay(g);
+  if (g.day === dayFrom(2027, 9, 1) && g.cars.some((c) => !c.totalled)) mail(g, 'Stage Rally Union', 'Roll cage rule for 2028', 'From January 1, 2028, a roll cage without windshield support braces cannot start, whoever signed it. If you are not sure about yours, an annual inspection or a shop will tell you. Welders get busy in December.', 'info');
   for (const s of g.shop.filter((x) => x.done <= g.day)) {
     const c = getCar(g, s.car); g.shop = g.shop.filter((x) => x !== s);
     if (c) { finishRepair(g, c, s.comp, 'pro'); mail(g, 'Rally shop', 'Your car is ready', `${model(c).short}: the work is finished.`, 'good'); }

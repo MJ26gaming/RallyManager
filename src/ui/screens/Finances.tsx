@@ -6,7 +6,7 @@ import { careerStats, forecast, type Forecast } from '../../sim/forecast';
 import { estimate, eventOf, live } from '../../sim/plan';
 import { RALLY_CATS } from '../../sim/tick';
 import { go, useGame } from '../store';
-import { Empty, money, num, Panel, Seg, signed, Stat } from '../bits';
+import { count, Empty, money, num, Panel, Seg, signed, Stat } from '../bits';
 
 export function Finances() {
   const g = useGame(), y = yearOf(g.day), [span, setSpan] = useState<'year' | 'next'>(ymd(g.day).m >= 9 ? 'next' : 'year'), [cat, setCat] = useState('all'), [page, setPage] = useState(1);
@@ -31,14 +31,14 @@ export function Finances() {
         {f.low.cash < 0 ? <p className="note bad">This plan runs {money(-f.low.cash)} into credit around {fmtShort(f.low.day)}. Drop a trip, pick cheaper lodging or wait.</p> : <p>Lowest point: {money(f.low.cash)} around {fmtShort(f.low.day)}. {f.ptoLow < 0 && <b className="neg">You run out of PTO. {num(-f.ptoLow, 1)} days would be unpaid.</b>} This leaves out crashes, household surprises and anything you have not planned.</p>}
       </Panel>
       <div className="cols c11">
-        <Panel title="Season plan" side={<button type="button" className="small" onClick={() => go('map')}>Add a rally</button>}>
+        <Panel title="Season plan" fold="f-plan" hint={`${plans.length} trip${plans.length === 1 ? '' : 's'}`} side={<button type="button" className="small" onClick={() => go('map')}>Add a rally</button>}>
           {plans.length ? <div className="scroll"><table><thead><tr><th>Date</th><th>Trip</th><th className="r hm">PTO</th><th className="r">Still to spend</th><th className="r">Cash after</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e), after = [...f.points].reverse().find((p) => p.day <= Math.min(until, e.back + 10))?.cash ?? g.cash; return <tr key={e.id}><td className="nowrap">{fmtShort(e.start)}</td><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => go('calendar', { plan: e.id })}>{eventOf(e).name}</button><small> {e.status === 'entered' ? 'Entered' : 'Planned'}</small></td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td><td className={`r ${after < 0 ? 'neg' : ''}`}>{money(after)}</td></tr>; })}</tbody><tfoot><tr><td colSpan={2}>{plans.length} trip{plans.length > 1 ? 's' : ''}</td><td className="r hm">{num(plans.reduce((s, e) => s + estimate(g, e).ptoDays, 0), 1)}</td><td className="r">{money(plans.reduce((s, e) => s + estimate(g, e).cash, 0))}</td><td /></tr></tfoot></table></div> : <Empty>Add rallies to your plan to see whether the season is affordable. Planning costs nothing.</Empty>}
         </Panel>
-        <Panel title={`Where rally money went in ${y}`}>
+        <Panel title={`Where rally money went in ${y}`} fold="f-spend">
           {spend.length ? <table><tbody>{spend.map(([k, v]) => <tr key={k} title={`${k}: ${money(v)}`}><td className="nowrap">{k}</td><td style={{ width: '55%' }}><span style={{ display: 'block', height: 12, width: `${Math.max(1, (v / top) * 100)}%`, background: 'var(--pine2)', borderRadius: '0 3px 3px 0' }} /></td><td className="r">{money(v)}</td></tr>)}</tbody></table> : <Empty>Nothing spent yet this year.</Empty>}
         </Panel>
       </div>
-      <Panel title="Ledger" side={<select aria-label="Category" style={{ width: 'auto' }} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="all">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>}>
+      <Panel title="Ledger" fold="f-ledger" hint={count(g.ledger.length, 'entry', 'entries')} side={<select aria-label="Category" style={{ width: 'auto' }} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="all">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>}>
         <div className="scroll"><table><thead><tr><th>Date</th><th className="hm">Category</th><th>Details</th><th className="r">Amount</th><th className="r hm">Balance</th></tr></thead><tbody>{rows.slice(0, page * 25).map((t) => <tr key={t.id}><td className="nowrap">{fmtShort(t.day)}<span className="hm">, {yearOf(t.day)}</span></td><td className="hm">{t.cat}</td><td>{t.memo}</td><td className={`r ${t.amt > 0 ? 'pos' : ''}`}>{signed(t.amt)}</td><td className="r hm">{money(t.bal)}</td></tr>)}</tbody></table></div>
         <div className="row sb"><small>{rows.length} transactions totalling {signed(rows.reduce((s, t) => s + t.amt, 0))}. The full ledger adds up to {money(sum)}, {sum === g.cash ? 'matching your savings' : 'which does not match your savings'}.</small>{rows.length > page * 25 && <button type="button" className="small" onClick={() => setPage(page + 1)}>Show more</button>}</div>
       </Panel>

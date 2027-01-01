@@ -79,24 +79,24 @@ export function Dashboard() {
               </>
             ) : <Empty>Open the event map to see what each rally would cost from {g.home.split('|')[0]}.</Empty>}
           </Panel>
-          <Panel title="To do">
+          <Panel title="To do" fold={todo.length ? undefined : 'd-todo'} hint="All caught up">
             {todo.length ? <ul className="list">{todo.map((t, i) => <li key={i} className="row sb" style={{ flexWrap: 'nowrap' }}><span className={t.urgent ? 'neg' : ''}>{t.text}</span><button type="button" className="small" onClick={() => go(t.to, t.plan ? { plan: t.plan } : {})}>Go</button></li>)}</ul> : <Empty>All caught up.</Empty>}
           </Panel>
           <Inbox />
         </div>
         <div className="stack">
-          <Panel title="Money" side={<button type="button" className="small" onClick={() => go('finances')}>Open</button>}>
+          <Panel title="Money" fold="d-money" hint={money(g.cash)} side={<button type="button" className="small" onClick={() => go('finances')}>Open</button>}>
             <div className="stats"><Stat label="Savings" value={money(g.cash)} bad={g.cash < 0} /><Stat label={`Dec 31, ${y}`} value={money(f.end)} bad={f.end < 0} note="Projected" /><Stat label="Left each month" value={money(disposable(g))} /><Stat label={`Rally in ${y}`} value={money(st.year)} /></div>
             {f.low.cash < 0 && <p className="note bad">Your plan goes {money(-f.low.cash)} into credit around {fmtShort(f.low.day)}.</p>}
           </Panel>
-          {(g.goal || tables.length > 0) && <Panel title="Season so far" side={<button type="button" className="small" onClick={() => go('standings')}>Standings</button>}>
+          {(g.goal || tables.length > 0) && <Panel title="Season so far" fold="d-season" hint={tables[0] ? `P${tables[0].pos} of ${tables[0].of}` : undefined} side={<button type="button" className="small" onClick={() => go('standings')}>Standings</button>}>
             {g.goal && <p><b>{g.goal.done === null ? 'Goal' : 'Goal reached'}:</b> {g.goal.text}</p>}
             {tables.slice(0, 2).map((m) => <p key={m.champ + m.cat}>P{m.pos} of {m.of} in {CHAMP_BY_ID[m.champ].short}, {CAT_NAME[m.cat]}. {m.pts} points{m.behind ? `, ${m.behind} behind` : ', leading'}.</p>)}
           </Panel>}
-          <Panel title={c ? carName(c) : 'No car'} side={<button type="button" className="small" onClick={() => go('garage')}>Garage</button>}>
+          <Panel title={c ? carName(c) : 'No car'} fold="d-car" hint={c ? `${readiness(c)}% ready` : undefined} side={<button type="button" className="small" onClick={() => go('garage')}>Garage</button>}>
             {c ? <table><tbody>{COMPS.map((k) => <tr key={k}><td>{COMP[k].name}</td><td style={{ width: '38%' }}><Bar v={c.comps[k].known} err={c.comps[k].err} /></td><td className="r soft">{condWord(c.comps[k].known)}</td></tr>)}</tbody></table> : <Empty>The market has {num(g.market.length)} cars listed.</Empty>}
           </Panel>
-          <WorkList />
+          <WorkList fold />
         </div>
       </div>
     </>
@@ -105,7 +105,7 @@ export function Dashboard() {
 function Inbox() {
   const g = useGame(), unread = g.mail.filter((m) => !m.read).length;
   return (
-    <Panel title={`Inbox${unread ? `, ${unread} new` : ''}`} side={unread > 0 && <button type="button" className="small" onClick={() => act((s) => { for (const m of s.mail) m.read = true; })}>Mark all read</button>}>
+    <Panel title="Inbox" fold="d-inbox" hint={unread ? `${unread} new` : 'Nothing new'} side={unread > 0 && <><small>{unread} new</small> <button type="button" className="small" onClick={() => act((s) => { for (const m of s.mail) m.read = true; })}>Mark all read</button></>}>
       <ul className="list" style={{ maxHeight: 420, overflowY: 'auto' }} tabIndex={0} aria-label="Messages">{g.mail.slice(0, 40).map((m) => (
         <li key={m.id}><div className="row sb"><b className={m.tone === 'bad' ? 'neg' : ''} style={{ fontWeight: m.read ? 500 : 600 }}>{!m.read && <span aria-label="New">● </span>}{m.subject}</b><small>{m.from}, {fmtShort(m.day)}</small></div><p>{m.body}</p></li>))}</ul>
     </Panel>

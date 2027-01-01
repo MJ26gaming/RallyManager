@@ -15,19 +15,19 @@ type Ground = 'gravel' | 'snow' | 'tarmac' | 'sand';
 export const mainGround = (ev: RallyEvent) => (Object.entries(ev.surface) as [Ground, number][]).sort((a, b) => b[1] - a[1])[0][0];
 
 export function rivalPace(h: HasRng, r: Pick<Rival, 'cls' | 'skill' | 'car' | 'national'>, surf: Ground) {
-  const like = fieldCar(r.car)?.[2], m = CARS.find((x) => x.id === like) ?? pick(h, CARS.filter((x) => x.cls === r.cls && !x.rare));
+  const like = fieldCar(r.car)?.[2], m = CARS.find((x) => x.id === like) ?? pick(h, CARS.filter((x) => x.cls === r.cls));
   // Rivals also have imperfect notes, worn tires and short nights.
   return m.pace[surf] + (100 - r.skill) * 0.17 + 3.4 - (r.national ? 2 : 0);
 }
 export function carFor(h: HasRng, cls: ClassKey, national: boolean) {
-  const from = national ? WORKS : FIELD[cls]; let x = rand(h) * from.reduce((a, f) => a + f[1], 0);
+  const from = (national && WORKS[cls]) || FIELD[cls]; let x = rand(h) * from.reduce((a, f) => a + f[1], 0);
   for (const f of from) { x -= f[1]; if (x < 0) return f[0]; }
   return from[0][0];
 }
 function makeRival(g: GameState, names: () => string, rookie: boolean): Rival {
   let x = rand(g), cls: ClassKey = 'L2WD';
   for (const [k, w] of CLASS_W) { x -= w; if (x < 0) { cls = k; break; } }
-  const h = pick(g, HOMES), national = !rookie && cls === 'O4WD' && chance(g, 0.33);
+  const h = pick(g, HOMES), national = !rookie && !!WORKS[cls] && chance(g, cls === 'O4WD' ? 0.5 : 0.2);
   return { id: uid(g, 'r'), name: names(), car: carFor(g, cls, national), cls, skill: clamp(Math.round((national ? 76 : rookie ? 38 : 50) + norm(g) * (national ? 8 : 15)), 14, 96), home: `${h.name}, ${h.state}`, lat: h.lat, lon: h.lon, reliab: clamp(Math.round(68 + norm(g) * 12), 35, 95), events: 0, wins: 0, national, plan: national ? int(g, 5, 9) : int(g, 2, 7), away: 0, since: yearOf(g.day), met: 0, beat: 0 };
 }
 const HOMES = CITIES.filter((c) => c.pop > 40000);
@@ -94,7 +94,7 @@ export function rivalWinter(g: GameState, season: number) {
     if (roll < 0.035) { r.away = 9999; gone++; say(r, `${r.name} has retired from rally.`); sellRivalCar(g, r); }
     else if (roll < 0.085) { r.away = season + int(g, 1, 3); gone++; say(r, `${r.name} ${pick(g, ['ran out of money', 'has a new baby at home', 'wrote off the car', 'is changing jobs'])} and will miss ${season}.`); if (chance(g, 0.4)) sellRivalCar(g, r); }
     else if (roll < 0.15 && !r.national) {
-      const up = chance(g, 0.6), order: ClassKey[] = ['L2WD', 'O2WD', 'NA4WD', 'O4WD'], cls = order[clamp(order.indexOf(r.cls) + (up ? 1 : -1), 0, 3)], was = r.car;
+      const up = chance(g, 0.6), order: ClassKey[] = ['L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'], cls = order[clamp(order.indexOf(r.cls) + (up ? 1 : -1), 0, order.length - 1)], was = r.car;
       r.cls = cls; r.car = carFor(g, cls, false); if (r.car !== was) say(r, `${r.name} sold the ${was} and bought a ${r.car}.`);
     }
     r.plan = clamp(r.plan + int(g, -1, 1), 2, 9);

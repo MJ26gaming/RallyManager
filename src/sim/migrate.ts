@@ -1,3 +1,4 @@
+import { WORKS } from '../data/entries';
 import { EVENTS } from '../data/events';
 import { eventDates, yearOf } from './dates';
 import { carFor, record, simulateRound } from './rivals';
@@ -8,7 +9,7 @@ import { YOU } from './champ';
 export const SAVE_VERSION = 2;
 /** Bring an older save up to date in place. Returns null when it is from a newer or unknown version. */
 export function migrate(g: GameState): GameState | null {
-  if (g.version === SAVE_VERSION) return g;
+  if (g.version === SAVE_VERSION) { splitClasses(g); return g; }
   if (g.version !== 1) return null;
   const h = { rng: hash(`${g.seed}|v2`) }, season = yearOf(g.day);
   g.rounds = []; g.titles = []; g.scenario = 'custom'; g.goal = null;
@@ -27,5 +28,21 @@ export function migrate(g: GameState): GameState | null {
     record(g, round);
   }
   g.version = SAVE_VERSION;
+  splitClasses(g);
   return g;
+}
+/** Saves from before Limited 4WD existed had every turbo car in Open 4WD. Nobody's results change, only the class they count in. */
+function splitClasses(g: GameState) {
+  if (g.limited) return;
+  const works = new Set((WORKS.O4WD ?? []).map((f) => f[0])), own = (name: string) => /WRX$|Evo/.test(name);
+  const moved = new Set(g.rivals.filter((r) => r.cls === 'O4WD' && !works.has(r.car) && r.car !== 'Audi 200' && r.car !== 'GR Corolla' && (r.car !== 'STI' || hash(r.id) % 5 < 3)).map((r) => r.id));
+  for (const r of g.rivals) if (moved.has(r.id)) r.cls = 'L4WD'; else if (r.car === 'STI' && r.cls === 'O4WD') r.car = 'Open Class STI';
+  for (const x of g.rally?.field ?? []) { if (moved.has(x.id)) x.cls = 'L4WD'; }
+  if (g.rally?.cls === 'O4WD') delete g.rally.cls;
+  for (const rep of g.reports) if (rep.cls === 'O4WD' && own(rep.carName)) rep.cls = 'L4WD';
+  for (const round of g.rounds) {
+    const mine = g.reports.find((r) => r.event === round.event && r.season === round.season && r.level === round.level);
+    for (const row of round.rows) if (row[1] === 'O4WD' && (row[0] === YOU ? mine?.cls === 'L4WD' : moved.has(row[0]))) row[1] = 'L4WD';
+  }
+  g.limited = true;
 }

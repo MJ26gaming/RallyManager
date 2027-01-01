@@ -16,7 +16,7 @@ import { departing, goHome, startWeekend } from '../../sim/tick';
 import { bestTires, tirePrice } from '../../sim/vehicles';
 import type { Aggro, EventReport, GameState, Skill, Surf } from '../../sim/types';
 import { act, go, set, toast, useGame } from '../store';
-import { Bar, CardTable, Empty, money, num, Panel, Seg, Stat, days } from '../bits';
+import { count, Bar, CardTable, Empty, money, num, Panel, Seg, Stat, days } from '../bits';
 import { TireCard } from './Garage';
 import { ptoWord } from '../Trip';
 
@@ -42,6 +42,7 @@ function Before({ g }: { g: GameState }) {
       <Panel title="Ready to go?">
         {bad.map((b) => <p key={b} className="note bad">{b}</p>)}
         {noLeave && <p className="note bad">Your time off is {ptoWord(e).toLowerCase()}. If you go, the days are unpaid and your manager will remember it.</p>}
+        {R.hasNight(e) && !car(g, e.car)?.lights && <p className="note board">The last loop runs in the dark and the car has no light pod. You can still fit one from the garage.</p>}
         {!e.codriver && <p className="note bad">You have no co-driver. A stand-in from the organizers costs {money(K.standInCodriver)} and has never sat with you.</p>}
         <p>Co-driver {personOf(g, e.codriver)?.name ?? 'missing'}. Crew {e.crew.length ? e.crew.map((i) => personOf(g, i)!.name).join(', ') : 'none'}. You expect to spend {money(x.cash)} more on this trip.</p>
         <div className="row">
@@ -53,24 +54,26 @@ function Before({ g }: { g: GameState }) {
     </>
   );
 }
+const stops = (g: GameState) => g.stops ?? 'loop';
 const STEPS = ['loadout', 'tech', 'recce', 'loop'] as const;
 function Live({ g }: { g: GameState }) {
   // On a narrow screen the result of a button press is above it, so go back up to read it.
   useEffect(() => { if (innerWidth <= 860) scrollTo(0, 0); }, [g.rally!.phase, g.rally!.next]);
-  const r = g.rally!, e = R.entryOf(g), ev = eventOf(e), c = car(g, e.car)!, racing = !STEPS.slice(0, 3).includes(r.phase as 'loadout'), i = STEPS.indexOf(r.phase as 'loop');
+  const r = g.rally!, e = R.entryOf(g), ev = eventOf(e), c = car(g, e.car)!, racing = !STEPS.slice(0, 3).includes(r.phase as 'loadout'), i = STEPS.indexOf(r.phase as 'loop'), myPos = r.results.length && !r.out ? R.standings(g, weekendClass(g)).findIndex((x) => x.you) + 1 : 0;
   return (
     <>
-      <div className="head"><div><h1>{ev.name}</h1><p>{fmtSpan(e.start, e.end)}, {ev.town}, {ev.state}. {e.level === 'national' ? 'National' : 'Regional'} entry, {CLASS_NAME[weekendClass(g)]}, with {r.codriver.name || 'nobody in the right seat'}.</p></div>{racing ? r.phase !== 'finish' && <Retire /> : <small>Step {i + 1} of 3 before the first stage</small>}</div>
+      <div className="head live"><div><h1>{ev.name}</h1><p className="keep">{fmtSpan(e.start, e.end)}, {ev.town}, {ev.state}. {e.level === 'national' ? 'National' : 'Regional'} entry, {CLASS_NAME[weekendClass(g)]}, with {r.codriver.name || 'nobody in the right seat'}.</p></div>{racing ? r.phase !== 'finish' && <Retire /> : <small>Step {i + 1} of 3 before the first stage</small>}</div>
+      {r.phase !== 'finish' && <div className="row stops"><span>Stop for me:</span><Seg label="Stop for me" value={stops(g)} options={[{ id: 'stage', label: 'Every stage' }, { id: 'loop', label: 'Every loop' }, { id: 'trouble', label: 'Only for trouble' }]} onChange={(v) => act((x) => { x.stops = v; })} /><small>{{ stage: 'You start each stage yourself.', loop: 'Stages run back to back until service, or until something goes wrong.', trouble: 'Your crew also runs routine services. You are called for failures, damage and bad tires.' }[stops(g)]}</small></div>}
       <div className="rally">
-        <Panel title="Route"><Ladder g={g} /></Panel>
+        <Panel title="Route" fold="r-route" hint={`${r.results.length} of ${r.stages.length} stages`}><Ladder g={g} /></Panel>
         <div className="stack">
           {r.phase === 'loadout' && <Loadout g={g} />}{r.phase === 'tech' && <Tech g={g} />}{r.phase === 'recce' && <Recce g={g} />}
           {r.phase === 'loop' && <LoopSetup g={g} />}{r.phase === 'stage' && <StageControl g={g} />}{r.phase === 'snag' && <Snag g={g} />}{r.phase === 'service' && <Service g={g} />}{r.phase === 'finish' && <Finish g={g} />}
-          {r.log.length > 0 && <Panel title="Weekend log"><ul className="list">{[...r.log].reverse().map((l, n) => <li key={n}><b className={l.tone === 'bad' ? 'neg' : ''}>{l.h}.</b> {l.t}</li>)}</ul></Panel>}
+          {r.log.length > 0 && <Panel title="Weekend log" fold="r-log" hint={count(r.log.length, 'entry', 'entries')}><ul className="list">{[...r.log].reverse().map((l, n) => <li key={n}><b className={l.tone === 'bad' ? 'neg' : ''}>{l.h}.</b> {l.t}</li>)}</ul></Panel>}
         </div>
         <div className="stack">
-          {racing && <Panel title="Class standings"><Standings g={g} /></Panel>}
-          <Panel title="Car" side={<small>Fatigue {Math.round(g.fatigue)}</small>}><table><tbody>{COMPS.map((k) => <tr key={k}><td>{COMP[k].name}{r.limp[k] && <small className="neg"> In trouble</small>}</td><td style={{ width: '36%' }}><Bar v={c.comps[k].known} err={c.comps[k].err} /></td></tr>)}</tbody></table></Panel>
+          {racing && <Panel title="Class standings" fold="r-cls" hint={myPos ? `P${myPos}` : undefined}><Standings g={g} /></Panel>}
+          <Panel title="Car" fold="r-car" hint={`Fatigue ${Math.round(g.fatigue)}`} side={<small>Fatigue {Math.round(g.fatigue)}</small>}><table><tbody>{COMPS.map((k) => <tr key={k}><td>{COMP[k].name}{r.limp[k] && <small className="neg"> In trouble</small>}</td><td style={{ width: '36%' }}><Bar v={c.comps[k].known} err={c.comps[k].err} /></td></tr>)}</tbody></table></Panel>
         </div>
       </div>
     </>
@@ -85,7 +88,7 @@ function Ladder({ g }: { g: GameState }) {
   r.stages.forEach((s, i) => {
     if (i && r.stages[i - 1].loop !== s.loop) { const n = r.stages[i - 1].loop; out.push(<li key={`s${n}`} className={`svc ${r.next > i || (r.next === i && r.phase !== 'service') ? 'past' : ''}`}><span>Service {n + 1}</span><span>{ev.services[n]} min</span></li>); }
     const x = r.results[i];
-    out.push(<li key={s.n} className={`${i === r.next && !['service', 'finish'].includes(r.phase) ? 'now' : ''} ${s.night ? 'night' : ''}`}><b>SS{s.n}</b><span>{s.name}<br /><small>{s.miles} mi, {s.surface}{s.night ? ', dark' : ''}</small></span><span className="r">{x ? (x.time === null ? 'Out' : <>{R.clock(x.time)}<br /><small>P{x.pos}</small></>) : ''}</span></li>);
+    out.push(<li key={s.n} className={`${i === r.next && !['service', 'finish'].includes(r.phase) ? 'now' : ''} ${s.night ? 'night' : ''}`}><b>SS{s.n}</b><span>{s.name}<br /><small>{s.miles} mi, {s.surface}{s.night ? ', dark' : ''}</small></span><span className="r">{x ? (x.time === null ? x.note === 'missed' ? 'Missed' : x.note === 'cancelled' ? 'Cancelled' : 'Out' : <>{R.clock(x.time)}<br /><small>{x.note === 'given' ? 'Given' : `P${x.pos}`}</small></>) : ''}</span></li>);
   });
   return <><ol className="ladder">{out}</ol><small>Stage names and lengths are generated. The total matches the event.</small></>;
 }
@@ -108,7 +111,7 @@ function Loadout({ g }: { g: GameState }) {
       <div className="tires">{ts.map((t) => <TireCard key={t.id} t={t} cls={r.taken.includes(t.id) ? 'on' : ''} onClick={() => act((s) => R.toggleTire(s, t.id))} />)}</div>
       <p><b>Spares in the van:</b> {sp.length ? sp.map((k) => `${COMP[k].spare}${g.spares[k] > 1 ? ` ×${g.spares[k]}` : ''}`).join('; ') : 'none. Anything that breaks gets patched, or bought from another team.'}</p>
       {!r.codriver.name && <div className="note bad row sb"><span>You need a co-driver to start.</span><button type="button" onClick={() => act(R.hireStandIn)}>Take the stand-in, {money(K.standInCodriver)}</button></div>}
-      <div><button type="button" className="go" disabled={!r.codriver.name} onClick={() => act(R.driveOut)}>Hit the road</button></div>
+      <div className="dock"><button type="button" className="go" disabled={!r.codriver.name} onClick={() => act(R.driveOut)}>Hit the road</button></div>
     </Panel>
   );
 }
@@ -146,16 +149,21 @@ function Recce({ g }: { g: GameState }) {
 function LoopSetup({ g }: { g: GameState }) {
   const r = g.rally!, loop = R.loopOf(r), st = R.loopStages(r), pool = R.takenTires(g).filter((t) => t.status === 'ok').sort((a, b) => a.kind.localeCompare(b.kind) || b.tread - a.tread), miles = st.reduce((s, x) => s + x.miles, 0), winter = eventOf(R.entryOf(g)).surface.snow > 0.5;
   return (
-    <Panel title={`Loop ${loop + 1}: SS${st[0].n} to SS${st[st.length - 1].n}, ${num(miles, 1)} miles`}>
+    <>{r.why && <StageCard g={g} />}<Panel title={`Loop ${loop + 1}: SS${st[0].n} to SS${st[st.length - 1].n}, ${num(miles, 1)} miles`}>
       <Forecast g={g} loops={[loop]} />
       <div className="row sb"><h3>Tires on the car</h3><div className="row"><button type="button" className="small" onClick={() => act((s) => R.presetTires(s, 'best'))}>Best gravel</button><button type="button" className="small" onClick={() => act((s) => R.presetTires(s, 'worn'))}>Save the good ones</button><button type="button" className="small" disabled={bestTires(g, 'winter', 4, pool).length < 4} onClick={() => act((s) => R.presetTires(s, 'winter'))}>Winter</button></div></div>
       <div className="tires">{pool.map((t) => { const on = r.mounted.includes(t.id), sp = r.carried.includes(t.id); return <div key={t.id} className="tight"><TireCard t={t} cls={on ? 'on' : sp ? 'spare' : ''} onClick={() => act((s) => R.mountTire(s, t.id))}><span>{on ? 'On the car' : sp ? 'Spare' : 'In the van'}</span></TireCard>{!on && <button type="button" className="small" onClick={() => act((s) => R.carryTire(s, t.id))}>{sp ? 'Leave behind' : 'Carry as spare'}</button>}</div>; })}</div>
       <div className="row sb"><span>{r.mounted.length} fitted, {r.carried.length} of 2 spares. {winter && r.mounted.some((id) => g.tires.find((t) => t.id === id)?.kind !== 'winter') && <b className="neg">Gravel tires on snow are dangerous.</b>}</span><span className="row"><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, 'used'))}>Buy used, {money(K.tire.used * 1.12)}</button><button type="button" className="small" onClick={() => act((s) => R.buyAtEvent(s, winter ? 'winter' : 'new'))}>Buy {winter ? 'winter' : `new ${brand(atRally(g)).name}`}, {money(tirePrice(g, winter ? 'winter' : 'new', atRally(g)) * 1.12)}</button></span></div>
       {!winter && <small>{matched(g, r.mounted) ? `Four matching ${brand(matched(g, r.mounted)!.id).name} tires${matched(g, r.mounted)!.ok ? ', all with invoices' : ', but not all with a usable invoice'}.` : 'Mixed tires. No maker pays contingency on those.'}</small>}
       <h3>Plan for this loop</h3><AggroPick g={g} />
-      <div><button type="button" className="go" disabled={r.mounted.length !== 4} onClick={() => act(R.startLoop)}>Leave for SS{st[0].n}</button></div>
-    </Panel>
+      <Go g={g} off={r.mounted.length !== 4} />
+    </Panel></>
   );
+}
+/** The start button, with a way to take just one stage whatever the setting. */
+function Go({ g, off }: { g: GameState; off?: boolean }) {
+  const r = g.rally!, how = stops(g), left = R.loopStages(r).filter((s) => s.n > r.next), a = r.next + 1, z = left[left.length - 1].n;
+  return <div className="row dock"><button type="button" className="go" disabled={off} onClick={() => act((s) => R.drive(s, how))}>{how === 'stage' || (how === 'loop' && a === z) ? `Start SS${a}` : how === 'loop' ? `Drive SS${a} to SS${z}` : 'Drive until something needs you'}</button>{how !== 'stage' && !(how === 'loop' && a === z) && <button type="button" disabled={off} onClick={() => act((s) => R.drive(s, 'stage'))}>Just SS{a}</button>}</div>;
 }
 function AggroPick({ g }: { g: GameState }) {
   const r = g.rally!, st = r.stages[r.next], left = R.loopStages(r).filter((s) => s.n > r.next);
@@ -171,7 +179,8 @@ function AggroPick({ g }: { g: GameState }) {
 function StageCard({ g }: { g: GameState }) {
   const r = g.rally!, x = r.results[r.results.length - 1]; if (!x) return null;
   const s = r.stages[x.n - 1], left = R.loopStages(r).filter((y) => y.n > x.n).length;
-  return <div className="report" aria-live="polite"><div className="row sb"><h3>SS{x.n}, {s.name}, {s.miles} miles</h3><small>{R.SURF_NAME[r.weather[s.loop]]}, {R.AGGRO[x.aggro].name.toLowerCase()}</small></div>{x.time !== null && <div className="row"><span className="big">{R.clock(x.time)}</span><span>P{x.pos} in class{x.gap > 0.05 ? `, ${R.clock(x.gap)} off the best` : ', fastest in class'}</span></div>}{x.lines.map((l, i) => <p key={i}>{l}</p>)}{r.phase === 'stage' && left > 0 && r.stages[r.next].loop === s.loop && <small>{left} stage{left > 1 ? 's' : ''} before {s.loop === r.stages[r.stages.length - 1].loop ? 'the finish' : 'service'}.</small>}</div>;
+  const run = r.results.slice(r.ranFrom ?? r.results.length - 1, -1);
+  return <div className="report" aria-live="polite">{run.length > 0 && <ul className="list">{run.map((y) => <li key={y.n}><div className="row sb"><b>SS{y.n}, {r.stages[y.n - 1].name}</b>{y.time !== null && <span>{R.clock(y.time)}, P{y.pos}</span>}</div><small>{y.lines.join(' ')}</small></li>)}</ul>}<div className="row sb"><h3>SS{x.n}, {s.name}, {s.miles} miles</h3><small>{R.SURF_NAME[r.weather[s.loop]]}, {R.AGGRO[x.aggro].name.toLowerCase()}</small></div>{x.time !== null && <div className="row"><span className="big">{R.clock(x.time)}</span><span>P{x.pos} in class{x.gap > 0.05 ? `, ${R.clock(x.gap)} off the best` : ', fastest in class'}</span></div>}{x.lines.map((l, i) => <p key={i}>{l}</p>)}{r.why && <p className="note board">{r.why}</p>}{r.phase === 'stage' && left > 0 && r.stages[r.next].loop === s.loop && <small>{left} stage{left > 1 ? 's' : ''} before {s.loop === r.stages[r.stages.length - 1].loop ? 'the finish' : 'service'}.</small>}</div>;
 }
 function StageControl({ g }: { g: GameState }) {
   const r = g.rally!, st = r.stages[r.next], fs = R.paceFactors(g, st, r.aggro), w = r.weather[st.loop];
@@ -180,7 +189,7 @@ function StageControl({ g }: { g: GameState }) {
       <StageCard g={g} />
       <Panel title={`SS${st.n}, ${st.name}`} side={<span>{st.miles} miles, {st.surface}, {R.SURF_NAME[w].toLowerCase()}{st.night ? ', dark' : ''}</span>}>
         <AggroPick g={g} />
-        <div><button type="button" className="go" onClick={() => act((s) => R.runStage(s, s.rally!.aggro))}>Start SS{st.n}</button></div>
+        <Go g={g} />
         <details><summary>What is costing you time</summary><table><tbody>{fs.filter((f) => Math.abs(f.v) > 0.05).map((f) => <tr key={f.label}><td>{f.label}</td><td className="r">{f.v > 0 ? '+' : ''}{f.v.toFixed(1)}%</td></tr>)}</tbody><tfoot><tr><td>Behind a perfect run in the fastest car</td><td className="r">{fs.reduce((s, f) => s + f.v, 0).toFixed(1)}%</td></tr></tfoot></table></details>
       </Panel>
     </>
@@ -196,21 +205,27 @@ function Service({ g }: { g: GameState }) {
     <>
       <StageCard g={g} />
       <Panel title={`Service ${s.idx + 1}`} side={<span className="clockbox">{s.minutes}:00</span>}>
-        <p>Give each job to someone. People work at the same time, each on one job after another. Times are estimates and can run a third longer.</p>
-        <p><b>{R.donors(g).length ? `${R.donors(g).length} other ${R.donors(g).length === 1 ? 'team runs a car' : 'teams run cars'} that share${R.donors(g).length === 1 ? 's' : ''} parts with yours` : 'Nobody else here runs a car like yours'}</b>{R.donors(g).some((x) => x.out) ? `, and ${R.donors(g).filter((x) => x.out).length} of them ${R.donors(g).filter((x) => x.out).length === 1 ? 'is' : 'are'} already out` : ''}. Asking around for a part works about {Math.round(R.scroungeOdds(g) * 100)}% of the time.</p>
+        <p>{r.ranFrom !== undefined && 'Your crew has suggested a plan. Change anything you like. '}People work at the same time, each down the list in order. Times are estimates and can run a third longer. {(r.lateMin ?? 0) > 0 && `You are ${r.lateMin} minutes late on this leg. `}{s.overrun === 'penalty' && `More than ${R.MAX_LATE} minutes late in a leg and you are out.`}</p>
+        {s.tasks.some((t) => t.spare && !r.spares[t.comp!]) && <p><b>{R.donors(g).length ? `${R.donors(g).length} other ${R.donors(g).length === 1 ? 'team runs a car' : 'teams run cars'} that share${R.donors(g).length === 1 ? 's' : ''} parts with yours` : 'Nobody else here runs a car like yours'}</b>{R.donors(g).some((x) => x.out) ? `, and ${R.donors(g).filter((x) => x.out).length} of them ${R.donors(g).filter((x) => x.out).length === 1 ? 'is' : 'are'} already out` : ''}. Asking around for a part works about {Math.round(R.scroungeOdds(g) * 100)}% of the time.</p>}
         <div className="timeline">{plan.map(({ w, ts, total }) => <div key={w.id}><span>{w.name}</span><div className="tl" role="img" aria-label={`${total} of ${s.minutes} minutes`}>{ts.map((t) => <i key={t.id} className={total > s.minutes ? 'over' : ''} style={{ width: `${(R.taskMinutes(t, w) / scale) * 100}%` }} title={t.label}>{t.label}</i>)}<span style={{ position: 'absolute', left: `${(s.minutes / scale) * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--red)' }} /></div><span className={`r ${total > s.minutes ? 'neg' : ''}`}>{total} min</span></div>)}</div>
         <div className="row"><button type="button" onClick={() => act(R.autoAssign)}>Suggest a plan</button><button type="button" className="quiet" onClick={() => act((x) => { for (const t of x.rally!.svc!.tasks) t.who = null; })}>Clear</button></div>
-        <CardTable><thead><tr><th>Job</th><th>Condition</th><th>Spares</th><th>Who</th></tr></thead><tbody>{s.tasks.map((t) => { const n = t.comp ? r.spares[t.comp] ?? 0 : 0; return (
-          <tr key={t.id}><td>{t.label}<br /><small>{t.min} minutes of steady work</small></td><td>{t.comp && <Bar v={c.comps[t.comp].known} err={c.comps[t.comp].err} />}</td><td>{t.spare ? (n ? `${n} kit${n > 1 ? 's' : ''}` : <button type="button" className="small" disabled={s.asked.includes(t.comp as CompKey)} onClick={() => act((x) => R.scrounge(x, t.comp!))}>{s.asked.includes(t.comp as CompKey) ? 'None around' : 'Ask around, 3 min'}</button>) : 'Not needed'}</td>
-            <td style={{ minWidth: 170 }}><select aria-label={`Who does: ${t.label}`} value={t.who ?? ''} disabled={t.spare && !n} onChange={(x) => act((y) => R.assign(y, t.id, x.target.value || null))}><option value="">Nobody</option>{(t.kind === 'rest' ? ws.filter((w) => w.id === 'you') : ws).map((w) => <option key={w.id} value={w.id}>{w.name}, {R.taskMinutes(t, w)} min</option>)}</select></td></tr>); })}</tbody></CardTable>
-        <div className="row sb"><div className="row"><span>If a job runs over:</span><Seg label="If a job runs over" value={s.overrun} options={[{ id: 'leave', label: 'Leave it unfinished' }, { id: 'penalty', label: 'Finish it, 10 s a minute' }]} onChange={(v) => act((x) => { x.rally!.svc!.overrun = v; })} /></div><button type="button" className="go" onClick={() => act(R.doService)}>{over ? 'Start anyway' : plan.some((p) => p.ts.length) ? 'Start work' : 'Skip service'}</button></div>
+        {(['must', 'should', 'fine'] as const).map((lv) => { const ts = R.byNeed(g, lv), ok = lv === 'fine' ? COMPS.filter((k) => !s.tasks.some((t) => t.comp === k)) : []; return (
+          <section key={lv} className={`need ${lv}`}><h3>{{ must: 'Needs doing', should: 'Worth doing if there is time', fine: 'Fine as it is' }[lv]}</h3>
+            {ok.length > 0 && <p>{ok.map((k) => `${COMP[k].name} ${Math.round(c.comps[k].known)}`).join(', ')}.</p>}
+            {ts.length > 0 && <CardTable><thead><tr><th>Job</th><th>Condition</th><th>Spares</th><th>Who</th></tr></thead><tbody>{ts.map((t) => { const n = t.comp ? r.spares[t.comp] ?? 0 : 0; return (
+              <tr key={t.id}><td><b>{t.label}</b><br /><small>{R.need(g, t).why}. {t.min} min.</small></td><td>{t.comp && <Bar v={c.comps[t.comp].known} err={c.comps[t.comp].err} />}</td><td>{t.spare ? (n ? `${n} kit${n > 1 ? 's' : ''}` : <button type="button" className="small" disabled={s.asked.includes(t.comp as CompKey)} onClick={() => act((x) => R.scrounge(x, t.comp!))}>{s.asked.includes(t.comp as CompKey) ? 'None around' : 'Ask, 3 min'}</button>) : t.comp ? 'Not needed' : ''}</td>
+                <td><select aria-label={`Who does: ${t.label}`} value={t.who ?? ''} disabled={t.spare && !n} onChange={(x) => act((y) => R.assign(y, t.id, x.target.value || null))}><option value="">Nobody</option>{(t.kind === 'rest' ? ws.filter((w) => w.id === 'you') : ws).map((w) => <option key={w.id} value={w.id}>{w.name}, {R.taskMinutes(t, w)} min</option>)}</select></td></tr>); })}</tbody></CardTable>}
+            {!ts.length && !ok.length && <small>{lv === 'must' ? 'Nothing. The car can leave as it is.' : 'Nothing.'}</small>}
+          </section>); })}
+        <div className="row"><span>If a job runs over:</span><Seg label="If a job runs over" value={s.overrun} options={[{ id: 'leave', label: 'Leave it unfinished' }, { id: 'penalty', label: 'Finish it, 10 s a minute' }]} onChange={(v) => act((x) => { x.rally!.svc!.overrun = v; })} /></div>
+        <div className="dock"><button type="button" className="go" onClick={() => act(R.doService)}>{over ? 'Start anyway' : plan.some((p) => p.ts.length) ? 'Start work' : 'Skip service'}</button></div>
       </Panel>
     </>
   );
 }
 function Finish({ g }: { g: GameState }) {
-  const r = g.rally!, rows = R.standings(g, weekendClass(g)), pos = rows.findIndex((x) => x.you) + 1, e = R.entryOf(g), chk = estimate(g, e).check;
-  return <><StageCard g={g} /><Panel title={r.out ? { crashed: 'The rally ends here', broke: 'Out with a mechanical', retired: 'Retired', dns: 'You do not start', dq: 'Excluded', finished: '' }[r.out.result] : `You finished. P${pos} of ${rows.length} in class`}><p>{r.out ? `${r.out.why}. ${r.out.result === 'crashed' ? 'You are both all right. Winch the car onto the trailer and think about it on the drive.' : 'Strap it down. There will be others.'}` : `${R.clock(r.total + r.penalties)} on stage. The car rolls onto the trailer under its own power, which is the whole point.`}</p><p>{num(chk.miles)} miles home, {chk.hours.toFixed(0)} hours{chk.backTight ? <b className="neg">, through the night</b> : ''}. Back {fmtDay(e.back)}.</p><div><button type="button" className="go" onClick={() => { const rep = act(goHome); if (rep) go('dashboard', { report: rep.id }); }}>Drive home</button></div></Panel></>;
+  const r = g.rally!, rows = R.standings(g, weekendClass(g)), pos = rows.findIndex((x) => x.you) + 1, e = R.entryOf(g), chk = estimate(g, e).check, back = R.rejoinOffer(g);
+  return <><StageCard g={g} /><Panel title={r.out ? { crashed: 'The rally ends here', broke: 'Out with a mechanical', retired: 'Retired', dns: 'You do not start', dq: 'Excluded', finished: '' }[r.out.result] : `You finished. P${pos} of ${rows.length} in class`}><p>{r.out ? `${r.out.why}. ${r.out.result === 'crashed' ? 'You are both all right. Winch the car onto the trailer and think about it on the drive.' : 'Strap it down. There will be others.'}` : `${R.clock(r.total + r.penalties)} on stage. The car rolls onto the trailer under its own power, which is the whole point.`}</p><p>{num(chk.miles)} miles home, {chk.hours.toFixed(0)} hours{chk.backTight ? <b className="neg">, through the night</b> : ''}. Back {fmtDay(e.back)}.</p>{back && <div className="note board tight"><b>You could be back tomorrow</b><span>{back.broken.length ? `The ${back.broken.map((k) => COMP[k].name.toLowerCase()).join(', ')} would need fixing overnight.` : 'The car needs a check and a wash.'}{back.belts ? ' New harnesses are included.' : ''} About {Math.round(back.odds * 100)}% likely to work. {back.missed} missed stage{back.missed > 1 ? 's' : ''}, each scored as the class best, plus {back.minutes} minutes. A good result is gone, but you would still drive the rest.</span><div><button type="button" onClick={() => act((s) => { R.rejoin(s); })}>Work through the night, {money(back.cost)}</button></div></div>}<div><button type="button" className="go" onClick={() => { const rep = act(goHome); if (rep) go('dashboard', { report: rep.id }); }}>Drive home</button></div></Panel></>;
 }
 export function resultText(r: EventReport) { return r.result === 'finished' ? `P${r.pos} of ${r.of}` : { crashed: 'Crashed', broke: 'Mechanical', retired: 'Retired', dns: 'Did not start', dq: 'Excluded', finished: '' }[r.result]; }
 export function Reports({ g }: { g: GameState }) {

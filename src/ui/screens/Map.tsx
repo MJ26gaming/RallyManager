@@ -36,7 +36,7 @@ export function MapScreen() {
       <div className="cols c32 mapcols">
         <div className="stack first">
           <MapView rows={rows} sel={selId} onPick={(id) => set({ event: id })} />
-          <Panel title="Compare events" side={<button type="button" disabled={cmp.length < 2} onClick={() => setComparing(true)}>{cmp.length < 2 ? 'Tick two to compare' : `Compare ${cmp.length} side by side`}</button>}>
+          <Panel title="Compare events" fold="m-list" hint={`${rows.length} rallies`} side={<button type="button" disabled={cmp.length < 2} onClick={() => setComparing(true)}>{cmp.length < 2 ? 'Tick two to compare' : `Compare ${cmp.length} side by side`}</button>}>
             <div className="scroll" style={{ maxHeight: 900 }} tabIndex={0} aria-label="Event list"><table>
               <thead><tr><th><span className="soft">Pick</span></th><th>Event</th><th><Th k="date">Date</Th></th><th className="hm">Surface</th><th className="r hm"><Th k="miles">Tow, round trip</Th></th><th className="r hm"><Th k="pto">PTO</Th></th><th className="r"><Th k="total">Total</Th></th><th className="r hm"><Th k="permile">Per stage mile</Th></th></tr></thead>
               <tbody>{rows.map(({ ev: v, e: d, x, mine: m, closed: cl, rep: rr, permile }) => (
@@ -56,8 +56,8 @@ export function MapScreen() {
               <div className="row"><button type="button" className="go" onClick={() => { const n = act((s) => addPlan(s, selId, season, lv).id); if (n) set({ plan: n }); }}>Add to plan</button><small>Free until you enter. You can change dates, lodging and transport next.</small></div>
             )}
           </Panel>
-          <Panel title="Cost from your door"><CostTable g={g} e={e} /></Panel>
-          <Panel title="The event"><EventFacts ev={ev} level={e.level} start={e.start} end={e.end} /></Panel>
+          <Panel title="Cost from your door" fold="m-cost" hint={money(estimate(g, e).total)}><CostTable g={g} e={e} /></Panel>
+          <Panel title="The event" fold="m-event" hint={surfaceText(ev)}><EventFacts ev={ev} level={e.level} start={e.start} end={e.end} /></Panel>
         </div>
       </div>
       {comparing && <Compare ids={cmp} season={season} onClose={() => setComparing(false)} />}

@@ -10,7 +10,7 @@ import { lender, loans, towMpg, upkeep } from './towing';
 import { booked, pitchMedia } from './media';
 import { brandPrice, usual } from './tires';
 import { model, wearRate } from './vehicles';
-import type { Entry, GameState } from './types';
+import type { Car, Entry, GameState } from './types';
 
 export const eventOf = (e: { event: string }): RallyEvent => EVENT_BY_ID[e.event];
 export const route = (ev: RallyEvent, level: Entry['level']) => (level === 'national' && ev.national ? ev.national : ev.regional);
@@ -117,6 +117,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
   if (shut) lines.push({ key: 'other', label: 'Shop closed', amt: shut * dayRate(g), detail: `${shut} workday${shut === 1 ? '' : 's'} of income` });
   const setup = setupCost(g, ev, e);
   if (setup) lines.push({ key: 'setup', label: 'License and safety gear', amt: setup, detail: g.gear ? 'Annual license' : 'Needed before your first entry' });
+  if (c && needsRestrictor(g, c, ev) && !c.novice) lines.push({ key: 'setup', label: 'Novice restrictor', amt: K.noviceRestrictor, detail: 'Required on this car until you have four finishes' });
   const total = lines.reduce((s, l) => s + l.amt, 0);
   const paid = e.paidDay >= 0 ? fee : 0;
   return { lines, total, cash: total - paid, workdays, ptoDays: ptoCost(g, workdays), check, nights, people, roundTrip: check.miles * 2, tiresUsed, hoursAway: days * 24, fee };
@@ -152,14 +153,19 @@ export function setLevel(g: GameState, e: Entry, level: Entry['level']) {
   const d = draft(g, e.event, e.season, level);
   Object.assign(e, { level, start: d.start, end: d.end, depart: d.depart, afterWork: d.afterWork, back: d.back, pto: 'none' });
 }
+/** Rallies that count toward losing the restricted driver endorsement: finished, and at least 30 stage miles long. */
+export const counted = (g: GameState) => (g.prior ?? 4) + g.reports.filter((r) => r.result === 'finished' && r.milesTotal >= 30).length;
+export const restricted = (g: GameState) => counted(g) < 4;
+/** Restricted drivers need a 30 mm restrictor in turbo cars over 1.6 litres, except Limited 2WD. SRU events only. */
+export const needsRestrictor = (g: GameState, c: Car, ev: RallyEvent) => ev.series === 'ARA' && restricted(g) && ['L4WD', 'O4WD'].includes(model(c).cls) && model(c).engine.includes('turbo');
 export const finishes = (g: GameState) => g.reports.filter((r) => r.result === 'finished').length;
 export function register(g: GameState, e: Entry, promo?: boolean) {
   const ev = eventOf(e), dl = deadlines(ev, e.start);
   if (e.status !== 'planned') refuse('You are already entered.');
   if (g.day < dl.open) refuse(`Entries open ${fmtDay(dl.open)}.`);
   if (g.day > dl.close) refuse('Entries have closed.');
+  if (ev.series === 'ARA' && (g.suspended ?? 0) >= e.start) refuse(`Your SRU license is suspended until ${fmtDay(g.suspended!)}, ${yearOf(g.suspended!)}.`);
   if (e.level === 'national' && (g.ban ?? 0) > g.day) refuse('The stewards will not accept a national entry from you yet.');
-  if (e.level === 'national' && finishes(g) < 2 && g.scenario !== 'experienced') refuse('National entries need two finishes on your record first.');
   if (!g.cars.length) refuse('You need a car before you can enter.');
   if (!getCar(g, e.car)) e.car = g.activeCar;
   const fee = entryFee(g, ev, e.level, e.start);

@@ -11,7 +11,7 @@ export const KIN: Record<string, Kin> = { jetta: 'vw', focus: 'focus', civic: 'h
 /** Cars per 1,000 entries. */
 export const COMMON: Record<Kin, number> = { subaru: 344, fiesta: 91, vw: 44, e36: 42, rally4: 40, e30: 26, honda: 20, focus: 18, volvo: 13, evo: 13 };
 /** Share of the field in each class. */
-export const CLASS_W: [ClassKey, number][] = [['L2WD', 0.2], ['O2WD', 0.25], ['NA4WD', 0.15], ['O4WD', 0.4]];
+export const CLASS_W: [ClassKey, number][] = [['L2WD', 0.2], ['O2WD', 0.25], ['NA4WD', 0.15], ['L4WD', 0.22], ['O4WD', 0.18]];
 
 /** [car, entries counted, model whose pace it runs at, parts family] */
 export type FieldCar = [string, number, string, Kin | null];
@@ -19,12 +19,17 @@ export const FIELD: Record<ClassKey, FieldCar[]> = {
   L2WD: [['Fiesta', 47, 'fiesta', 'fiesta'], ['Corolla', 20, 'focus', null], ['BRZ', 18, 'civic', null], ['BMW 323i', 16, 'volvo', 'e36'], ['Focus ZX3', 9, 'focus', 'focus'], ['Golf', 8, 'jetta', 'vw'], ['Civic', 7, 'civic', 'honda'], ['Jetta 8V', 3, 'jetta', 'vw'], ['Volvo 240', 3, 'volvo', 'volvo'], ['Porsche 944', 2, 'volvo', null]],
   O2WD: [['Rally4', 28, 'rally4', 'rally4'], ['E36', 18, 'e36', 'e36'], ['E30', 13, 'e30', 'e30'], ['Celica', 15, 'volvo', null], ['Golf GTI', 9, 'e30', 'vw'], ['RX-7', 9, 'e36', null], ['Mini Cooper', 8, 'e30', null], ['Escort', 8, 'volvo', null], ['Fiesta ST', 7, 'e36', 'fiesta'], ['Jetta VR6', 7, 'e36', 'vw'], ['Civic Si', 7, 'e30', 'honda'], ['Volvo 240', 6, 'volvo', 'volvo'], ['Porsche 911', 3, 'e36', null]],
   NA4WD: [['Impreza NA', 94, 'impreza', 'subaru'], ['Legacy', 6, 'impreza', 'subaru'], ['Galant', 3, 'impreza', null], ['Audi 80', 2, 'impreza', null]],
-  O4WD: [['WRX', 100, 'wrx', 'subaru'], ['STI', 44, 'sti', 'subaru'], ['GR Corolla', 10, 'wrx', null], ['Evo IX', 9, 'evo', 'evo'], ['Eclipse GSX', 8, 'wrx', null], ['Legacy Turbo', 6, 'wrx', 'subaru'], ['Golf R', 4, 'wrx', null], ['Audi 200', 3, 'wrx', null]],
+  L4WD: [['WRX', 70, 'wrx', 'subaru'], ['STI', 31, 'sti', 'subaru'], ['Evo IX', 7, 'evo', 'evo'], ['Countryman', 5, 'wrx', null], ['Legacy Turbo', 4, 'wrx', 'subaru'], ['Eclipse GSX', 2, 'wrx', null], ['Golf R', 2, 'wrx', null]],
+  // Rally2 cars have a class of their own in real results. Here they run in Open 4WD.
+  O4WD: [['Open Class STI', 20, 'sti', 'subaru'], ['Open Class Impreza', 24, 'wrx', 'subaru'], ['GR Corolla', 9, 'sti', null], ['Audi 200', 2, 'wrx', null], ['Open Class Evo', 2, 'evo', 'evo']],
 };
 /** What the quickest national teams run. */
-export const WORKS: FieldCar[] = [['Rally2 car', 36, 'sti', null], ['Rally3 car', 24, 'sti', null], ['Prepared STI', 25, 'sti', 'subaru'], ['Open Class WRX', 15, 'sti', 'subaru']];
+export const WORKS: Partial<Record<ClassKey, FieldCar[]>> = {
+  L4WD: [['Rally3 car', 24, 'sti', null], ['Prepared Limited STI', 20, 'sti', 'subaru']],
+  O4WD: [['Rally2 car', 36, 'sti', null], ['Prepared STI', 25, 'sti', 'subaru'], ['Open Class WRX', 15, 'sti', 'subaru']],
+};
 
-const ALL: FieldCar[] = [...Object.values(FIELD).flat(), ...WORKS], BY = new Map(ALL.map((f) => [f[0], f]));
+const ALL: FieldCar[] = [...Object.values(FIELD).flat(), ...Object.values(WORKS).flat()], BY = new Map(ALL.map((f) => [f[0], f]));
 export const fieldCar = (name: string): FieldCar | undefined => BY.get(name);
 /** "1 in 3 cars", for the garage. */
 export function howCommon(model: string): string { const n = COMMON[KIN[model]]; return `About 1 car in ${Math.round(1000 / n)}`; }

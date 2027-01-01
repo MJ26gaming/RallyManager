@@ -9,7 +9,7 @@ import type { RallyEvent } from './events';
 export type ChampId = 'ara-west' | 'ara-central' | 'ara-east' | 'ara-nat' | 'crc' | 'wcrc' | 'ecrc' | 'nrs';
 export type Cat = 'overall' | '2wd' | ClassKey;
 export interface Champ { id: ChampId; name: string; short: string; cats: Cat[]; best: number; est: boolean; rules: string }
-const CLASSES: Cat[] = ['overall', 'L2WD', 'O2WD', 'NA4WD', 'O4WD'];
+const CLASSES: Cat[] = ['overall', 'L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'];
 const reg = (r: string) => `Best five ${r} rounds count. Your single best round from another SRU region can be one of them. A win pays 17 points at national weekends and 12 at regional ones. Scoring in two national rounds in different regions rules you out.`;
 export const CHAMPS: Champ[] = [
   { id: 'ara-west', name: 'SRU West Regional Championship', short: 'SRU West', cats: CLASSES, best: 5, est: false, rules: reg('West') },

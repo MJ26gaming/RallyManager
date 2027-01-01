@@ -5,7 +5,7 @@ import { ask, eventOf } from '../../sim/plan';
 import { personOf, uninvite, willing } from '../../sim/people';
 import type { Person } from '../../sim/types';
 import { act, go, set, useGame, useUi } from '../store';
-import { Bar, CardTable, Empty, money, Panel, Seg } from '../bits';
+import { Bar, CardTable, Empty, money, Panel, Seg, useShort } from '../bits';
 
 const word = (v: number, w: [string, string, string, string]) => w[v < 35 ? 0 : v < 55 ? 1 : v < 72 ? 2 : 3];
 const payText = (p: Person) => p.pay === 'dayrate' ? `${money(p.rate)} a day` : p.pay === 'expenses' ? `${money(p.rate)} travel money` : 'Food and a bed';
@@ -14,6 +14,7 @@ export function Team() {
   const g = useGame(), ui = useUi(), trips = g.entries.filter((e) => e.status === 'planned' || e.status === 'entered'), e = trips.find((x) => x.id === ui.plan) ?? trips[0];
   const [role, setRole] = useState<'crew' | 'codriver'>(e && e.codriver ? 'crew' : 'codriver');
   const people = g.people.filter((p) => p.role === role).map((p) => ({ p, w: e ? willing(g, p, e) : null })).sort((a, b) => b.p.rel - a.p.rel);
+  const short = useShort(people, 4, ({ p }) => !!e && (e.codriver === p.id || e.crew.includes(p.id) || e.invites[p.id]?.state === 'asked'));
   return (
     <>
       <div className="head"><div><h1>Team</h1><p>People have jobs and limits. Good lodging, finishing, and not asking every month keeps them around.</p></div><Seg label="Role" value={role} options={[{ id: 'codriver', label: 'Co-drivers' }, { id: 'crew', label: 'Crew' }]} onChange={setRole} /></div>
@@ -31,17 +32,18 @@ export function Team() {
       </Panel>
       <Panel title={role === 'crew' ? 'People with tools' : 'People who can read in a moving car'}>
         <CardTable>
-          <thead><tr><th>Name</th><th>{role === 'crew' ? 'Mechanical skill' : 'Pace notes'}</th><th>Organized</th><th>Reliable</th><th>Schedule</th><th>Wants</th><th style={{ minWidth: 110 }}>Relationship</th><th>{e ? 'This trip' : ''}</th></tr></thead>
-          <tbody>{people.map(({ p, w }) => { const inv = e?.invites[p.id], booked = e && (e.codriver === p.id || e.crew.includes(p.id)); return (
+          <thead><tr><th>Name</th><th>{role === 'crew' ? 'Mechanical skill' : 'Pace notes'}</th><th className="hm">Organized</th><th className="hm">Reliable</th><th className="hm">Schedule</th><th>Wants</th><th style={{ minWidth: 110 }}>Relationship</th><th>{e ? 'This trip' : ''}</th></tr></thead>
+          <tbody>{short.rows.map(({ p, w }) => { const inv = e?.invites[p.id], booked = e && (e.codriver === p.id || e.crew.includes(p.id)); return (
             <tr key={p.id} className={booked ? 'you' : ''}>
-              <td style={{ minWidth: 210 }}><b>{p.name}</b><br /><small>{p.job}, {p.town}. {p.note}</small></td>
+              <td style={{ minWidth: 210 }}><b>{p.name}</b><br /><small>{p.job}, {p.town}. {p.note}<span className="ph"> Organization: {word(p.org, ['chaotic', 'fair', 'tidy', 'meticulous'])}. Turns up: {word(p.reliable - 12, ['not always', 'usually', 'almost always', 'always'])}. Schedule: {word(p.flex, ['very tight', 'limited', 'flexible', 'wide open'])}.</span></small></td>
               <td><Bar plain v={p.skill} /><br /><small>{word(p.skill, ['Learning', 'Capable', 'Strong', 'Expert'])}</small></td>
-              <td>{word(p.org, ['Chaotic', 'Fair', 'Tidy', 'Meticulous'])}</td><td>{word(p.reliable - 12, ['Flaky', 'Usually', 'Solid', 'Always'])}</td><td>{word(p.flex, ['Very tight', 'Limited', 'Flexible', 'Wide open'])}</td>
+              <td className="hm">{word(p.org, ['Chaotic', 'Fair', 'Tidy', 'Meticulous'])}</td><td className="hm">{word(p.reliable - 12, ['Flaky', 'Usually', 'Solid', 'Always'])}</td><td className="hm">{word(p.flex, ['Very tight', 'Limited', 'Flexible', 'Wide open'])}</td>
               <td>{payText(p)}{p.share > 0 && <><br /><small>Pays {Math.round(p.share * 100)}% of entry</small></>}</td>
               <td><Bar plain v={p.rel} /><br /><small>{word(p.rel, ['Knows your name', 'Friendly', 'Good friend', 'Would do anything'])}{p.events ? `, ${p.events} event${p.events > 1 ? 's' : ''}` : ''}</small></td>
               <td style={{ minWidth: 170 }}>{e && w && (booked ? <span className="row"><b className="pos">Coming</b><button type="button" className="small" onClick={() => act((s) => uninvite(s, s.entries.find((x) => x.id === e.id)!, p.id))}>Uninvite</button></span> : inv?.state === 'asked' ? <span className="soft">Waiting for an answer</span> : inv?.state === 'no' ? <span className="soft">Said no. {inv.why}</span> : <span className="row"><button type="button" className="small" disabled={w.p === 0 || (role === 'codriver' && !!e.codriver) || (role === 'crew' && e.crew.length >= 5)} aria-label={`Ask ${p.name}`} onClick={() => act((s) => ask(s, s.entries.find((x) => x.id === e.id)!, p.id))}>Ask</button><small>{w.p === 0 ? '' : w.p > 0.72 ? 'Very likely. ' : w.p > 0.48 ? 'Probably. ' : w.p > 0.25 ? 'Maybe. ' : 'Unlikely. '}{w.why}</small></span>)}</td>
             </tr>); })}</tbody>
         </CardTable>
+        {short.more}
       </Panel>
     </>
   );

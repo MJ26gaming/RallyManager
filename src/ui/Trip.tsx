@@ -10,10 +10,11 @@ import { EVENTS, type RallyEvent } from '../data/events';
 import { K, LODGING, TRANSPORT, type Lodging, type Transport } from '../data/constants';
 import { car, country } from '../sim/core';
 import { fmtDay, fmtSpan, isWorkday, yearOf } from '../sim/dates';
-import { askPto, borrowsLeft, changeTrip, deadlines, entryFee, estimate, eventOf, ptoBy, ptoHeld, ptoOdds, refundNow, register, route, setLevel, setupCost, withdraw } from '../sim/plan';
+import { askPto, borrowsLeft, changeTrip, counted, deadlines, entryFee, estimate, eventOf, finishes, needsRestrictor, ptoBy, ptoHeld, ptoOdds, refundNow, register, restricted, route, setLevel, setupCost, withdraw } from '../sim/plan';
 import { personOf } from '../sim/people';
 import { model } from '../sim/vehicles';
 import type { Entry, GameState } from '../sim/types';
+import { hasNight } from '../sim/rally';
 import { useState } from 'react';
 import { act, go, toast } from './store';
 import { days, money, num, Seg } from './bits';
@@ -72,6 +73,8 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
       {e.status === 'planned' ? (
         <div className="tight">
           <p>{g.day < dl.open ? `Entries open ${fmtDay(dl.open)}.` : g.day < dl.late ? `Early entry until ${fmtDay(dl.late - 1)}. Entries close ${fmtDay(dl.close)}.` : `Late fees apply. Entries close ${fmtDay(dl.close)}.`} {mine ? `You would run in ${CLASS_NAME[model(mine).cls]}.` : 'You need a car before you can enter.'}</p>
+          {mine && needsRestrictor(g, mine, ev) && <p className="note">You have {counted(g)} of the four finishes that lift your restricted status. Until then SRU wants a 30 mm restrictor on this car, which costs about 2% in pace.</p>}
+          {e.level === 'national' && finishes(g) === 0 && restricted(g) && <p className="note">SRU will take a first-timer at a national. It is a long, expensive weekend to learn on.</p>}
           {canPromo && <label className="check"><input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} /><span>Register for the Crossroads Racing tire contingency this season. Free. <small>Up to three free tires for a class podium on their tires at SRU national weekends.</small></span></label>}
           <div className="row">
             <button type="button" className="go" disabled={g.day < dl.open || !mine} onClick={() => { if (act((s) => { register(s, s.entries.find((y) => y.id === e.id)!, promo); return true; })) toast(`Entry sent: ${ev.name}`); }}>Enter for {money(entryFee(g, ev, e.level, e.start) + setupCost(g, ev, e))}</button>
@@ -106,6 +109,7 @@ export function EventFacts({ ev, level, start, end }: { ev: RallyEvent; level: '
         <tr><td>Dates</td><td className="r">{fmtSpan(start, end)}, {yearOf(start)}{yearOf(start) > 2027 || ev.est.includes('date') ? '*' : ''}</td></tr>
         <tr><td>Stages</td><td className="r">{r.stages}{est('stages')} over {r.days} day{r.days > 1 ? 's' : ''}, {r.miles} mi{est('miles')}{level === 'national' ? est('national') : ''}</td></tr>
         <tr><td>Transit</td><td className="r">{ev.transit} mi{est('transit')}</td></tr>
+        {hasNight({ event: ev.id }) && <tr><td>After dark</td><td className="r">Last loop*</td></tr>}
         <tr><td>Surface</td><td className="r">{surfaceText(ev)}</td></tr>
         <tr><td>Roughness</td><td className="r">{ev.rough <= 3 ? 'Smooth' : ev.rough <= 5 ? 'Average' : ev.rough <= 6 ? 'Rough' : 'Very rough'}*</td></tr>
         <tr><td>Service</td><td className="r">{ev.services.join(', ')} min{est('services')}</td></tr>

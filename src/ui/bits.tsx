@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 export const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 export const signed = (n: number) => (n > 0 ? '+' : '') + money(n);
@@ -17,7 +17,31 @@ export function Bar({ v, err = 0, label, plain }: { v: number; err?: number; lab
     </span>
   );
 }
-export function Panel({ title, side, children, className = '' }: { title?: ReactNode; side?: ReactNode; children: ReactNode; className?: string }) {
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const phone = matchMedia('(max-width: 620px)');
+export const usePhone = () => useSyncExternalStore((f) => { phone.addEventListener('change', f); return () => phone.removeEventListener('change', f); }, () => phone.matches);
+/** Which folded panels the player has opened, kept while they move between screens. */
+const opened = new Set<string>();
+/** With `fold`, the panel is one line on a phone until tapped. `hint` is what that line says. */
+/** Long lists show their first few rows on phones, and everything on wider screens. */
+export function useShort<T>(rows: T[], n: number, keep: (x: T) => boolean = () => false): { rows: T[]; more: ReactNode } {
+  const small = usePhone(), [all, setAll] = useState(false);
+  if (!small || rows.length <= n + 1) return { rows, more: null };
+  const short = rows.filter((x, i) => i < n || keep(x));
+  return { rows: all ? rows : short, more: <button type="button" className="quiet" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show ${rows.length - short.length} more`}</button> };
+}
+export function Panel({ title, side, children, className = '', fold, hint }: { title?: ReactNode; side?: ReactNode; children: ReactNode; className?: string; fold?: string; hint?: ReactNode }) {
+  const small = usePhone(), [, redraw] = useState(0);
+  if (fold && small) {
+    const open = opened.has(fold);
+    return (
+      <section className={`panel folds ${className}`}>
+        <h2><button type="button" className="foldbtn" aria-expanded={open} onClick={() => { if (!opened.delete(fold)) opened.add(fold); redraw((n) => n + 1); }}><span>{title}</span>{!open && hint !== undefined && <small>{hint}</small>}</button></h2>
+        {open && side && <div className="row">{side}</div>}
+        {open && children}
+      </section>
+    );
+  }
   return (
     <section className={`panel ${className}`}>
       {(title || side) && <header><h2>{title}</h2>{side}</header>}

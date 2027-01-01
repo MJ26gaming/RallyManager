@@ -16,6 +16,10 @@ export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; am
 
 export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
 export interface Car {
+  /** Light pod for night stages. */
+  lights?: boolean;
+  /** Owns the small restrictor for restricted drivers. */
+  novice?: boolean;
   id: string; model: string; year: number; nick: string; comps: Record<CompKey, Comp>;
   /** 0 is straight. Permanent misalignment left by crashes and poor repairs. */
   twist: number; totalled: boolean; hold: boolean; prep: number; stageMiles: number; paid: number; bought: number;
@@ -54,7 +58,7 @@ export interface Sponsor {
   id: string; name: string; type: string; kind: 'parts' | 'labor' | 'tires' | 'cash'; wants: 'community' | 'results' | 'exposure'; pitch: string;
   warmth: number; cooldown: number; deal: { since: number; until: number; value: number; events: number; shows: number; needEvents: number; needShows: number; media?: number } | null;
 }
-export interface Training { id: string; kind: 'rallycross' | 'test' | 'school'; school?: string; start: number; end: number; cost: number; ptoDays: number; lead: number }
+export interface Training { id: string; kind: 'rallycross' | 'test' | 'school' | 'volunteer' | 'sprint'; school?: string; start: number; end: number; cost: number; ptoDays: number; lead: number }
 export interface Mail { id: number; day: number; from: string; subject: string; body: string; read: boolean; tone: 'info' | 'good' | 'bad' }
 export interface Choice { label: string; note?: string; fx: Fx[] }
 export type Fx =
@@ -84,7 +88,7 @@ export interface EventReport {
 export type Aggro = 'preserve' | 'conservative' | 'normal' | 'push' | 'max';
 export type Surf = 'dry' | 'wet' | 'snow' | 'ice';
 export interface Stage { n: number; name: string; miles: number; loop: number; base: number; surface: 'gravel' | 'tarmac' | 'snow' | 'sand'; night: boolean }
-export interface StageResult { n: number; time: number | null; pos: number; gap: number; lines: string[]; aggro: Aggro }
+export interface StageResult { n: number; time: number | null; pos: number; gap: number; lines: string[]; aggro: Aggro; note?: 'missed' | 'cancelled' | 'given' }
 export interface Racer { id: string; name: string; car: string; cls: ClassKey; total: number; out: boolean; pace: number; reliab: number; skill: number; times: (number | null)[] }
 export interface Snag { kind: 'puncture' | 'mech' | 'stuck'; comp?: CompKey; text: string; stage: number }
 export interface SvcTask { id: string; label: string; kind: 'fix' | 'check' | 'tires' | 'bolt' | 'rest'; comp?: CompKey; min: number; spare: boolean; who: string | null; swapIn?: string[] }
@@ -97,6 +101,10 @@ export interface Rally {
   snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty' } | null;
   log: { h: string; t: string; tone?: 'good' | 'bad' }[]; before: Record<CompKey, number>; skillsBefore: Record<Skill, number>;
   out: null | { result: EventReport['result']; why: string }; late: boolean; promo: boolean; ptoUsed: number; techIssues: string[]; mustFix?: FaultId[]; nightUsed?: number; pleaded?: boolean; cls?: ClassKey; prepBonus: number;
+  /** Where the last run of stages began, and why it stopped. */
+  ranFrom?: number; why?: string;
+  /** Minutes late on this leg, and whether an overnight return has been tried. */
+  lateMin?: number; rejoined?: boolean; broke?: CompKey;
 }
 
 export interface Settings { risk: number; cost: number; label: string }
@@ -116,11 +124,19 @@ export interface GameState {
   wheel?: { closed?: number; claims: { due: number; pos: number; ahead: string }[] };
   /** Where you wrench, what you rent, and the tools you own. */
   place?: { home: HomePlace; rent: 'shared' | 'unit' | 'campus' | null; tools: ToolId[] };
+  /** How often a rally weekend stops for you. Missing means after each loop. */
+  stops?: 'stage' | 'loop' | 'trouble';
   helpers?: { id: string; day: number; yes: boolean }[];
   /** Photos and video still being edited. */
   footage?: { due: number; kind: MediaKind; who: string; event: string; result: EventReport['result']; podium: boolean; national: boolean; stages: number }[];
   /** Times caught cheating, and the last day of any ban from national entries. */
   strikes?: number; ban?: number;
+  /** Last day your SRU license is suspended. */
+  suspended?: number;
+  /** Set once the save knows about Limited 4WD. */
+  limited?: boolean;
+  /** Rallies finished before the career began. Missing in older saves, which count as experienced. */
+  prior?: number;
   auction?: { start: number; end: number; tread: number; top: number; max: number; text: string };
   tow?: { truck: TruckId; trailer: TrailerId; cond: number }; lender?: { name: string; who: string; mood: number };
   clients?: number; closed?: number; jobSince?: number; jobCool?: number;

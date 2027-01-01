@@ -25,9 +25,9 @@ export const COMP: Record<CompKey, CompInfo> = {
   chassis: { name: 'Chassis', hours: 26, wear: 3.5, hazard: 0.004, spare: 'Ratchet straps, tape, sheet steel', low: 'Visible cracking near a strut tower', worn: 'Seam sealer is splitting at one mount' },
 };
 
-export type ClassKey = 'L2WD' | 'O2WD' | 'NA4WD' | 'O4WD';
+export type ClassKey = 'L2WD' | 'O2WD' | 'NA4WD' | 'L4WD' | 'O4WD';
 export const CLASS_NAME: Record<ClassKey, string> = {
-  L2WD: 'Limited 2WD', O2WD: 'Open 2WD', NA4WD: 'Naturally Aspirated 4WD', O4WD: 'Open 4WD',
+  L2WD: 'Limited 2WD', O2WD: 'Open 2WD', NA4WD: 'Naturally Aspirated 4WD', L4WD: 'Limited 4WD', O4WD: 'Open 4WD',
 };
 
 export interface CarModel {
@@ -86,7 +86,7 @@ export const CARS: CarModel[] = [
     blurb: 'The crowd favourite. Glorious on gravel, hopeless on snow, and the cooling system is made of plastic.',
   },
   {
-    id: 'wrx', name: 'Subaru Impreza WRX', short: 'WRX', years: [2002, 2005], cls: 'O4WD', drive: 'AWD', engine: '2.0L turbo EJ20', price: 22000,
+    id: 'wrx', name: 'Subaru Impreza WRX', short: 'WRX', years: [2002, 2005], cls: 'L4WD', drive: 'AWD', engine: '2.0L turbo EJ20', price: 22000,
     pace: { gravel: 4.5, tarmac: 5.5, snow: 2.5, sand: 4.5 }, frail: 1.34, weak: { drivetrain: 1.35, engine: 1.2 },
     parts: { engine: 5400, drivetrain: 3600, suspension: 3000, brakes: 850, cooling: 620, steering: 950, chassis: 3000 }, shell: 5600, stageMpg: 5, tireWear: 1.45, partsDays: [3, 10],
     blurb: 'Properly quick, and it knows it. Five-speeds made of glass, and tires by the pallet.',
@@ -110,7 +110,7 @@ export const CARS: CarModel[] = [
     blurb: 'Lighter and simpler than the E36. Clean shells now cost collector money.',
   },
   {
-    id: 'evo', name: 'Mitsubishi Lancer Evolution IX', short: 'Evo IX', years: [2005, 2006], cls: 'O4WD', drive: 'AWD', engine: '2.0L turbo 4G63', price: 42000,
+    id: 'evo', name: 'Mitsubishi Lancer Evolution IX', short: 'Evo IX', years: [2005, 2006], cls: 'L4WD', drive: 'AWD', engine: '2.0L turbo 4G63', price: 42000,
     pace: { gravel: 2.6, tarmac: 2.8, snow: 1.6, sand: 2.9 }, frail: 1.28, weak: { drivetrain: 1.25, chassis: 1.1 },
     parts: { engine: 7600, drivetrain: 6200, suspension: 4800, brakes: 1300, cooling: 800, steering: 1300, chassis: 4200 }, shell: 9500, stageMpg: 4.6, tireWear: 1.55, partsDays: [6, 18], rare: true,
     blurb: 'Devastating on any surface. The transfer case costs more than a Jetta, and so does waiting for one.',

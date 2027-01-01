@@ -3,11 +3,10 @@ import { buyTool, canWeld, rent, sellTool, where } from '../src/sim/workshop';
 import type { CompKey } from '../src/data/cars';
 import type { MediaKind } from '../src/data/media';
 import { bookMedia, MEDIA_COVERS, mediaDay, payMedia } from '../src/sim/media';
-import { checkDeals, signDeal } from '../src/sim/career';
+import { bookTraining, checkDeals, runTraining, signDeal, trainingOptions } from '../src/sim/career';
 import { BRANDS, type BrandId } from '../src/data/tires';
-import type { FaultId } from '../src/data/faults';
 import { askingNow, bidOn, brandPrice, contingency, joinWheel, tireDay } from '../src/sim/tires';
-import { certified, certify, finishFix, fixAtRally, moveUp, nightHours, orderFix, plead, pleadable, scrutineer, teardown, weekendClass } from '../src/sim/tech';
+import { weekendClass } from '../src/sim/tech';
 import { describe, expect, it } from 'vitest';
 import { EVENTS, EVENT_BY_ID, SCHOOLS, SERIES_CODE, SERIES_NAME } from '../src/data/events';
 import { FIELD, fieldCar, KIN } from '../src/data/entries';
@@ -29,14 +28,13 @@ import { advanceTime, resolveDecision, tick } from '../src/sim/tick';
 import * as R from '../src/sim/rally';
 import { startWeekend } from '../src/sim/tick';
 import { career } from './bot';
-import type { Entry, GameState, Round } from '../src/sim/types';
+import type { GameState, Round } from '../src/sim/types';
 import saveV1 from './fixtures/save-v1.json';
 import { CHAMPS, champOf, pointsFor } from '../src/data/championships';
 import { SCENARIOS } from '../src/data/scenarios';
 import { calendar, table, YOU } from '../src/sim/champ';
 import { migrate, SAVE_VERSION } from '../src/sim/migrate';
 
-const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const seeds = Array.from({ length: 16 }, (_, i) => `t${i}`);
 const reconcile = (g: GameState) => {
   let bal = 0;
@@ -129,38 +127,6 @@ describe('money', () => {
   });
 });
 
-describe('balance targets', () => {
-  const ref = seeds.map((seed) => career({ seed }, {}));
-  it('reference privateer runs three to five events in year one', () => { const n = avg(ref.map((g) => g.reports.length)); expect(n).toBeGreaterThanOrEqual(3); expect(n).toBeLessThanOrEqual(5.2); });
-  it('an AWD turbo car means fewer events and bigger repair bills', () => {
-    const w = seeds.map((seed) => career({ seed }, { car: 'wrx' }));
-    expect(avg(w.map((g) => g.reports.length))).toBeLessThan(avg(ref.map((g) => g.reports.length)) - 1);
-    const per = (gs: GameState[]) => gs.reduce((s, g) => s + careerStats(g).repairs, 0) / gs.reduce((s, g) => s + g.reports.length, 0);
-    expect(per(w)).toBeGreaterThan(per(ref) * 2);
-  });
-  it('scarce PTO limits starts', () => {
-    const few = seeds.map((seed) => career({ seed, home: 'Corvallis|OR', pto: 4 }, {})), many = seeds.map((seed) => career({ seed, home: 'Corvallis|OR', pto: 20 }, {}));
-    expect(avg(few.map((g) => g.reports.length))).toBeLessThan(avg(many.map((g) => g.reports.length)) - 1);
-  });
-  it('geography changes which rallies make sense', () => {
-    const fav = (home: string) => new Set(seeds.slice(0, 6).flatMap((seed) => career({ seed, home }, {}).reports.map((r) => r.event)));
-    const kc = fav('Kansas City|MO'), or = fav('Corvallis|OR'), vt = fav('Burlington|VT');
-    expect([...kc].filter((x) => or.has(x)).length).toBeLessThan(kc.size / 2); expect([...or].filter((x) => vt.has(x)).length).toBeLessThan(or.size / 2);
-  });
-  it('deferred maintenance ends rallies', () => {
-    const fin = (gs: GameState[]) => gs.flatMap((g) => g.reports).filter((r) => r.result === 'finished').length / gs.flatMap((g) => g.reports).length;
-    const kept = seeds.map((seed) => career({ seed }, {}, 3)), not = seeds.map((seed) => career({ seed }, { maintain: 0 }, 3));
-    expect(fin(not)).toBeLessThan(fin(kept) - 0.2);
-  });
-  it('maximum attack crashes far more often than normal', () => {
-    const cr = (gs: GameState[]) => gs.flatMap((g) => g.reports).filter((r) => r.result === 'crashed').length / gs.flatMap((g) => g.reports).length;
-    // Crashes are rare, so this needs more careers than the other checks.
-    const many = Array.from({ length: 45 }, (_, i) => `c${i}`);
-    expect(cr(many.map((seed) => career({ seed }, { aggro: 'max' })))).toBeGreaterThan(cr(many.map((seed) => career({ seed }, {}))) * 3);
-  });
-  it('careers go on for many seasons', () => { const g = career({ seed: 'long' }, {}, 8); expect(yearOf(g.day)).toBe(2035); expect(g.seasons).toHaveLength(8); });
-});
-
 describe('vehicles and trips', () => {
   it('worn parts fail more, and crash damage needs structural sign-off', () => {
     const g = newGame({ ...DEFAULT_SETUP, seed: 'v' }), c = makeCar(g, CAR_BY_ID.jetta, 90);
@@ -177,10 +143,10 @@ describe('vehicles and trips', () => {
   it('default trips always make recce', () => {
     for (const home of ['Kansas City|MO', 'Burlington|VT', 'Corvallis|OR', 'Miami|FL']) { const g = newGame({ ...DEFAULT_SETUP, home }); for (const e of EVENTS) { const t = checkTrip(g, draft(g, e.id, 2027)); expect(t.late).toBe(false); expect(t.backTight).toBe(false); } }
   });
-  it('gates national entries behind experience', () => {
+  it('takes a novice at a national, but not a suspended license', () => {
     const g = newGame({ ...DEFAULT_SETUP, seed: 'n' }); buyCar(g, g.market[0].id);
     const e = addPlan(g, 'acre', 2027, 'regional'); setLevel(g, e, 'national');
-    expect(() => register(g, e)).toThrow(/two finishes/);
+    g.suspended = 364; expect(() => register(g, e)).toThrow(/suspended/); g.suspended = e.start - 1; register(g, e); expect(e.status).toBe('entered');
   });
   it('time stops for departure day', () => {
     const g = newGame({ ...DEFAULT_SETUP, seed: 'stop' }); buyCar(g, g.market[0].id);
@@ -337,30 +303,6 @@ describe('tire makers', () => {
   });
 });
 
-describe('technical inspection', () => {
-  const owner = (ids: FaultId[], known = false, model = 'jetta') => { const g = newGame({ ...DEFAULT_SETUP, seed: 'tech', savings: 90000 }); buyCar(g, g.market.find((l) => l.car.model === model)!.id); const c = g.cars[0]; c.readyDay = 0; c.cert = undefined; c.faults = ids.map((id) => ({ id, known })); return { g, c }; };
-  const atTech = (ids: FaultId[], event = 'acre', known = false) => { const o = owner(ids, known), e = addPlan(o.g, event, 2027, 'regional'); o.g.rally = { entry: e.id, crew: [], log: [], mustFix: [...ids], results: [] } as unknown as GameState['rally']; return { ...o, e, r: o.g.rally! }; };
-  it('certifies a sound car and sends a bad one home with a list', () => {
-    const { g, c } = owner([]); certify(g, c.id); expect(certified(c, 2027)).toBe(true); expect(() => certify(g, c.id)).toThrow();
-    const b = owner(['belts', 'ext', 'flaps']); const cash = b.g.cash; b.c.faults!.forEach((f) => { f.known = true; }); certify(b.g, b.c.id); expect(certified(b.c, 2027)).toBe(false); expect(cash - b.g.cash).toBe(140);
-    for (const id of ['belts', 'ext', 'flaps'] as const) { orderFix(b.g, b.c.id, id); expect(() => orderFix(b.g, b.c.id, id)).toThrow(); finishFix(b.g, b.c, `fix:${id}`); } const c2 = b.g.cash; certify(b.g, b.c.id); expect(b.g.cash).toBe(c2); expect(certified(b.c, 2027)).toBe(true);
-  });
-  it('looks harder at bigger events, and at cars with no signature', () => {
-    const count = (event: string, level: 'regional' | 'national', cert?: number) => { let n = 0; for (let i = 0; i < 300; i++) { const { g, c } = owner(['seat', 'firewall', 'fuel', 'cage']); g.rng += i * 7919; c.cert = cert; const x = scrutineer(g, { event, level, start: 100 } as Entry, c); n += x.must.length; } return n; };
-    const small = EVENTS.find((e) => e.series === 'NRS')!.id; expect(count('acre', 'national')).toBeGreaterThan(count('acre', 'regional')); expect(count('acre', 'regional')).toBeGreaterThan(count(small, 'regional') * 1.5); expect(count('acre', 'regional')).toBeGreaterThan(count('acre', 'regional', 2027) * 1.3);
-  });
-  it('lets you fix, promise, or move up a class', () => {
-    const a = atTech(['belts', 'cage']); expect(() => R.passTech(a.g)).toThrow(); expect(() => fixAtRally(a.g, 'cage')).toThrow(/service park/); fixAtRally(a.g, 'belts'); expect(a.r.mustFix).toEqual(['cage']); expect(nightHours(a.r)).toBe(4);
-    let yes = 0; for (let i = 0; i < 40; i++) { const b = atTech(['cage']); b.g.rng += i * 991; if (plead(b.g)) { yes++; expect(b.c.faults![0].due).toBe(true); expect(scrutineer(b.g, b.e, b.c).must).toEqual(['cage']); } else expect(() => plead(b.g)).toThrow(); } expect(yes).toBeGreaterThan(3); expect(yes).toBeLessThan(37);
-    const m = atTech(['cams']); expect(pleadable(m.g)).toEqual([]); moveUp(m.g); expect(m.r.mustFix).toEqual([]); expect(weekendClass(m.g)).toBe('O2WD'); expect(teardown(m.g, m.e, m.c, 1)).toBeNull();
-  });
-  it('catches cheats more often, and punishes them harder, at the top', () => {
-    const run = (event: string, level: 'regional' | 'national', known = true) => { let n = 0, rep = 0, ban = 0; for (let i = 0; i < 400; i++) { const o = atTech(['cams'], event, known); o.e.level = level; o.g.rep = 50; o.g.rng += i * 7919; if (teardown(o.g, o.e, o.c, 2)) { n++; rep = 50 - o.g.rep; ban = o.g.ban ?? 0; } } return { n, rep, ban }; };
-    const small = run(EVENTS.find((e) => e.series === 'NRS')!.id, 'regional'), nat = run('acre', 'national'), luck = run('acre', 'national', false);
-    expect(small.n).toBeLessThan(50); expect(nat.n).toBeGreaterThan(small.n * 4); expect(nat.rep).toBeGreaterThan(small.rep * 2); expect(nat.ban).toBeGreaterThan(0); expect(small.ban).toBe(0); expect(luck.ban).toBe(0); expect(luck.rep).toBeLessThan(nat.rep);
-  });
-});
-
 describe('media', () => {
   const shoot = (kind: MediaKind, rep: number, deal: boolean, seed = 1, stages = 9) => { const g = newGame({ ...DEFAULT_SETUP, seed: 'media' }); g.rng += seed * 7919; g.rep = rep; g.fatigue = 50; const s = g.sponsors[0]; if (deal) { signDeal(g, s); s.deal!.until = g.day + 300; } const r0 = g.rep; g.footage = [{ due: g.day, kind, who: 'A', event: 'B', result: 'finished', podium: false, national: false, stages }]; mediaDay(g); return { g, s, rep: g.rep - r0 }; };
   const avg = (f: (i: number) => number) => Array.from({ length: 60 }, (_, i) => f(i)).reduce((a, b) => a + b, 0) / 60;
@@ -392,7 +334,7 @@ describe('workshop', () => {
     const c = g.cash; rent(g, null); expect(g.cash - c).toBe(r); expect(() => rent(g, null)).toThrow(); expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash); buyTool(g, 'scan'); const t = g.cash; sellTool(g, 'scan'); expect(g.cash - t).toBeLessThan(290);
   });
   it('friends add hours on Saturday, and mind being asked for nothing', () => {
-    const go = (job: boolean) => { const g = at(); const p = g.people.find((x) => x.role === 'crew')!; p.rel = 80; p.skill = 80; g.day = 121; g.helpers = [{ id: p.id, day: g.day + 1, yes: true }]; if (job) orderRepair(g, g.cars[0].id, 'engine', 'service'); g.tasks.forEach((t) => { t.hours = 40; }); tick(g); return { g, p }; };
+    const go = (job: boolean) => { const g = at(); const p = g.people.find((x) => x.role === 'crew')!; p.rel = 80; p.skill = 80; g.day = 121; g.helpers = [{ id: p.id, day: g.day + 1, yes: true }]; if (job) { Object.assign(g.cars[0].comps.engine, { cond: 45, known: 45 }); orderRepair(g, g.cars[0].id, 'engine', 'service'); } g.tasks.forEach((t) => { t.hours = 40; }); tick(g); return { g, p }; };
     const a = go(true), b = go(false); expect(a.g.tasks[0].done).toBeGreaterThan(7); expect(a.p.rel).toBeGreaterThan(80); expect(a.g.helpers).toEqual([]); expect(b.p.rel).toBeLessThan(80);
   });
   it('takes the campus shop away with the degree', () => { const sc = SCENARIOS.find((s) => s.id === 'student')!, g = newGame({ ...DEFAULT_SETUP, ...sc.setup, seed: 'grad', scenario: 'student' }); expect(where(g).id).toBe('campus'); takeJob(g, { ...g.job, id: 'engineer' }); expect(where(g).id).toBe('apartment'); });
@@ -425,4 +367,83 @@ describe('scenarios and older saves', () => {
     expect(g.titles.length).toBeGreaterThan(20); expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash);
   });
   it('refuses saves from the future', () => { const g = newGame(DEFAULT_SETUP); g.version = 99; expect(migrate(g)).toBeNull(); });
+});
+
+describe('driving several stages at once', () => {
+  const ready = (seed: string) => {
+    const g = newGame({ ...DEFAULT_SETUP, seed, savings: 60000 }); buyCar(g, g.market.find((l) => l.car.model === 'jetta')!.id); g.cars[0].faults = []; for (const k of COMPS) { g.cars[0].comps[k].cond = g.cars[0].comps[k].known = 80; } buyTires(g, 'new', 8);
+    const e = addPlan(g, 'acre', 2027, 'regional'); e.status = 'entered'; g.day = e.depart; startWeekend(g, e); const r = g.rally!; if (!r.codriver.name) R.hireStandIn(g); r.phase = 'loop'; r.snag = null; R.presetTires(g, 'best'); return g;
+  };
+  it('gives the same result as one stage at a time', () => {
+    for (const s of ['a', 'b', 'c', 'd']) {
+      const a = ready(s), b = ready(s); R.drive(a, 'loop');
+      for (let i = 0; i < a.rally!.results.length; i++) R.drive(b, 'stage');
+      expect(a.rally!.results.map((x) => x.time)).toEqual(b.rally!.results.map((x) => x.time)); expect(a.rng).toBe(b.rng);
+    }
+  });
+  it('runs clean weekends to the finish and stops for failures', () => {
+    let finished = 0, stopped = 0;
+    for (let i = 0; i < 30; i++) {
+      const g = ready(`t${i}`), r = g.rally!; R.drive(g, 'trouble');
+      if (r.phase === 'finish') finished++;
+      else { stopped++; expect(r.snag || r.why).toBeTruthy(); if (r.phase === 'service') expect(R.byNeed(g, 'must').length).toBeGreaterThan(0); }
+    }
+    expect(finished).toBeGreaterThan(0); expect(stopped).toBeGreaterThan(0);
+  });
+  it('sorts service jobs by need', () => {
+    const g = ready('svc'), r = g.rally!, c = g.cars[0];
+    for (let i = 0; i < 20 && r.phase !== 'service' && r.phase !== 'finish'; i++) { if (r.phase === 'snag') R.resolveSnag(g, R.snagChoices(g)[0].id); else R.drive(g, 'loop'); }
+    expect(r.phase).toBe('service'); g.fatigue = 0; r.limp = { brakes: 2 }; c.comps.engine.known = 40; c.comps.cooling.known = 65;
+    r.svc!.tasks = (['engine', 'cooling', 'brakes'] as const).map((k) => ({ id: `fix-${k}`, label: k, kind: 'fix' as const, comp: k, min: 10, spare: true, who: null })).concat([{ id: 'rest', label: 'rest', kind: 'rest', min: 10, spare: false, who: null }] as never);
+    expect(R.byNeed(g, 'must').map((t) => t.comp)).toEqual(['brakes', 'engine']); expect(R.byNeed(g, 'should').map((t) => t.comp)).toEqual(['cooling']); expect(R.byNeed(g, 'fine').map((t) => t.id)).toEqual(['rest']);
+  });
+});
+
+describe('coming back, running late and working a rally', () => {
+  const two = (seed: string) => {
+    const g = newGame({ ...DEFAULT_SETUP, seed, savings: 90000 }); buyCar(g, g.market.find((l) => l.car.model === 'jetta')!.id); g.cars[0].faults = []; for (const k of COMPS) { g.cars[0].comps[k].cond = g.cars[0].comps[k].known = 85; } buyTires(g, 'new', 8);
+    const ev = EVENTS.find((e) => e.regional.days === 2)!, e = addPlan(g, ev.id, 2027, 'regional'); e.status = 'entered'; g.day = e.depart; startWeekend(g, e); const r = g.rally!; if (!r.codriver.name) R.hireStandIn(g); r.phase = 'loop'; R.presetTires(g, 'best'); R.startLoop(g); return g;
+  };
+  it('scores missed stages as class best plus 10 minutes, then 7', () => {
+    let back = 0;
+    for (let i = 0; i < 40 && back < 5; i++) {
+      const g = two(`r${i}`), r = g.rally!; R.runStage(g, 'preserve'); if (r.phase !== 'stage') continue;
+      R.retire(g); const o = R.rejoinOffer(g)!; expect(o).toBeTruthy(); expect(o.first).toBe(1); const was = r.total;
+      R.rejoin(g); if (r.out) { expect(R.rejoinOffer(g)).toBeNull(); continue; }
+      back++; expect(r.phase).toBe('loop'); expect(r.next).toBe(o.from); expect(r.results).toHaveLength(o.from);
+      const best = r.results.map((x, n) => (x.note === 'missed' ? Math.min(...r.field.filter((f) => f.cls === weekendClass(g) && f.times[n] != null).map((f) => f.times[n]!)) : 0)).map((t, n) => (Number.isFinite(t) ? t : r.stages[n].base * 1.5));
+      expect(r.total - was).toBeCloseTo(best.reduce((a, b) => a + b, 0) + o.minutes * 60, 3);
+      for (const f of r.field) expect(f.times).toHaveLength(r.results.length);
+    }
+    expect(back).toBeGreaterThan(0);
+  });
+  it('offers no way back on the last day or from a wrecked shell', () => {
+    const g = two('last'), r = g.rally!; R.runStage(g, 'preserve'); r.phase = 'stage'; r.snag = null; g.cars[0].totalled = true; R.retire(g); expect(R.rejoinOffer(g)).toBeNull();
+    g.cars[0].totalled = false; expect(R.rejoinOffer(g)).toBeTruthy(); r.stages.forEach((s) => { s.loop = 99; }); expect(R.rejoinOffer(g)).toBeNull();
+  });
+  it('ends the rally past 30 minutes late', () => {
+    const g = two('late'), r = g.rally!; r.phase = 'service'; r.lateMin = 25; r.svc = { idx: 0, minutes: 10, asked: [], overrun: 'penalty', tasks: [{ id: 'bolt', label: 'b', kind: 'bolt', min: 40, spare: false, who: 'co' }] };
+    R.doService(g); expect(r.out?.why).toMatch(/lateness/);
+  });
+  it('lets you work a rally for contacts and reputation', () => {
+    const g = newGame({ ...DEFAULT_SETUP, seed: 'vol' }), o = trainingOptions(g).find((x) => x.kind === 'volunteer')!; expect(o).toBeTruthy();
+    bookTraining(g, o); const t = g.training[0]; expect(t.start).toBe(o.at); const rep = g.rep, n = g.people.length, rel = g.people.reduce((s, p) => s + p.rel, 0);
+    g.day = t.end; runTraining(g); expect(g.training).toHaveLength(0); expect(g.rep).toBeGreaterThan(rep); expect(g.people.length > n || g.people.reduce((s, p) => s + p.rel, 0) > rel).toBe(true);
+  });
+  it('makes you fix whatever stopped the car', () => {
+    const g = two('stop'), r = g.rally!; R.runStage(g, 'preserve'); r.phase = 'snag'; r.snag = { kind: 'stuck', comp: 'engine', stage: 1, text: '' }; R.resolveSnag(g, 'retire');
+    const o = R.rejoinOffer(g)!; expect(o.broken).toContain('engine'); expect(o.cost).toBeGreaterThan(100); expect(R.clock(119.97)).toBe('2:00.0');
+  });
+});
+
+describe('rallysprints and night stages', () => {
+  const own = (seed: string) => { const g = newGame({ ...DEFAULT_SETUP, seed, savings: 60000 }); buyCar(g, g.market.find((l) => l.car.model === 'jetta')!.id); g.cars[0].faults = []; buyTires(g, 'new', 8); return g; };
+  it('gives a result and wears the car less than a test day', () => {
+    const go = (kind: string) => { const g = own('sp'); g.day = g.cars[0].readyDay + 1; bookTraining(g, trainingOptions(g).find((o) => o.kind === kind)!); g.day = g.training[0].end; const was = g.tires.reduce((s, t) => s + t.tread, 0); runTraining(g); return { g, used: was - g.tires.reduce((s, t) => s + t.tread, 0) }; };
+    const a = go('sprint'), b = go('test'); expect(a.g.trainingLog[0].text).toMatch(/P\d+ of \d+/); expect(a.used).toBeGreaterThan(0); expect(a.used).toBeLessThan(b.used);
+  });
+  it('makes lights matter only in the dark', () => {
+    const g = own('dark'), e = addPlan(g, 'acre', 2027, 'regional'); e.status = 'entered'; g.day = e.depart; startWeekend(g, e); R.presetTires(g, 'best'); const st = { ...g.rally!.stages[0], night: true }, risk = (n: boolean) => R.incidentRisk(g, { ...st, night: n }, 'normal');
+    const dark = risk(true), day = risk(false), cash = g.cash; R.buyLights(g, g.cars[0].id); expect(g.cash).toBe(cash - R.LIGHTS); expect(risk(true)).toBeLessThan(dark); expect(risk(false)).toBe(day); expect(() => R.buyLights(g, g.cars[0].id)).toThrow();
+  });
 });

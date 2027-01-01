@@ -7,13 +7,13 @@ import { jobHours } from '../sim/workshop';
 import { act, useGame } from './store';
 import { Bar, Empty, num, Panel, Seg } from './bits';
 
-export function WorkList() {
+export function WorkList({ fold }: { fold?: boolean }) {
   const g = useGame(), c = car(g);
   const week = Array.from({ length: 7 }, (_, i) => freeHours(g, g.day + 1 + i)).reduce((a, b) => a + b, 0);
   const has = (k: string) => g.tasks.some((t) => t.kind === k);
   const move = (i: number, d: number) => act((s) => { const [t] = s.tasks.splice(i, 1); s.tasks.splice(i + d, 0, t); });
   return (
-    <Panel title="Work list" side={<small>About {num(week)} hours free in the next week</small>}>
+    <Panel title="Work list" fold={fold ? 'work' : undefined} hint={g.tasks.length ? `${g.tasks.length} job${g.tasks.length === 1 ? '' : 's'}` : 'Nothing queued'} side={<small>About {num(week)} hours free in the next week</small>}>
       <div><small>Evenings and weekends given to rally</small><br /><Seg label="Weekly effort" value={g.effort} options={(Object.keys(EFFORT) as (keyof typeof EFFORT)[]).map((id) => ({ id, label: EFFORT[id].name, title: EFFORT[id].note }))} onChange={(v) => act((s) => { s.effort = v; })} /><br /><small>{EFFORT[g.effort].note}.</small></div>
       {g.tasks.length + g.shop.length ? (
         <ul className="list">

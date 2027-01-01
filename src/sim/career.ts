@@ -1,11 +1,12 @@
 import { MEDIA_COVERS } from './media';
 import { BIZ } from '../data/names';
-import { SCHOOLS } from '../data/events';
+import { EVENTS, SCHOOLS } from '../data/events';
 import { K } from '../data/constants';
 import { cityOf, road } from '../data/geo';
 import { boss, car as getCar, costIndex, country, mail, pay, post, refuse, uid } from './core';
-import { isWeekend, isWorkday, yearOf } from './dates';
+import { eventDates, isWeekend, isWorkday, yearOf } from './dates';
 import { bestTires, model, reveal } from './vehicles';
+import { meetPeople } from './people';
 import { lockUp } from './work';
 import { chance, clamp, int, pick, range } from './rng';
 import type { GameState, Skill, Sponsor, Training } from './types';
@@ -78,13 +79,14 @@ export function checkDeals(g: GameState) {
 }
 
 /* ---------- Training ---------- */
-export interface TrainOption { kind: Training['kind']; school?: string; name: string; where: string; cost: number; pto: number; lead: number; days: number; hours: number; gains: Partial<Record<Skill, number>>; detail: string; block?: string }
+export interface TrainOption { kind: Training['kind']; school?: string; name: string; where: string; cost: number; pto: number; lead: number; days: number; hours: number; gains: Partial<Record<Skill, number>>; detail: string; block?: string; at?: number }
 export function trainingOptions(g: GameState): TrainOption[] {
   const ci = costIndex(g), c = getCar(g);
   const out: TrainOption[] = [
     { kind: 'rallycross', name: 'Local rallycross', where: `Fairgrounds near ${cityOf(g.home).name}`, cost: 85, pto: 0, lead: 0, days: 1, hours: 9, gains: { control: 1.7, consistency: 0.7 }, detail: 'Run your daily driver through cones in a field. The next free Sunday.' },
     { kind: 'test', name: 'Organized test day', where: 'Shared private road, 2 hours away', cost: Math.round(470 * ci), pto: 0, lead: 0, days: 1, hours: 12, gains: { gravel: 2.6, control: 1.6, consistency: 1.2, notes: 0.9 }, detail: 'About 35 miles in the rally car. Costs tread and wear, and shows you what is about to break.', block: !c ? 'Needs a car' : c.hold || c.totalled ? 'The car is not fit to run' : bestTires(g, 'gravel', 4).length < 4 ? 'Needs four usable gravel tires' : undefined },
   ];
+  out.push({ kind: 'sprint', name: 'Rallysprint', where: 'Gravel pit, about 2 hours away', cost: Math.round(265 * ci), pto: 0, lead: 0, days: 1, hours: 12, gains: { gravel: 1.7, control: 1.2, notes: 0.7, consistency: 0.6 }, detail: 'Six timed runs of one short stage in your own car, with a class result at the end. The usual step before a first full rally.', block: out.find((o) => o.kind === 'test')!.block });
   for (const s of SCHOOLS) {
     const r = road(g.home, s.id), fly = r.miles > 500;
     const travel = fly ? Math.round(330 + r.miles * 0.06) + 160 : Math.round((r.miles * 2 / 27) * K.fuel[country(g)]);
@@ -96,17 +98,32 @@ export function trainingOptions(g: GameState): TrainOption[] {
       gains: { control: 11 * f, gravel: 8.5 * f, consistency: 6 * f, notes: 4 * f, sympathy: 5 * f, snow: 2.5 * f }, detail: `${s.days}-day course, ${fly ? 'flight' : 'drive'}, hotel and tax included. Prices are modelled on real schools.`,
     });
   }
+  const vol = nextVolunteer(g); if (vol) out.splice(1, 0, vol);
   return out;
+}
+/** The nearest rally in the next few months that you could work instead of driving. */
+function nextVolunteer(g: GameState): TrainOption | null {
+  let best: { o: TrainOption; score: number } | null = null;
+  for (const ev of EVENTS) for (const y of [yearOf(g.day), yearOf(g.day) + 1]) {
+    const { start, end } = eventDates(ev, y); if (start < g.day + 5 || start > g.day + 120) continue;
+    const r = road(g.home, ev.id); if (r.miles > 420 || busy(g, start, end)) continue;
+    let pto = 0; for (let d = start; d <= end; d++) if (isWorkday(d, country(g))) pto++;
+    const score = r.miles + (start - g.day) * 2; if (best && best.score <= score) continue;
+    const far = r.miles > 90, cost = Math.round((r.miles * 2 / 27) * K.fuel[country(g)] + 25 + (far ? 55 : 0));
+    best = { score, o: { kind: 'volunteer', school: `${ev.id}:${y}`, name: `Volunteer at ${ev.name}`, where: `${ev.town}, ${ev.state}, ${r.miles} miles away`, cost, pto, lead: 0, days: end - start + 1, hours: 0, at: start, gains: { notes: 1.1, sympathy: 0.6 }, detail: 'A radio, a vest and a folding chair at a stage control. You see how every team does it, and people remember who showed up.' } };
+  }
+  return best?.o ?? null;
 }
 const busy = (g: GameState, a: number, b: number) =>
   g.entries.some((e) => (e.status === 'entered' || e.status === 'planned') && e.depart <= b && e.back >= a) || g.training.some((t) => t.start - t.lead <= b && t.end >= a);
 export function trainingSlot(g: GameState, o: TrainOption): number {
-  for (let d = g.day + (o.kind === 'school' ? 21 : o.kind === 'test' ? 7 : 2); d < g.day + 150; d++) {
+  if (o.at !== undefined) return o.at;
+  for (let d = g.day + (o.kind === 'school' ? 21 : o.kind === 'test' || o.kind === 'sprint' ? 7 : 2); d < g.day + 150; d++) {
     if (o.kind === 'school') {
       let ok = !busy(g, d - o.lead, d + o.days - 1);
       for (let i = -o.lead; i < o.days; i++) ok &&= isWorkday(d + i, country(g));
       if (ok) return d;
-    } else if (isWeekend(d) && isWeekend(d - 1) && !busy(g, d, d) && (o.kind !== 'rallycross' || Math.floor(d / 7) % 2 === 0)) return d;
+    } else if (isWeekend(d) && isWeekend(d - 1) && !busy(g, d, d) && (o.kind !== 'rallycross' || Math.floor(d / 7) % 2 === 0) && (o.kind !== 'sprint' || Math.floor(d / 7) % 6 === 3)) return d;
   }
   return -1;
 }
@@ -128,25 +145,39 @@ export function cancelTraining(g: GameState, id: string) {
 }
 export function runTraining(g: GameState) {
   for (const t of g.training.filter((x) => x.end <= g.day)) {
+    if (t.kind === 'volunteer') {
+      const ev = EVENTS.find((e) => e.id === t.school!.split(':')[0])!;
+      g.training = g.training.filter((x) => x !== t); g.pto -= t.ptoDays; g.fatigue = clamp(g.fatigue + 6);
+      gain(g, 'notes', 1.1); gain(g, 'sympathy', 0.6); const rep = 2.2 * (1 - g.rep / 100); g.rep = clamp(g.rep + rep);
+      const met = meetPeople(g) ?? meetPeople(g), pal = met ? null : pick(g, g.people); if (pal) pal.rel = clamp(pal.rel + 8);
+      g.trainingLog.unshift({ day: g.day, text: `Volunteered at ${ev.name}: reputation +${rep.toFixed(1)}` });
+      mail(g, ev.name, 'Thank you for working the rally', `${pick(g, ['You held a stop board in the dust for nine hours and waved at sixty cars.', 'You worked a finish control, and learned which crews say thank you.', 'You logged car numbers on the radio until sweep came through.'])} ${met ? `You shared a tailgate lunch with ${met.name}, a ${met.job.toLowerCase()} who ${met.role === 'crew' ? 'would like to crew for somebody' : 'is looking for a seat to co-drive in'}.` : `You ran into ${pal!.name} and caught up.`}`, 'good');
+      continue;
+    }
     const o = trainingOptions(g).find((x) => x.kind === t.kind && x.school === t.school)!;
     g.training = g.training.filter((x) => x !== t);
     const c = getCar(g);
-    if (t.kind === 'test') {
+    const hard = t.kind === 'sprint' ? 0.45 : 1; let placed = '';
+    if (t.kind === 'test' || t.kind === 'sprint') {
       const tires = bestTires(g, 'gravel', 4);
       if (!c || c.hold || c.totalled || c.shopUntil > g.day || tires.length < 4) {
-        post(g, 'Training', t.cost * 0.5, 'Test day, half refund for no car');
-        mail(g, 'Test day organizer', 'Sorry you could not make it', 'You had no running car or tires on the day. We refunded half.', 'bad');
+        post(g, 'Training', t.cost * 0.5, `${o.name}, half refund for no car`);
+        mail(g, `${o.name} organizer`, 'Sorry you could not make it', 'You had no running car or tires on the day. We refunded half.', 'bad');
         continue;
       }
-      for (const k of Object.keys(c.comps) as (keyof typeof c.comps)[]) c.comps[k].cond = clamp(c.comps[k].cond - range(g, 1.5, 4.5) * model(c).frail, 5);
-      for (const x of tires) x.tread = Math.max(0, x.tread - Math.round(range(g, 12, 18) * model(c).tireWear));
-      reveal(g, c, 6);
-      c.stageMiles += 35;
+      for (const k of Object.keys(c.comps) as (keyof typeof c.comps)[]) c.comps[k].cond = clamp(c.comps[k].cond - range(g, 1.5, 4.5) * hard * model(c).frail, 5);
+      for (const x of tires) x.tread = Math.max(0, x.tread - Math.round(range(g, 12, 18) * hard * model(c).tireWear));
+      reveal(g, c, 6 * hard);
+      c.stageMiles += t.kind === 'sprint' ? 12 : 35;
+      if (t.kind === 'sprint') { // Local novices, so a decent driver in a slow car can still do well.
+        const of = int(g, 9, 21), mine = effSkill(g.skills, 'gravel') + range(g, -9, 9), pos = 1 + Array.from({ length: of - 1 }, () => range(g, 12, 62)).filter((x) => x > mine).length;
+        placed = `P${pos} of ${of}`; if (pos <= 3) g.rep = clamp(g.rep + 1.2 * (1 - g.rep / 100));
+      }
     }
     if (t.kind === 'school') { if (boss(g)) lockUp(g, o.pto, `Shop closed for ${o.name}`); else g.pto = g.pto - t.ptoDays; }
     const got = (Object.entries(o.gains) as [Skill, number][]).map(([s, v]) => `${SKILL_NAME[s]} +${gain(g, s, v * range(g, 0.8, 1.2)).toFixed(1)}`);
-    g.trainingLog.unshift({ day: g.day, text: `${o.name}: ${got.join(', ')}` });
-    mail(g, o.name, t.kind === 'school' ? 'Certificate attached' : 'Good day out', got.join(', ') + (t.kind === 'test' ? '. The test also told you more about the car.' : '.'), 'good');
+    g.trainingLog.unshift({ day: g.day, text: `${o.name}: ${placed ? `${placed}. ` : ''}${got.join(', ')}` });
+    mail(g, o.name, t.kind === 'school' ? 'Certificate attached' : placed ? `You finished ${placed}` : 'Good day out', got.join(', ') + (t.kind === 'test' || placed ? '. The day also told you more about the car.' : '.'), 'good');
     g.fatigue = clamp(g.fatigue + (t.kind === 'school' ? 10 : 5));
     if (t.kind === 'school') g.milestones.school ??= g.day;
   }

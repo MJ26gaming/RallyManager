@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.6**: a choice of where you work on the car (from an apartment lot to a rented unit), tools worth buying, friends who help on Saturdays, a record book, and a layout that works on phones. v0.5 added five tire makers with their own contingency small print, snow tire auctions, technical inspections (and cheating them), and media packages. v0.4 added tow rigs and someone who lends you a truck until they get tired of it. v0.3 added job changes and opening your own fabrication shop. v0.2 added championships, rivals with ongoing careers, four handcrafted starts and twelve cars. It runs entirely in the browser, with no server, account or API key.
+This is **v0.7**: rally weekends that can run themselves until something needs you, service jobs sorted by need, the 2027 rulebook (a Limited 4WD class, novice restrictors, coming back the next day, a lateness limit, stopped stages, the 2028 roll cage rule), volunteering at rallies, rallysprints, light pods for night stages, and much less scrolling on phones. v0.6 added a choice of where you work on the car (from an apartment lot to a rented unit), tools worth buying, friends who help on Saturdays, a record book, and a layout that works on phones. v0.5 added five tire makers with their own contingency small print, snow tire auctions, technical inspections (and cheating them), and media packages. v0.4 added tow rigs and someone who lends you a truck until they get tired of it. v0.3 added job changes and opening your own fabrication shop. v0.2 added championships, rivals with ongoing careers, four handcrafted starts and twelve cars. It runs entirely in the browser, with no server, account or API key.
 
 ## Run it
 
@@ -52,7 +52,7 @@ The rallies, rally schools and series are fictional. Their dates, routes, fees a
 
 What people drive comes from real 2026 results: 707 starts at 15 American rally weekends, published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals are kept (`src/data/entries.ts`). Driving a common car pays off: other teams at the event can sell you parts at service, and used parts turn up sooner at home.
 
-Estimated or invented: workshop rents, tool prices and work speeds, inspection faults and how often they turn up, cheating penalties, media prices, how tires differ on the road, car and tow rig prices, wear and failure rates, pace, stage names and individual stage lengths, competitors, sponsors, crew, and any event field marked `*`. Road distances were precomputed with OSRM from OpenStreetMap data. Map shapes come from Natural Earth.
+Estimated or invented: workshop rents, tool prices and work speeds, how often stages are cancelled, the odds of an overnight repair, what volunteering and rallysprints gain you, light pod prices and effects, inspection faults and how often they turn up, cheating penalties, media prices, how tires differ on the road, car and tow rig prices, wear and failure rates, pace, stage names and individual stage lengths, competitors, sponsors, crew, and any event field marked `*`. Road distances were precomputed with OSRM from OpenStreetMap data. Map shapes come from Natural Earth.
 
 The three series are fictional too. Their points follow real published rules where I found them, linked in `docs/SOURCES.md`. Power stage points and the minimum spread of regions are left out, and estimated tables are marked with `*`.
 

@@ -2,7 +2,7 @@ import { CLASS_NAME, type ClassKey } from '../data/cars';
 import { K } from '../data/constants';
 import { FAULT, FAULTS, type Fault, type FaultId } from '../data/faults';
 import { atHome, car as getCar, mail, pay, post, refuse, uid } from './core';
-import { yearOf } from './dates';
+import { dayFrom, yearOf } from './dates';
 import { eventOf } from './plan';
 import { chance, clamp, type HasRng } from './rng';
 import { nationalWeekend } from './tires';
@@ -14,6 +14,8 @@ import type { Car, Entry, GameState, Rally } from './types';
 export const faultsOf = (c: Car) => c.faults ?? [];
 export const has = (c: Car, id: FaultId) => faultsOf(c).some((f) => f.id === id);
 export const clean = (c: Car, id: FaultId) => { c.faults = faultsOf(c).filter((f) => f.id !== id); };
+/** Some rules have a start date. */
+export const inForce = (id: FaultId, day: number) => day >= (FAULT[id].from ?? 0);
 const applies = (f: Fault, cls: ClassKey) => !f.cls || f.cls.includes(cls);
 /** Parts on the car that break the rules of the class it runs in. */
 export const illegal = (c: Car, cls: ClassKey = model(c).cls) => faultsOf(c).filter((f) => FAULT[f.id].kind === 'class' && applies(FAULT[f.id], cls));
@@ -22,7 +24,7 @@ export const certified = (c: Car, year: number) => c.cert === year;
 /** What a used car hides, by how well it was looked after. */
 export function usedFaults(g: HasRng, c: Car, level: number): NonNullable<Car['faults']> {
   const k = level > 74 ? 0.5 : level > 60 ? 1 : 1.45;
-  return FAULTS.filter((f) => applies(f, model(c).cls)).map((f) => ({ f, hit: chance(g, f.odds * k) })).filter((x) => x.hit).map(({ f }) => ({ id: f.id, known: false }));
+  return FAULTS.filter((f) => applies(f, model(c).cls) && !(f.id === 'brace' && c.year >= 2011)).map((f) => ({ f, hit: chance(g, f.odds * k) })).filter((x) => x.hit).map(({ f }) => ({ id: f.id, known: false }));
 }
 /** Look a car over closely. Illegal parts are harder to notice than old belts. */
 export function expose(g: GameState, c: Car) { for (const f of faultsOf(c)) if (chance(g, FAULT[f.id].kind === 'class' ? 0.75 : 0.95)) f.known = true; }
@@ -37,7 +39,7 @@ export function certify(g: GameState, id: string) {
   if (certified(c, y)) refuse(`Already signed off for ${y}.`);
   if (fee) pay(g, 'Safety & license', fee, `Annual inspection, ${model(c).short}`, { car: c.id });
   c.certPaid = y; expose(g, c);
-  const bad = faultsOf(c).filter((f) => f.known);
+  const bad = faultsOf(c).filter((f) => f.known && inForce(f.id, g.day));
   if (bad.length) { mail(g, 'Technical inspector', 'Not this time', `Before I sign: ${bad.map((f) => FAULT[f.id].name.toLowerCase()).join('; ')}. Bring it back when that is done. No charge for the second look.`, 'bad'); return false; }
   c.cert = y; c.history.push({ day: g.day, text: `Passed the ${y} annual inspection.` });
   mail(g, 'Technical inspector', `Signed off for ${y}`, 'Logbook stamped. Rally inspectors will mostly wave you through, at least the friendly ones.', 'good');
@@ -49,7 +51,7 @@ export function orderFix(g: GameState, id: string, fault: FaultId, fit = false) 
   if (g.tasks.some((t) => t.car === id && t.ref?.endsWith(`:${fault}`))) refuse('That is already on the list.');
   if (fit === has(c, fault)) refuse(fit ? 'It already has that.' : 'That is already sorted.');
   if (fit && (f.kind !== 'class' || !applies(f, model(c).cls))) refuse('That would not help in your class.');
-  const out = fault === 'cage' && !canWeld(g);
+  const out = f.weld && !canWeld(g);
   pay(g, 'Repairs', fit ? f.fit! : f.cost + (out ? 380 : 0), `${fit ? 'Parts nobody needs to know about' : `To fix: ${f.name.toLowerCase()}`}, ${model(c).short}`, { car: id });
   g.tasks.push({ id: uid(g, 'task'), kind: 'comply', title: fit ? `Quiet work on the ${model(c).short}` : `${f.name}, ${model(c).short}`, hours: out ? 2 : jobHours(g, f.hours), done: 0, ready: g.day + (out ? 9 : 0), car: id, ref });
 }
@@ -73,6 +75,7 @@ export function scrutineer(g: GameState, e: Entry, c: Car): { must: FaultId[]; n
     if (f.kind === 'class' && !applies(f, model(c).cls)) continue;
     if (!x.due && !chance(g, clamp(f.seen * (full ? 0.55 + 0.5 * s : 0.15 + 0.45 * s), 0, 0.98))) continue;
     x.known = true;
+    if (!inForce(x.id, e.start)) continue;
     if (x.due || f.must || f.kind === 'class' || chance(g, s * 0.9)) must.push(x.id); else { x.due = true; noted.push(x.id); }
   }
   return { must, noted };
@@ -106,7 +109,7 @@ export function plead(g: GameState) {
   log(r, 'You talked them round. It goes in the logbook, and it has to be fixed before your next rally.', 'good');
   return true;
 }
-export const openUp: Partial<Record<ClassKey, ClassKey>> = { L2WD: 'O2WD', NA4WD: 'O4WD' };
+export const openUp: Partial<Record<ClassKey, ClassKey>> = { L2WD: 'O2WD', NA4WD: 'O4WD', L4WD: 'O4WD' };
 /** Run the weekend in the open class, where the extra parts are legal. */
 export function moveUp(g: GameState) {
   const { r, c } = now(g), to = openUp[weekendClass(g)] ?? refuse('There is no class above this one.');
@@ -125,8 +128,8 @@ export function teardown(g: GameState, e: Entry, c: Car, pos: number): string | 
   let more = '';
   if (meant) {
     const n = (g.strikes = (g.strikes ?? 0) + 1);
-    if (s > 0.65) { const fine = s > 0.9 ? 500 * n : 200 * n; post(g, 'Safety & license', -fine, 'Fine from the stewards', { entry: e.id }); more += ` The stewards fined you $${fine}.`; }
-    if (s > 0.9 || n > 2) { g.ban = g.day + (n > 1 ? 365 : 180); more += ` No national entries for ${n > 1 ? 'a year' : 'six months'}.`; }
+    if (s > 0.65) { const fine = Math.round(e.fee * (s > 0.9 ? 1 : 0.4)); post(g, 'Safety & license', -fine, 'Fine from the stewards', { entry: e.id }); more += ` The stewards fined you $${fine}.`; }
+    if (n > 1 && eventOf(e).series === 'ARA') { const y = yearOf(g.day); g.suspended = dayFrom(n > 2 ? y + 2 : y, 11, 31); more += n > 2 ? ' Your SRU license is revoked. They will hear an appeal in two years.' : ' Your SRU license is suspended for the rest of the season.'; }
   } else more = ' You told them it came with the car. They wrote that down, and believed about half of it.';
   mail(g, 'Stewards', 'Excluded from the results', `Post-event inspection found this: ${name}. Your result is removed.${more}${s < 0.65 ? ' At an event this size, people mostly just stopped saying hello.' : ''}`, 'bad');
   return `Excluded after the finish, ${name}`;

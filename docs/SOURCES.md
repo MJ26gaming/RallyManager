@@ -50,7 +50,7 @@ The rallies and schools in the game are fictional. Their dates, routes, fees and
 
 ## Entry lists
 
-Class and car shares in `src/data/entries.ts`, and field sizes for 16 rallies, were counted from the 2026 results published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals were kept, no names.
+Class and car shares in `src/data/entries.ts`, and field sizes for 16 rallies, were counted from the 2026 results. Of 709 starts, 157 were Limited 4WD, 62 Open 4WD and 61 RC2. The game runs the RC2 cars in Open 4WD. Source: the results published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals were kept, no names.
 
 ## Tires
 
@@ -65,4 +65,30 @@ Contingency rules follow the 2026 programs linked from the [ARA contingency page
 | Generic mud terrain | No brand | Estimated | None |
 | Kitano W34 | Yokohama Advan A034 | No current price found. The auction range is invented | None |
 
-Inspection faults, strictness, penalties and media packages are estimates, not taken from a rule book.
+How often cars have each fault, what a fix costs, how hard inspectors look and media packages are estimates.
+
+## Rules and everyday details
+
+| In the game | Source |
+|---|---|
+| Ten seconds a minute for late check-in, and out after 30 minutes late on a leg | ARA Rally Competition Rules (RCR), 2027 edition, 5.5, 6.2 and 6.7.3 |
+| Returning on the next leg: class best on each missed stage, plus 10 minutes for the first and 7 for each one after | RCR 6.3 and 6.3.1 |
+| A stopped stage gives waiting cars the slowest time set, leaving out an abnormal one | RCR 5.14.1 and 5.14.3. If fewer than two cars started ahead of you, the game leaves the stage out for everyone |
+| Stages of 15 miles at most | RCR 1.3.4 |
+| $200 for speeding in recce | RCR 1.2.1.h |
+| Restricted drivers: fewer than four finishes of 30 stage miles or more | RCR 2.4.2 |
+| 30 mm restrictor for restricted drivers in turbo cars over 1.6 litres, except Limited 2WD | ARA Rally Technical Rules (RTR), 2027 edition, 3.7. The 2.2% pace loss and $165 price are estimates |
+| First-timers may enter nationals | RCR 2.4.1.a |
+| Limited and Open 4WD, and what Limited cars may change: cams and limited-slip diffs are free, ported heads and wider control arms are not | RTR 4.4, 4.6 and Table A |
+| Cages without windshield braces banned from January 1, 2028 | RTR 2.2.2.c.5 |
+| Three triangles and a spill kit | RTR 2.3.7 and 2.3.11 |
+| New harnesses after a severe crash | RTR 2.3.4.f |
+| Cheating: exclusion, then suspension for the season, then a revoked license | RCR 6.5.1. The rules revoke it for good; the game allows an appeal after two years. Fines stop at the entry fee, RCR 6.8 |
+| A tarp under the car at service | [Ridge Rally service packet, 2025](https://app-cdn.sportity.com/8fbb7d84-75db-4d41-93c3-7bf5567756f0/17e429be-d056-4394-b998-f001ab71be72_2025%20Ridge%20Rally%20Service%20Packet%203.0.pdf) |
+| Parking near similar cars to share parts, and checking the notice board early | [NASA Rally Sport](https://nasarallysport.com/main/node/673) |
+| Volunteering as the way in, and how a stage is run | [Team O'Neil's guide](https://teamoneil.com/wp-content/uploads/TON_Guide-to-Rally_eBook-v2.1.pdf), [DirtFish](https://dirtfish.com/rally/what-rally-volunteering-is-like-first-timer/) |
+| Rallysprints as a step before a full rally | [The Drive](https://www.thedrive.com/article/12791/5-things-budget-racing-legend-bill-caswell-taught-me-at-my-first-stage-rally) |
+| Checking the light bar before night stages | [Frog Racing](https://sites.google.com/site/lefrogracing/tech/rally-service-crew) |
+| Hot brakes, failed scrutineering and finishing just ahead of sweep on a first rally | [DirtFish](https://dirtfish.com/?p=32099) |
+
+The lateness count is simplified: it covers service, and roadside repairs beyond ten minutes.
