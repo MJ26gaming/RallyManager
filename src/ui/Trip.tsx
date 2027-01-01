@@ -15,7 +15,8 @@ import { EVENTS, type RallyEvent } from '../data/events';
 import { K, LODGING, TRANSPORT, type Lodging, type Transport } from '../data/constants';
 import { car, country } from '../sim/core';
 import { fmtDay, fmtSpan, isWorkday, yearOf } from '../sim/dates';
-import { askPto, borrowsLeft, changeTrip, counted, deadlines, entryFee, estimate, eventOf, live, finishes, needsRestrictor, ptoBy, ptoHeld, ptoOdds, refundNow, register, restricted, route, setLevel, setupCost, withdraw } from '../sim/plan';
+import { askPto, borrowsLeft, changeTrip, counted, deadlines, entryFee, estimate, eventOf, live, type TripPatch, whatIf, finishes, needsRestrictor, ptoBy, ptoHeld, ptoOdds, refundNow, register, restricted, route, setLevel, setupCost, withdraw } from '../sim/plan';
+import { afterTrip } from '../sim/forecast';
 import { personOf } from '../sim/people';
 import { model } from '../sim/vehicles';
 import type { Entry, GameState } from '../sim/types';
@@ -46,6 +47,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
   const mate = haulMate(g, e, ev), pal = host(g, ev);
   const canPromo = nationalWeekend(g, e) && g.promoYear !== yearOf(e.start);
   const have = ptoBy(g, e.depart) - ptoHeld(g, e.id), short = x.ptoDays - have;
+  const after = afterTrip(g, e, x), diff = (p: TripPatch) => { const d = whatIf(g, e, p, x), m = Math.round(d.cost); return `${Math.abs(m) < 5 ? '' : m < 0 ? `, saves ${money(-m)}` : `, ${money(m)} more`}${d.pto && !laid(g) ? `, ${num(Math.abs(d.pto), d.pto % 1 ? 1 : 0)} ${d.pto > 0 ? 'more' : 'fewer'} off` : ''}`; };
   const departs = Array.from({ length: 7 }, (_, i) => e.start - 1 - i).filter((d) => d >= g.day).reverse();
   return (
     <div className="stack">
@@ -54,17 +56,17 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
       <div className="fields">
         <label className="f">Leave
           <select value={`${e.depart}${e.afterWork ? 'w' : ''}`} onChange={(v) => ch({ depart: parseInt(v.target.value), afterWork: v.target.value.endsWith('w') })}>
-            {departs.flatMap((d) => [<option key={d} value={d}>{fmtDay(d)}, morning</option>, ...(isWorkday(d, home) ? [<option key={`${d}w`} value={`${d}w`}>{fmtDay(d)}, after work</option>] : [])])}
+            {departs.flatMap((d) => [<option key={d} value={d}>{fmtDay(d)}, morning{diff({ depart: d, afterWork: false })}</option>, ...(isWorkday(d, home) ? [<option key={`${d}w`} value={`${d}w`}>{fmtDay(d)}, after work{diff({ depart: d, afterWork: true })}</option>] : [])])}
           </select>
         </label>
         <label className="f">Home by
-          <select value={e.back} onChange={(v) => ch({ back: Number(v.target.value) })}>{Array.from({ length: 6 }, (_, i) => e.end + i).map((d) => <option key={d} value={d}>{fmtDay(d)}{d === e.end ? ', drive after the finish' : ''}</option>)}</select>
+          <select value={e.back} onChange={(v) => ch({ back: Number(v.target.value) })}>{Array.from({ length: 6 }, (_, i) => e.end + i).map((d) => <option key={d} value={d}>{fmtDay(d)}{d === e.end ? ', drive after the finish' : ''}{d === e.back ? '' : diff({ back: d })}</option>)}</select>
         </label>
         <label className="f">Transport
-          <select value={e.transport} onChange={(v) => ch({ transport: v.target.value as Transport })}>{(Object.keys(TRANSPORT) as Transport[]).map((t) => { const no = t === e.transport ? undefined : transportBlock(g, e, ev, t); return (t === 'car') !== !!e.rental ? null : <option key={t} value={t} title={no} disabled={!!no || (t === 'borrowed' && e.transport !== 'borrowed' && borrowsLeft(g, e.id) <= 0)}>{t === 'borrowed' ? `Borrow from your ${lender(g).who}` : t === 'shared' && mate ? `Share a trailer with ${mate.name}` : TRANSPORT[t].name}</option>; })}</select>
+          <select value={e.transport} onChange={(v) => ch({ transport: v.target.value as Transport })}>{(Object.keys(TRANSPORT) as Transport[]).map((t) => { const no = t === e.transport ? undefined : transportBlock(g, e, ev, t); return (t === 'car') !== !!e.rental ? null : <option key={t} value={t} title={no} disabled={!!no || (t === 'borrowed' && e.transport !== 'borrowed' && borrowsLeft(g, e.id) <= 0)}>{t === 'borrowed' ? `Borrow from your ${lender(g).who}` : t === 'shared' && mate ? `Share a trailer with ${mate.name}` : TRANSPORT[t].name}{no || t === e.transport ? '' : diff({ transport: t })}</option>; })}</select>
         </label>
         <label className="f">Lodging
-          <select value={e.lodging} onChange={(v) => ch({ lodging: v.target.value as Lodging })}>{(Object.keys(LODGING) as Lodging[]).map((t) => <option key={t} value={t} title={t === e.lodging ? undefined : lodgingBlock(g, e, ev, t)} disabled={t !== e.lodging && !!lodgingBlock(g, e, ev, t)}>{t === 'truck' && hasBunk(g, e) ? 'Bunk in your rig' : t === 'friends' && pal ? `Stay with ${pal.name}` : LODGING[t].name}</option>)}</select>
+          <select value={e.lodging} onChange={(v) => ch({ lodging: v.target.value as Lodging })}>{(Object.keys(LODGING) as Lodging[]).map((t) => <option key={t} value={t} title={t === e.lodging ? undefined : lodgingBlock(g, e, ev, t)} disabled={t !== e.lodging && !!lodgingBlock(g, e, ev, t)}>{t === 'truck' && hasBunk(g, e) ? 'Bunk in your rig' : t === 'friends' && pal ? `Stay with ${pal.name}` : LODGING[t].name}{t === e.lodging || lodgingBlock(g, e, ev, t) ? '' : diff({ lodging: t })}</option>)}</select>
         </label>
       </div>
       <p>{num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way{carTrip(g, ev).fly && (e.transport === 'car' || e.transport === 'hauler') ? ' by air' : ''} with {c.drivers === 1 ? 'you driving all of it' : `${c.drivers} drivers`}. {c.impossible ? <b className="neg">You cannot get there in time.</b> : c.late ? <b className="neg">You will miss part of recce.</b> : c.slack < 2 ? <b className="amb">You arrive just before recce.</b> : 'You arrive rested enough for recce.'} {c.backImpossible ? <b className="neg">You cannot be home by then.</b> : c.backTight ? <b className="neg">The drive home runs through the night.</b> : ''} {TRANSPORT[e.transport].note}. {LODGING[e.lodging].note}.</p>
@@ -99,6 +101,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
         </div>
       ) : null}
       {e.status === 'entered' && e.media && <Media g={g} e={e} book={(k) => on((_, y) => bookMedia(y, k))} />}
+      {e.status !== 'active' && <dl className="tripsum"><div><dt>Whole trip</dt><dd>{money(x.total)}</dd></div><div><dt>Savings when home</dt><dd className={after.cash < 0 ? 'neg' : ''}>{money(after.cash)}</dd></div>{boss(g) || laid(g) ? null : <div><dt>Days off left</dt><dd className={after.pto < 0 ? 'neg' : ''}>{num(after.pto, 1)}</dd></div>}</dl>}
     </div>
   );
 }

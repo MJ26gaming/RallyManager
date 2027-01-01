@@ -72,6 +72,7 @@ function Live({ g }: { g: GameState }) {
   return (
     <>
       <div className="head live"><div><h1>{ev.name}</h1><p className="keep">{fmtSpan(e.start, e.end)}, {ev.town}, {ev.state}. {e.level === 'national' ? 'National' : 'Regional'} entry, {CLASS_NAME[weekendClass(g)]}, with {r.codriver.name || 'nobody in the right seat'}.</p></div>{racing ? r.phase !== 'finish' && <Retire /> : <small>Step {i + 1} of 3 before the first stage</small>}</div>
+      {racing && r.phase !== 'finish' && <Timing g={g} />}
       {r.phase !== 'finish' && <div className="row stops"><span>Stop for me:</span><Seg label="Stop for me" value={stops(g)} options={[{ id: 'stage', label: 'Every stage' }, { id: 'loop', label: 'Every loop' }, { id: 'trouble', label: 'Only for trouble' }]} onChange={(v) => act((x) => { x.stops = v; })} /><small>{{ stage: 'You start each stage yourself.', loop: 'Stages run back to back until service, or until something goes wrong.', trouble: 'Your crew also runs routine services. You are called for failures, damage and bad tires.' }[stops(g)]}</small></div>}
       <div className="rally">
         <Panel title="Route" fold="r-route" hint={`${r.results.length} of ${r.stages.length} stages`}><Ladder g={g} /></Panel>
@@ -86,6 +87,23 @@ function Live({ g }: { g: GameState }) {
         </div>
       </div>
     </>
+  );
+}
+/** The board at the top of a rally weekend: where you are, who is either side of you, and what could stop you. */
+function Timing({ g }: { g: GameState }) {
+  const r = g.rally!, st = r.stages[Math.min(r.next, r.stages.length - 1)], rows = R.standings(g, weekendClass(g)).filter((x) => x.time !== null), me = rows.findIndex((x) => x.you), started = r.results.length > 0 && me >= 0;
+  const on = r.mounted.map((id) => g.tires.find((t) => t.id === id)).filter((t) => !!t), low = on.length ? Math.round(Math.min(...on.map((t) => t.tread))) : null, left = r.stages.filter((s) => s.loop === st.loop && s.n > r.next).length;
+  const gap = (i: number) => { const x = rows[i]; return x ? <>{i < me ? '−' : '+'}{R.clock(Math.abs(rows[me].time! - x.time!))}<small>{x.name}</small></> : <>None<small>{i < me ? 'You lead' : 'Nobody behind'}</small></>; }, sick = COMPS.filter((k) => r.limp[k]), last = st.loop === r.stages[r.stages.length - 1].loop;
+  return (
+    <dl className="timing" aria-label="Timing board">
+      <div><dt>Stage</dt><dd>SS{st.n}<small>of {r.stages.length}, loop {st.loop + 1}</small></dd></div>
+      <div><dt>Class</dt><dd>{started ? `P${me + 1}` : 'Start'}<small>of {R.standings(g, weekendClass(g)).length}</small></dd></div>
+      <div><dt>Ahead</dt><dd>{started ? gap(me - 1) : '0:00.0'}</dd></div><div><dt>Behind</dt><dd>{started ? gap(me + 1) : '0:00.0'}</dd></div>
+      <div><dt>Road</dt><dd>{R.SURF_NAME[R.skyOf(r, st)]}<small>{st.surface}{st.night ? ', dark' : ''}</small></dd></div>
+      <div><dt>Tires</dt><dd className={low !== null && low < 25 ? 'hot' : ''}>{low === null ? 'None' : `${low}%`}<small>most worn</small></dd></div>
+      <div><dt>Car</dt><dd className={sick.length ? 'hot' : ''}>{sick.length ? 'Trouble' : 'Fine'}<small>{sick.length ? sick.map((k) => COMP[k].name.toLowerCase()).join(', ') : 'as far as you know'}</small></dd></div>
+      <div><dt>{last ? 'Finish' : 'Service'}</dt><dd>{r.phase === 'service' ? 'Now' : `${left} stage${left === 1 ? '' : 's'}`}<small>{r.phase === 'service' ? 'the clock is running' : 'away'}</small></dd></div>
+    </dl>
   );
 }
 function Retire() {

@@ -286,4 +286,12 @@ export function ask(g: GameState, e: Entry, id: string) {
   if (!live(e)) refuse('That trip is over.');
   invite(g, e, id);
 }
-export const nextEntry = (g: GameState) => g.entries.find((e) => (e.status === 'entered' || e.status === 'planned') && e.start >= g.day);
+/** The rally everything on screen means by "next": one you have entered, and only then one you are thinking about. */
+export const nextEntry = (g: GameState) => g.entries.find((e) => (e.status === 'entered' && e.start >= g.day) || e.status === 'active') ?? g.entries.find((e) => e.status === 'planned' && e.start >= g.day);
+export type TripPatch = Partial<Pick<Entry, 'depart' | 'back' | 'afterWork' | 'transport' | 'lodging'>>;
+/** What a change to a trip would do to its price and the days off it needs, without making it. */
+export function whatIf(g: GameState, e: Entry, patch: TripPatch, now = estimate(g, e)): { cost: number; pto: number } {
+  const next = { ...e, ...patch }; if (patch.lodging && patch.lodging !== e.lodging) next.bookedDay = e.status === 'entered' ? g.day : -1;
+  if (!isWorkday(next.depart, country(g))) next.afterWork = false;
+  const x = estimate(g, next); return { cost: x.total - now.total, pto: x.ptoDays - now.ptoDays };
+}

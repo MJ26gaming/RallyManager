@@ -11,7 +11,8 @@ import { exportGame } from './db';
 import { RivalView } from './RivalCard';
 import { Modal, money, num, tone, days } from './bits';
 import { Title } from './screens/Title';
-import { Dashboard, outstanding } from './screens/Dashboard';
+import { outstanding } from '../sim/todo';
+import { Dashboard } from './screens/Dashboard';
 import { CalendarScreen } from './screens/Calendar';
 import { MapScreen } from './screens/Map';
 import { Garage } from './screens/Garage';
@@ -21,10 +22,11 @@ import { RallyWeekend, ReportView } from './screens/Rally';
 import { Career } from './screens/Career';
 import { Standings } from './screens/Standings';
 
-const NAV: [Screen, string][] = [['dashboard', 'Dashboard'], ['calendar', 'Calendar'], ['map', 'Event map'], ['garage', 'Garage'], ['team', 'Team'], ['finances', 'Finances'], ['rally', 'Rally weekend'], ['standings', 'Standings'], ['career', 'Career']];
+const GROUPED: [string, [Screen, string][]][] = [['Overview', [['dashboard', 'Dashboard'], ['calendar', 'Calendar']]], ['Competition', [['map', 'Event map'], ['rally', 'Rally weekend'], ['standings', 'Standings']]], ['Team', [['garage', 'Garage'], ['team', 'Team']]], ['Office', [['finances', 'Finances'], ['career', 'Career']]]];
+const NAV = GROUPED.flatMap((x) => x[1]);
 
-/** What fits in the bar at the bottom of a phone. The rest is under More. */
-const MAIN: Screen[] = ['dashboard', 'calendar', 'garage', 'rally'];
+/** What fits in the bar at the bottom of a phone. The rest is under More. The rally takes over from the event map while it runs. */
+const mainFor = (live: boolean): Screen[] => ['dashboard', 'calendar', live ? 'rally' : 'map', 'garage'];
 
 export function App() {
   const ui = useUi();
@@ -38,7 +40,7 @@ export function App() {
 function Play() {
   const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [lab, setLab] = useState(false), [more, setMore] = useState(false);
   useEffect(() => { scrollTo(0, 0); }, [ui.screen]);
-  const todo = outstanding(g).length;
+  const todo = outstanding(g).length, racing = !!g.rally || !!departing(g), MAIN = mainFor(racing);
   const who = ui.rival ? g.rivals.find((r) => r.id === ui.rival) : null;
   const rep = ui.report ? g.reports.find((r) => r.id === ui.report) : null;
   const d = g.decisions[0];
@@ -48,11 +50,11 @@ function Play() {
         <div className="brand">Privateer</div>
         <div className="team">{g.team}</div>
         <nav aria-label="Main">
-          {NAV.map(([id, label]) => (
-            <button key={id} type="button" className={MAIN.includes(id) ? '' : 'extra'} aria-current={ui.screen === id ? 'page' : undefined} onClick={() => go(id)}>
-              {id === 'rally' ? <span>Rally<span className="lg"> weekend</span></span> : label}{id === 'dashboard' && todo > 0 && <span className="count" aria-label={`${todo} outstanding`}>{todo}</span>}{id === 'rally' && (g.rally || departing(g)) && <span className="count">Live</span>}
+          {GROUPED.flatMap(([head, items]) => [<span key={head} className="grp">{head}</span>, ...items.map(([id, label]) => (
+            <button key={id} type="button" className={`${MAIN.includes(id) ? '' : 'extra'} ${id === 'rally' && racing ? 'live' : ''}`} aria-current={ui.screen === id ? 'page' : undefined} onClick={() => go(id)}>
+              {id === 'rally' ? <span>Rally<span className="lg"> weekend</span></span> : id === 'map' ? <span><span className="lg">Event map</span><span className="sm">Events</span></span> : label}{id === 'dashboard' && todo > 0 && <span className="count" aria-label={`${todo} outstanding`}>{todo}</span>}{id === 'rally' && racing && <span className="count">Live</span>}
             </button>
-          ))}
+          ))])}
           <button type="button" className="more" aria-current={MAIN.includes(ui.screen) ? undefined : 'page'} aria-haspopup="dialog" onClick={() => setMore(true)}>More</button>
         </nav>
         <button type="button" className="menu" onClick={() => setMenu(true)}>Save and menu</button>
@@ -86,9 +88,9 @@ function Play() {
           <div className="row">
             <button type="button" onClick={() => exportGame(g)}>Export save file</button>
             <button type="button" onClick={async () => { await flush(); toast('Saved'); }}>Save now</button>
-            <button type="button" onClick={() => { setMenu(false); setLab(true); }}>Developer view</button>
             <button type="button" onClick={() => void closeGame()}>Save and quit to title</button>
           </div>
+          <details><summary>For testing</summary><div className="tight"><small>Shows hidden numbers and runs rallies many times over. It spoils the surprise.</small><div className="row"><button type="button" onClick={() => { setMenu(false); setLab(true); }}>Developer view</button></div></div></details>
           <small>Difficulty: {g.settings.label}. Career seed {g.seed >>> 0}. All money is in US dollars.</small>
         </Modal>
       )}
@@ -130,7 +132,7 @@ function TopBar() {
           <>
             <button type="button" disabled={blocked} onClick={() => adv(1, false)}>1 day</button>
             <button type="button" disabled={blocked} onClick={() => adv(7, false)}>1 week</button>
-            <button type="button" className="go" disabled={blocked} onClick={() => adv(60, true)} title="Advance until something needs your attention">Next<span className="lg"> decision</span></button>
+            <button type="button" className="go" disabled={blocked} onClick={() => adv(60, true)} title="Advance until something needs your attention"><span className="lg">Next decision</span><span className="sm">Advance</span></button>
           </>
         )}
       </div>

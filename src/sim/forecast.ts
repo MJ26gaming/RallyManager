@@ -5,7 +5,8 @@ import { dayFrom, yearOf, ymd } from './dates';
 import { deadlines, estimate, eventOf, live, ptoCost } from './plan';
 import { tripWorkdays } from './people';
 import { rallySpend } from './tick';
-import type { GameState } from './types';
+import { K } from '../data/constants';
+import type { Entry, GameState } from './types';
 
 export interface Flow { day: number; amt: number; label: string; kind: 'income' | 'event' | 'upkeep' }
 export interface Forecast { flows: Flow[]; points: { day: number; cash: number }[]; end: number; low: { day: number; cash: number }; ptoEnd: number; ptoLow: number; committed: number }
@@ -15,12 +16,15 @@ export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): 
   const flows: Flow[] = [];
   const pto: { day: number; d: number }[] = [];
   for (let d = g.day + 1; d <= until; d++) if (ymd(d).d === 1) { flows.push({ day: d, amt: disposable(g), label: 'Pay less living costs', kind: 'income' }); pto.push({ day: d, d: g.job.pto / 12 }); }
-  let committed = 0;
+  let committed = 0, gear = false; const licenses = new Set<string>();
   for (const e of g.entries) {
     if (!live(e) || e.status === 'active' || e.start > until) continue;
     const est = estimate(g, e), name = eventOf(g, e).name, later = est.lines.filter((l) => l.key === 'tires' || l.key === 'maintenance').reduce((s, l) => s + l.amt, 0);
     const upfront = e.paidDay >= 0 ? 0 : est.fee + est.lines.filter((l) => l.key === 'setup').reduce((s, l) => s + l.amt, 0);
-    if (upfront) flows.push({ day: Math.max(g.day, deadlines(eventOf(g, e), e.start).open), amt: -upfront, label: `${name}: entry`, kind: 'event' });
+    // Gear is bought once, and a license once a season for each series, however many rallies are planned.
+    let again = 0;
+    if (upfront) { const key = `${eventOf(g, e).series}${e.season}`, license = est.lines.filter((l) => l.key === 'setup').reduce((s, l) => s + l.amt, 0) - (g.gear ? 0 : K.safetyGear); if (!g.gear) { if (gear) again += K.safetyGear; gear = true; } if (license > 0) { if (licenses.has(key)) again += license; licenses.add(key); } }
+    if (upfront) flows.push({ day: Math.max(g.day, deadlines(eventOf(g, e), e.start).open), amt: again - upfront, label: `${name}: entry`, kind: 'event' });
     flows.push({ day: Math.max(g.day, e.depart), amt: -(est.cash - upfront - later), label: `${name}: travel and crew`, kind: 'event' });
     flows.push({ day: Math.min(until, e.back + 10), amt: -later, label: `${name}: tires and repairs`, kind: 'upkeep' });
     pto.push({ day: e.depart, d: -ptoCost(g, tripWorkdays(g, e)) });
@@ -37,6 +41,11 @@ export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): 
   let bal = g.pto, ptoLow = g.pto;
   for (const p of pto) { bal += p.d; ptoLow = Math.min(ptoLow, bal); }
   return { flows, points, end: cash, low, ptoEnd: bal, ptoLow, committed };
+}
+/** Savings and days off left when you get home from a trip, with everything else you have planned. A draft is added on top. */
+export function afterTrip(g: GameState, e: Entry, x = estimate(g, e)): { cash: number; pto: number } {
+  const f = forecast(g, e.back), extra = !g.entries.some((y) => y.id === e.id);
+  return { cash: f.end - (extra ? x.total : 0), pto: f.ptoEnd - (extra ? x.ptoDays : 0) };
 }
 export function careerStats(g: GameState) {
   const y = yearOf(g.day), miles = g.reports.reduce((s, r) => s + r.miles, 0), spend = -g.ledger.filter((t) => !['Opening balance', 'Paycheck', 'Living', 'Bonus', 'Side work', 'Household', 'Interest', 'Shop', 'Loan'].includes(t.cat)).reduce((s, t) => s + t.amt, 0);

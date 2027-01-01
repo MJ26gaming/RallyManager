@@ -41,6 +41,7 @@ export function CalendarScreen() {
               </div>);
           })}
         </div>
+        <Agenda a={first} b={first + count - 1} />
         <div className="row"><span className="tag race" style={{ width: 'auto' }}>Competition</span><span className="tag pto" style={{ width: 'auto' }}>Workday you need off</span><span className="tag trip" style={{ width: 'auto' }}>Travel on your own time</span><span className="tag train" style={{ width: 'auto' }}>Training</span><small className="neg">● Entry deadline</small></div>
       </Panel>
       <div className="cols c32">
@@ -54,4 +55,15 @@ export function CalendarScreen() {
       </div>
     </>
   );
+}
+/** On a phone the month is coloured blocks. This says what they are. */
+function Agenda({ a, b }: { a: number; b: number }) {
+  const g = useGame(), on = (d: number) => d >= a && d <= b, rows: { d: number; when: string; text: string; go: () => void }[] = [];
+  for (const e of g.entries) {
+    const name = eventOf(g, e).name, r = g.reports.find((x) => x.entry === e.id);
+    if ((live(e) || e.status === 'done') && e.start <= b && e.end >= a) rows.push({ d: e.start, when: fmtSpan(e.start, e.end), text: r ? `${name}, done` : e.status === 'planned' ? `${name}, planned` : name, go: () => (r ? set({ report: r.id }) : set({ plan: e.id })) });
+    if (e.status === 'planned') { const dl = deadlines(eventOf(g, e), e.start); for (const [d, t] of [[dl.open, 'entries open'], [dl.late, 'late fee starts'], [dl.close, 'entries close']] as const) if (on(d)) rows.push({ d, when: fmtSpan(d, d), text: `${name}: ${t}`, go: () => set({ plan: e.id }) }); }
+  }
+  rows.sort((x, y) => x.d - y.d);
+  return rows.length ? <ul className="list agenda">{rows.map((x) => <li key={x.text}><small>{x.when}</small><button type="button" className="quiet" onClick={x.go}>{x.text}</button></li>)}</ul> : null;
 }

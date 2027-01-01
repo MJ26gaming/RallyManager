@@ -1,51 +1,21 @@
-import { lapsed, LABELS, onList } from '../../sim/labels';
-import { faultsOf } from '../../sim/tech';
-import { rims } from '../../sim/wheels';
-import { dated, WORN, WORNS } from '../../sim/gear';
+import { outstanding } from '../../sim/todo';
 import { useMemo } from 'react';
 import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
 import { myTables } from '../../sim/champ';
 import { car, disposable } from '../../sim/core';
 import { fmtDay, fmtShort, yearOf, dayFrom, MONTHS, ymd } from '../../sim/dates';
-import { deadlines, estimate, eventOf, live } from '../../sim/plan';
-import { bestTires, carName, readiness } from '../../sim/vehicles';
+import { deadlines, estimate, eventOf, nextEntry } from '../../sim/plan';
+import { bestTires, carName, model, readiness } from '../../sim/vehicles';
 import { COMP, COMPS } from '../../data/cars';
-import { careerStats, forecast } from '../../sim/forecast';
-import { leaveDays, personOf } from '../../sim/people';
+import { afterTrip, careerStats, forecast } from '../../sim/forecast';
+import { personOf } from '../../sim/people';
 import type { Entry, GameState } from '../../sim/types';
 import { act, go, set, useGame, type Screen } from '../store';
 import { Bar, condWord, Empty, money, num, Panel, Stat } from '../bits';
 import { ptoWord } from '../Trip';
 import { WorkList } from '../WorkList';
 
-interface Todo { text: string; to: Screen; plan?: string; urgent?: boolean }
-/** Things the player has left undone. Shared by the dashboard, the top bar and the nav badge. */
-export function outstanding(g: GameState): Todo[] {
-  const out: Todo[] = [], c = car(g);
-  if (!c) out.push({ text: 'Buy a rally car', to: 'garage' });
-  else if (c.totalled) out.push({ text: 'The shell is written off. Replace it or sell it', to: 'garage', urgent: true });
-  else if (c.project?.length) { if (!g.tasks.some((t) => t.kind === 'build' && t.car === c.id)) out.push({ text: 'Start the next step of your build', to: 'garage' }); }
-  else if (c.hold) out.push({ text: 'Repair the chassis so the logbook can be signed', to: 'garage', urgent: true });
-  for (const e of g.entries.filter((x) => x.status === 'planned' || x.status === 'entered')) {
-    const ev = eventOf(g, e), dl = deadlines(ev, e.start), left = e.depart - g.day;
-    if (e.status === 'planned' && g.day >= dl.open) out.push({ text: `Enter ${ev.name} by ${fmtShort(g.day < dl.late ? dl.late - 1 : dl.close)}`, to: 'calendar', plan: e.id, urgent: dl.close - g.day < 7 });
-    if (e.status === 'entered' && left < 75) {
-      if (leaveDays(g, e) > 0 && (e.pto === 'none' || e.pto === 'denied')) out.push({ text: `${e.pto === 'denied' ? 'Time off was denied' : 'Request time off'} for ${ev.name}`, to: 'calendar', plan: e.id, urgent: left < 21 });
-      if (!e.codriver) out.push({ text: `Find a co-driver for ${ev.name}`, to: 'team', plan: e.id, urgent: left < 14 });
-    }
-  }
-  const next = g.entries.find((e) => e.status === 'entered');
-  if (next && g.gear) for (const w of WORNS) if (dated(g, w, next.start)) out.push({ text: `Replace your ${WORN[w].name.toLowerCase()} before ${eventOf(g, next).name}`, to: 'garage' });
-  if (next && c && !c.totalled && !c.project?.length) {
-    for (const l of LABELS) if (!onList(g, c, l) && (lapsed(c, l, next.start) || faultsOf(c).some((f) => f.id === l && f.known))) out.push({ text: l === 'belts' ? `New harnesses before ${eventOf(g, next).name}` : `Service the fire bottles before ${eventOf(g, next).name}`, to: 'garage' });
-    const kind = eventOf(g, next).surface.snow > 0.5 ? 'winter' : 'gravel', n = bestTires(g, kind, 8).filter((t) => t.tread > 30).length;
-    if (n < 6) out.push({ text: `Only ${n} good ${kind} tires for ${eventOf(g, next).name}`, to: 'garage', urgent: n < 4 });
-    if (!next.rental && rims(g).ok < 6) out.push({ text: `Only ${rims(g).ok} straight wheels for ${eventOf(g, next).name}`, to: 'garage', urgent: rims(g).ok < 4 });
-    const weak = COMPS.filter((k) => c.comps[k].known < 40);
-    if (weak.length) out.push({ text: `Look at the ${weak.map((k) => COMP[k].name.toLowerCase()).join(', ')}`, to: 'garage' });
-  }
-  return out;
-}
+const PLACE: Partial<Record<Screen, string>> = { garage: 'Garage', calendar: 'Trip', team: 'Team', map: 'Event map' };
 function Step({ ok, label, value, onClick }: { ok: boolean | null; label: string; value: string; onClick?: () => void }) {
   return <li><span className={`mark ${ok ? 'y' : ok === false ? 'n' : ''}`} aria-hidden="true">{ok ? '✓' : ok === false ? '!' : ''}</span><span>{label}</span>{onClick ? <button type="button" className="quiet small" onClick={onClick}>{value}</button> : <span className="soft">{value}</span>}</li>;
 }
@@ -63,33 +33,34 @@ export function SeasonStrip({ g, year }: { g: GameState; year: number }) {
 }
 export function Dashboard() {
   const g = useGame(), c = car(g), y = yearOf(g.day), todo = outstanding(g), f = forecast(g), st = careerStats(g);
-  const next: Entry | undefined = g.entries.find((e) => live(e) && e.status !== 'planned') ?? g.entries.find(live);
+  const next: Entry | undefined = nextEntry(g), ride = next && (car(g, next.car) ?? c), home = next && afterTrip(g, next);
   const ev = next && eventOf(g, next), est = next && estimate(g, next);
   const tables = useMemo(() => myTables(g), [g]);
   return (
     <>
       <div className="head"><div><h1>{g.team}</h1><p>{g.driver}, {g.job.title.toLowerCase()}. {next ? `${ev!.name} is ${next.start - g.day} days out.` : 'Nothing on the schedule yet.'}</p></div></div>
-      <Panel title={`${y} season`} side={<button type="button" className="small" onClick={() => go('map')}>Find an event</button>}><SeasonStrip g={g} year={y} /></Panel>
       <div className="cols c21">
         <div className="stack">
           <Panel title={next ? `Next: ${ev!.name}` : 'No event planned'} side={next && <button type="button" className="small" onClick={() => go('calendar', { plan: next.id })}>Open trip</button>}>
-            {next && est ? (
+            {next && est && home ? (
               <>
-                <p>{ev!.town}, {ev!.state}. Leave {fmtDay(next.depart)}{next.afterWork ? ' after work' : ''}, compete from {fmtDay(next.start)}, home {fmtDay(next.back)}. About {money(est.total)} all in.</p>
+                <div className="stats"><Stat label={next.depart > g.day ? 'You leave in' : 'You leave'} value={next.depart > g.day ? `${next.depart - g.day} day${next.depart - g.day === 1 ? '' : 's'}` : 'Today'} /><Stat label="Whole trip" value={money(est.total)} /><Stat label="Days off" value={num(est.ptoDays, est.ptoDays % 1 ? 1 : 0)} /><Stat label="Savings when home" value={money(home.cash)} bad={home.cash < 0} /></div>
+                <p>{ev!.town}, {ev!.state}. Leave {fmtDay(next.depart)}{next.afterWork ? ' after work' : ''}, compete from {fmtDay(next.start)}, home {fmtDay(next.back)}.</p>
                 <ul className="list steps">
-                  <Step ok={next.status !== 'planned' ? true : g.day >= deadlines(ev!, next.start).open ? false : null} label="Entry" value={next.status === 'planned' ? (g.day < deadlines(ev!, next.start).open ? `Opens ${fmtShort(deadlines(ev!, next.start).open)}` : 'Not entered') : `Paid ${money(next.fee)}`} />
+                  <Step ok={next.wait ? null : next.status !== 'planned' ? true : g.day >= deadlines(ev!, next.start).open ? false : null} label="Entry" value={next.status === 'planned' ? (g.day < deadlines(ev!, next.start).open ? `Opens ${fmtShort(deadlines(ev!, next.start).open)}` : 'Not entered') : next.wait ? `Number ${next.wait.place} on the waiting list` : `Paid ${money(next.fee)}`} onClick={next.status === 'planned' || next.wait ? () => go('calendar', { plan: next.id }) : undefined} />
                   <Step ok={est.workdays === 0 || next.pto === 'approved' ? true : next.pto === 'asked' ? null : false} label="Time off" value={est.workdays === 0 ? 'None needed' : ptoWord(next)} onClick={() => go('calendar', { plan: next.id })} />
                   <Step ok={!!next.codriver} label="Co-driver" value={personOf(g, next.codriver)?.name ?? 'Nobody yet'} onClick={() => go('team', { plan: next.id })} />
                   <Step ok={next.crew.length ? true : null} label="Service crew" value={next.crew.length ? `${next.crew.length} coming` : 'Just you two'} onClick={() => go('team', { plan: next.id })} />
-                  <Step ok={c ? readiness(c) >= 60 : false} label="Car" value={c ? `${readiness(c)}% ready${c.prep ? ', prepared' : ''}` : 'No car'} onClick={() => go('garage')} />
-                  {(() => { const k = ev!.surface.snow > 0.5 ? 'winter' as const : 'gravel' as const, n = bestTires(g, k, 12).filter((t) => t.tread > 30).length; return <Step ok={n >= 6 ? true : n >= 4 ? null : false} label="Tires" value={`${n} good ${k}`} onClick={() => go('garage')} />; })()}
+                  <Step ok={next.rental ? true : ride ? readiness(ride) >= 60 : false} label="Car" value={next.rental ? 'Rented' : ride ? `${g.cars.length > 1 ? `${model(ride).short}, ` : ''}${readiness(ride)}% ready${ride.prep ? ', prepared' : ''}` : 'No car'} onClick={() => go('garage')} />
+                  {!next.rental && (() => { const k = ev!.surface.snow > 0.5 ? 'winter' as const : 'gravel' as const, n = bestTires(g, k, 12).filter((t) => t.tread > 30).length; return <Step ok={n >= 6 ? true : n >= 4 ? null : false} label="Tires" value={`${n} good ${k}`} onClick={() => go('garage')} />; })()}
                 </ul>
               </>
             ) : <Empty>Open the event map to see what each rally would cost from {g.home.split('|')[0]}.</Empty>}
           </Panel>
           <Panel title="To do" fold={todo.length ? undefined : 'd-todo'} hint="All caught up">
-            {todo.length ? <ul className="list">{todo.map((t, i) => <li key={i} className="row sb" style={{ flexWrap: 'nowrap' }}><span className={t.urgent ? 'neg' : ''}>{t.text}</span><button type="button" className="small" onClick={() => go(t.to, t.plan ? { plan: t.plan } : {})}>Go</button></li>)}</ul> : <Empty>All caught up.</Empty>}
+            {todo.length ? <ul className="list">{todo.map((t, i) => <li key={i} className="row sb" style={{ flexWrap: 'nowrap' }}><span className={t.urgent ? 'neg' : ''}>{t.text}</span><button type="button" className="small" aria-label={`${PLACE[t.to]}: ${t.text}`} onClick={() => go(t.to, t.plan ? { plan: t.plan } : {})}>{PLACE[t.to]}</button></li>)}</ul> : <Empty>All caught up.</Empty>}
           </Panel>
+          <Panel title={`${y} season`} side={<button type="button" className="small" onClick={() => go('map')}>Find an event</button>}><SeasonStrip g={g} year={y} /></Panel>
           <Inbox />
         </div>
         <div className="stack">
