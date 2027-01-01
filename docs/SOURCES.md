@@ -1,0 +1,45 @@
+# Sources
+
+The rallies and schools in the game are fictional. Their dates, routes, fees and service times are modelled on the real ones below. None of these organizers is involved with the game.
+
+| In the game | Id | Modelled on | Source |
+|---|---|---|---|
+| Wind Farm Rally | `ridge` | Ridge Rally | <https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states> |
+| Snowbank Rally | `snodrift` | Sno*Drift Rally | <https://app-cdn.sportity.com/f510e98d-2784-485f-9c87-7de3d72cb4ba/da39ccde-c241-4d86-bd9b-f0185b9da725_2026%20S-D%20Supps%20FINAL.pdf> |
+| Rallye Tempête Blanche | `percneige` | Rallye Perce-Neige | <https://app-cdn.sportity.com/3b903d33-819d-4f38-b61e-6e213d3aabf7/81efe78c-6953-4b4b-b345-37cad2a16b7b_Reglement%20Particulier_Supplementary%20Regulation_RPN2025_V1.0.pdf> |
+| Sugar Sand Rally | `sandblast` | Sandblast Rally | <https://app-cdn.sportity.com/08f189af-b108-4fd6-973b-e924182ea498/1116121a-8d14-4a5c-a53a-3e8831915fb1_2026%20Sandblast%20Supplemental%20Regulations.pdf> |
+| Clearcut Rally | `wildwest` | Wild West Rally | <https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states> |
+| Chinook Winter Rally | `cochrane` | Cochrane Winter Rally | <https://carsrally.ca/crc-info/event-calendar/> |
+| Rally of the Lost Hollows | `acre` | Rally in the 100 Acre Wood | <https://app-cdn.sportity.com/4cf6adc2-541f-4324-9da0-a10ce5060a61/af32a837-3306-493b-841f-bbc078646715_100%20Acre%20Wood%20Supps%202026%20FINAL.pdf> |
+| Juniper Mesa Rally | `prescott` | Prescott Rally | <https://app-cdn.sportity.com/e9c04171-efc0-4e3e-a0ef-2edab56fb766/51fde3be-dab6-4450-b79f-4707dfe2267c_Prescott%202026%20Supps_FINAL_V2%20reduced.pdf> |
+| Rain Shadow Rally | `olympus` | Olympus Rally | <https://www.olympusrally.com/_files/ugd/d3cda5_7478d1fb1d7640fb87c58727a38d639d.pdf> |
+| Moonshine Gravel Rally | `mccreary` | McCreary Gravel Rally | <https://www.nasarallysport.com/main/schedule> |
+| Wagon Rut Rally | `otr` | Oregon Trail Rally | <https://app-cdn.sportity.com/23322bc6-2c4e-4a2c-9171-17f6588b699c/ef4ecf30-b867-4fca-8c85-2b6c6a1d5cea_2026_Supps_FINAL_PUBLISHED_v2.pdf> |
+| First Creek Rally | `headwaters` | Headwaters Rally | <https://app-cdn.sportity.com/ae359d73-81b7-492a-b1dd-c6a01d1afc27/92a07dca-46f3-4ada-8edf-7e9029b2381f_2026%20Headwaters%20Rally%20Supplimental%20Regulations%20FINAL.pdf> |
+| Larch Valley Rally | `rmr` | Rocky Mountain Rally | <https://app-cdn.sportity.com/77a94905-29e4-4de0-bc7c-521bd5446400/9964de76-59c9-42b5-b77a-a60f5e22954e_2026_RMR_supp_regs_final.pdf> |
+| Tannin Creek Stages | `blackriver` | Black River Stages | <https://nasarallysport.com/main/event-schedule/391> |
+| Buckeye Hollow Rally | `sofr` | Southern Ohio Forest Rally | <https://app-cdn.sportity.com/ff29d967-153a-40c1-8ef2-23cddf7ae8e6/d079b7db-668d-4fa4-b0c7-e78932c0f4e0_2026%20SOFR%20Supplemental%20Regulations%20Final.pdf> |
+| Camp Road Rally | `cupr` | Central Upper Peninsula Rally | <https://www.nasarallysport.com/main/schedule> |
+| Rallye de la Côte Rouge | `bdc` | Rallye Baie-des-Chaleurs | <https://app-cdn.sportity.com/787fae12-9c8f-4d84-a201-774fcf87fe66/4278e2af-4c1b-4405-a473-e88f5538de5f_R%C3%A8glement%20particulier-BDC_2026_V6-6-2026.pdf> |
+| Hemlock Tunnel Rally | `stpr` | Susquehannock Trail Rally | <https://app-cdn.sportity.com/5a4221f6-2bd9-40d4-ab78-ce6aa1482369/41afc177-345b-48cc-92ae-4982a536c64c_2025%20WM%20STPR%20Supplementary%20Regulations%20FINAL.pdf> |
+| Sinkhole Rally | `mor` | Missouri Ozark Rally | <https://app-cdn.sportity.com/2c861f35-18af-423f-83f4-9c5eb938895a/4fc6e0a9-ab9e-4d82-8994-ae40a9c3a86a_Supps_MOR_26_FINAL.pdf> |
+| Oil Patch Rally | `colorado` | Rally Colorado | <https://app-cdn.sportity.com/4758c305-0268-47c0-aff4-8a9b425b7d94/b6863256-2dd3-474d-8f09-a005e0294eab_2026_Colorado_Supplemental_Regulations_FINAL.pdf> |
+| Cottage Road Rally | `blackbear` | Black Bear Rally | <https://app-cdn.sportity.com/fa548bcc-3a28-4770-a96d-9ac5cab38638/7491a721-3683-47e4-9709-47988afe4da6_2026%20BBR%20Supp%20Regs%20v1.1.pdf> |
+| Ten Thousand Potholes Rally | `ojibwe` | Ojibwe Forests Rally | <https://www.americanrallyassociation.org/ojibwe> |
+| Rallye des Érables | `beauce` | Rallye Beauce-Appalaches | <https://carsrally.ca/crc-info/event-calendar/> |
+| Slash Pile Rally | `pfr` | Pacific Forest Rally | <https://carsrally.ca/crc-info/event-calendar/> |
+| Wet Fern Rally | `tourdeforest` | Tour de Forest Rally | <https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states> |
+| Copper Gale Rally | `lspr` | Lake Superior Performance Rally | <https://www.americanrallyassociation.org/_files/ugd/247ab7_0158bbcdf08f4f6ba4ae7ccc67155a41.pdf> |
+| Rallye des Caps | `charlevoix` | Rallye de Charlevoix | <https://carsrally.ca/crc-info/event-calendar/> |
+| Prove It Rally | `showme` | Show-Me Rally | <https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states> |
+| Coalfield Rally | `boone` | Boone Forest Rally | <https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states> |
+| White Spruce Rally | `pines` | Rally of the Tall Pines | <https://tallpinesrally.com/> |
+| Powder Day Rally | `bigwhite` | Big White Winter Rally | <https://app-cdn.sportity.com/ec12e811-e2a0-4304-a174-ea42b0889bf0/7be0392c-09cf-4981-94ae-2de09cef69fc_2025%20BWWR%20supps%20v2.pdf> |
+| Clay Banks Winter Rally | `nemadji` | Nemadji Trail Winter Rally | <https://app-cdn.sportity.com/4df31c7e-9918-4cb7-aa81-dec1e3a24157/1838efca-b346-4f8c-bef9-c8c53549c5bf_Nemadji-Supps%20FINAL.pdf> |
+| North Woods Rally School | `oneil` | Team O'Neil Rally School | <https://teamoneil.com/rally-school/> |
+| Wet Gravel Rally School | `dirtfish` | DirtFish Rally School | <https://dirtfish.configio.com/pd/8399/three-day-all-wheel-drive-6999-tax> |
+| Hill Country Rally School | `rallyready` | Rally Ready Driving School | <https://www.rallyready.com/> |
+
+## Entry lists
+
+Class and car shares in `src/data/entries.ts`, and field sizes for 16 rallies, were counted from the 2026 results published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals were kept, no names.

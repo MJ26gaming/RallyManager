@@ -17,8 +17,9 @@ import { Team } from './screens/Team';
 import { Finances } from './screens/Finances';
 import { RallyWeekend, ReportView } from './screens/Rally';
 import { Career } from './screens/Career';
+import { Standings } from './screens/Standings';
 
-const NAV: [Screen, string][] = [['dashboard', 'Dashboard'], ['calendar', 'Calendar'], ['map', 'Event map'], ['garage', 'Garage'], ['team', 'Team'], ['finances', 'Finances'], ['rally', 'Rally weekend'], ['career', 'Career']];
+const NAV: [Screen, string][] = [['dashboard', 'Dashboard'], ['calendar', 'Calendar'], ['map', 'Event map'], ['garage', 'Garage'], ['team', 'Team'], ['finances', 'Finances'], ['rally', 'Rally weekend'], ['standings', 'Standings'], ['career', 'Career']];
 
 export function App() {
   const ui = useUi();
@@ -60,6 +61,7 @@ function Play() {
           {ui.screen === 'team' && <Team />}
           {ui.screen === 'finances' && <Finances />}
           {ui.screen === 'rally' && <RallyWeekend />}
+          {ui.screen === 'standings' && <Standings />}
           {ui.screen === 'career' && <Career />}
         </main>
       </div>

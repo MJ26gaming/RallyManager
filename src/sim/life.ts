@@ -85,7 +85,7 @@ const EVENTS: LifeEvent[] = [
   { // Cheap spares from a friendly competitor.
     w: (g) => (g.cars.length && g.reports.length ? 0.9 : 0),
     run: (g) => {
-      const c = getCar(g)!, k = pick(g, COMPS.filter((x) => x !== 'chassis')) as CompKey, price = Math.round(model(c).parts[k] * 0.2 / 10) * 10, r = pick(g, g.rivals.filter((x) => x.cls === model(c).cls));
+      const c = getCar(g)!, k = pick(g, COMPS.filter((x) => x !== 'chassis')) as CompKey, price = Math.round(model(c).parts[k] * 0.2 / 10) * 10, r = pick(g, g.rivals.filter((x) => x.cls === model(c).cls && !x.away));
       decide(g, `${r.name} is clearing out the garage`, `A spares kit that fits your ${model(c).short}: ${COMP[k].spare.toLowerCase()}. They want $${price}, about half the usual price.`, [
         { label: `Buy it, $${price}`, fx: [{ t: 'cash', amt: -price, cat: 'Spares', memo: `Spares from ${r.name}` }, { t: 'spare', comp: k, n: 1 }] },
         { label: 'Pass', fx: [] },

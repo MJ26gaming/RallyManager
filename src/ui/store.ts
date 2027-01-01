@@ -3,7 +3,7 @@ import type { GameState } from '../sim/types';
 import { Refusal } from '../sim/core';
 import { saveGame } from './db';
 
-export type Screen = 'dashboard' | 'calendar' | 'map' | 'garage' | 'team' | 'finances' | 'rally' | 'career';
+export type Screen = 'dashboard' | 'calendar' | 'map' | 'garage' | 'team' | 'finances' | 'rally' | 'standings' | 'career';
 interface Ui { game: GameState | null; screen: Screen; event: string | null; plan: string | null; report: string | null; toast: { text: string; bad: boolean; n: number } | null; saveError: string | null }
 let ui: Ui = { game: null, screen: 'dashboard', event: null, plan: null, report: null, toast: null, saveError: null };
 const subs = new Set<() => void>();

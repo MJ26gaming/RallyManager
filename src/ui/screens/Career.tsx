@@ -6,7 +6,7 @@ import { act, toast, useGame } from '../store';
 import { Bar, Empty, money, num, Panel, Stat } from '../bits';
 import { Reports } from './Rally';
 
-const GOALS: [string, string, string][] = [['firstCar', 'Buy a rally car', 'It begins'], ['finish', 'Finish a stage rally', 'The only goal that matters the first time'], ['podium', 'Class podium', 'Four or more starters'], ['firstSponsor', 'Land a sponsor', 'Somebody else believes in this'], ['abroad', 'Finish across the border', 'With all your paperwork'], ['national', 'Finish a national entry', 'Needs two finishes first'], ['school', 'Graduate from rally school', 'The expensive way to get faster'], ['win', 'Win your class', 'Four or more starters']];
+const GOALS: [string, string, string][] = [['firstCar', 'Buy a rally car', 'It begins'], ['finish', 'Finish a stage rally', 'The only goal that matters the first time'], ['podium', 'Class podium', 'Four or more starters'], ['firstSponsor', 'Land a sponsor', 'Somebody else believes in this'], ['abroad', 'Finish across the border', 'With all your paperwork'], ['national', 'Finish a national entry', 'Needs two finishes first'], ['school', 'Graduate from rally school', 'The expensive way to get faster'], ['win', 'Win your class', 'Four or more starters'], ['champPodium', 'Championship top three', 'At the end of a season'], ['title', 'Win a championship', 'Any class, any series']];
 export function Career() {
   const g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g);
   return (
@@ -16,7 +16,7 @@ export function Career() {
       <div className="cols c11">
         <div className="stack">
           <Panel title="Skills"><table><tbody>{skills.map((k) => <tr key={k}><td>{SKILL_NAME[k]}</td><td style={{ width: '48%' }}><Bar plain v={g.skills[k]} /></td><td className="r">{num(g.skills[k])}</td></tr>)}</tbody></table><small>Stage miles build these. Gains shrink as you improve.</small></Panel>
-          <Panel title="Goals"><ul className="list steps">{GOALS.map(([k, t, n]) => <li key={k}><span className={`mark ${g.milestones[k] !== undefined ? 'y' : ''}`} aria-hidden="true">{g.milestones[k] !== undefined ? '✓' : ''}</span><span>{t}<br /><small>{n}</small></span><small>{g.milestones[k] !== undefined ? `${fmtShort(g.milestones[k])}, ${yearOf(g.milestones[k])}` : ''}</small></li>)}</ul></Panel>
+          <Panel title="Goals">{g.goal && <div className={`note ${g.goal.done === null ? 'board' : ''}`}><b>{g.goal.text}.</b> {g.goal.done === null ? 'This is why you started.' : `Done, ${fmtShort(g.goal.done)}, ${yearOf(g.goal.done)}.`}</div>}<ul className="list steps">{GOALS.map(([k, t, n]) => <li key={k}><span className={`mark ${g.milestones[k] !== undefined ? 'y' : ''}`} aria-hidden="true">{g.milestones[k] !== undefined ? '✓' : ''}</span><span>{t}<br /><small>{n}</small></span><small>{g.milestones[k] !== undefined ? `${fmtShort(g.milestones[k])}, ${yearOf(g.milestones[k])}` : ''}</small></li>)}</ul></Panel>
         </div>
         <Panel title="Training">
           {g.training.map((t) => <div key={t.id} className="note board row sb"><span>{t.kind === 'rallycross' ? 'Rallycross' : t.kind === 'test' ? 'Test day' : 'Rally school'} booked for {fmtDay(t.start)}</span><button type="button" className="small" onClick={() => act((s) => cancelTraining(s, t.id))}>Cancel, {money(t.start - g.day > 14 ? t.cost * 0.75 : 0)} back</button></div>)}

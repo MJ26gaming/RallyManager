@@ -5,8 +5,11 @@ import { checkDeals, gain, resolvePitch, runTraining, signDeal, SKILL_NAME } fro
 import { processInvites, tripWorkdays } from './people';
 import { deadlines, eventOf, processPto, ptoCost, withdraw } from './plan';
 import { beginRally, closeRally } from './rally';
-import { addTires, carValue, finishRepair, model, refreshMarket, removeCar, reveal } from './vehicles';
+import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo } from './vehicles';
 import { maybeLife } from './life';
+import { closeSeason } from './champ';
+import { dailyRounds, rivalWinter } from './rivals';
+import { checkGoal } from './goals';
 import { clamp, range } from './rng';
 import type { Choice, Entry, EventReport, GameState, Task } from './types';
 
@@ -71,7 +74,7 @@ function newYear(g: GameState, y: number) {
   mail(g, 'Human resources', `Your ${y} statement`, `Your pay changes by ${(raise * 100).toFixed(1)}%, from $${before.toLocaleString('en-US')} to $${g.job.takeHome.toLocaleString('en-US')} a month after tax. Living costs rose about 2%.${lost > 0.2 ? ` ${lost.toFixed(1)} days of PTO over the 5-day rollover limit expired.` : ''}`, raise > 0.02 ? 'good' : 'info');
   mail(g, g.team, `${y - 1} season in review`, `${reps.length} start${reps.length === 1 ? '' : 's'}, ${fin.length} finish${fin.length === 1 ? '' : 'es'}. Rally cost you $${rallySpend(g, y - 1).toLocaleString()}. ${best ? `Best result: P${best.pos} of ${best.of} at ${best.name}.` : ''}`, 'good');
   for (const p of g.people) { p.rel = clamp(p.rel + (40 - p.rel) * 0.08); if (p.events === 0 && p.rel < 20) p.rel += 4; }
-  for (const r of g.rivals) r.skill = clamp(r.skill + range(g, -2, 2) + (50 - r.skill) * 0.02, 12, 96);
+  closeSeason(g, y - 1); checkGoal(g); rivalWinter(g, y);
 }
 export const RALLY_CATS = ['Car purchase', 'Tow rig', 'Safety & license', 'Entry fee', 'Towing', 'Lodging', 'Food', 'Rally fuel', 'Crew', 'Tires', 'Spares', 'Repairs', 'Training', 'Event sundries', 'Medical', 'Unpaid leave'];
 /** Net rally spending for a calendar year, after refunds, resale and sponsor cash. */
@@ -116,6 +119,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
       c.saleListed = null;
     }
   }
+  dailyRounds(g);
   processInvites(g); processPto(g); runTraining(g); checkDeals(g);
   if (g.day >= g.marketDay) refreshMarket(g);
   for (const e of g.entries) {
@@ -198,6 +202,7 @@ export function goHome(g: GameState): EventReport {
   if (unpaid && !had) rep.costs.push({ cat: 'Unpaid leave', amt: unpaid }); else if (had) had.amt = unpaid;
   rep.total = rep.costs.reduce((s, c) => s + c.amt, 0);
   rep.pto = used;
+  checkGoal(g);
   return rep;
 }
 export function resolveDecision(g: GameState, id: string, choice: number) {
@@ -214,7 +219,7 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
     if (f.t === 'spare') g.spares[f.comp] += f.n;
     if (f.t === 'mail') mail(g, f.from, f.subject, f.body, f.tone);
     if (f.t === 'withdraw') { const e = g.entries.find((x) => x.id === f.entry); if (e?.status === 'entered') withdraw(g, e); }
-    if (f.t === 'sellcar') { const c = getCar(g, f.car); if (c) { post(g, 'Car sale', f.amt, `Sold the ${model(c).short}`, { car: c.id }); removeCar(g, c.id); } }
+    if (f.t === 'sellcar') { const c = getCar(g, f.car); if (c) { sellTo(g, c, f.amt, `Sold the ${model(c).short}`); } }
     if (f.t === 'renew') { const s = g.sponsors.find((x) => x.id === f.sponsor); if (s) signDeal(g, s); }
     if (f.t === 'endcareer') g.over = 'You sold the last of the spares, paid off the cards, and kept the helmet on a shelf.';
   }

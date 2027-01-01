@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { EVENTS } from '../src/data/events';
+import { EVENTS, EVENT_BY_ID, SCHOOLS } from '../src/data/events';
+import { FIELD, fieldCar, KIN } from '../src/data/entries';
+import { fieldFor } from '../src/sim/rivals';
+import { scroungeOdds } from '../src/sim/rally';
 import { CITIES, road } from '../src/data/geo';
 import { COMPS } from '../src/data/cars';
 import { dayFrom, eventDates, fmtDay, isWorkday, toDay, yearOf, ymd } from '../src/sim/dates';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
 import { addPlan, checkTrip, draft, estimate, register, setLevel, withdraw } from '../src/sim/plan';
 import { buyCar, failChance, finishRepair, makeCar, sellNow } from '../src/sim/vehicles';
-import { CAR_BY_ID } from '../src/data/cars';
+import { CAR_BY_ID, CARS } from '../src/data/cars';
 import { careerStats, forecast } from '../src/sim/forecast';
 import { advanceTime, tick } from '../src/sim/tick';
 import * as R from '../src/sim/rally';
 import { startWeekend } from '../src/sim/tick';
 import { career } from './bot';
-import type { GameState } from '../src/sim/types';
+import type { GameState, Round } from '../src/sim/types';
+import saveV1 from './fixtures/save-v1.json';
+import { CHAMPS, champOf, pointsFor } from '../src/data/championships';
+import { SCENARIOS } from '../src/data/scenarios';
+import { calendar, table, YOU } from '../src/sim/champ';
+import { migrate, SAVE_VERSION } from '../src/sim/migrate';
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const seeds = Array.from({ length: 16 }, (_, i) => `t${i}`);
@@ -46,7 +54,6 @@ describe('event data', () => {
       const s = e.surface; expect(s.gravel + s.tarmac + s.snow + s.sand).toBeCloseTo(1);
       const w = e.weather; expect(w.dry + w.wet + w.snow + w.ice).toBeCloseTo(1);
       expect(toDay(e.end)).toBeGreaterThanOrEqual(toDay(e.start));
-      expect(e.source).toMatch(/^https:/);
       expect(e.regional.late).toBeGreaterThan(e.regional.fee);
     }
   });
@@ -132,7 +139,9 @@ describe('balance targets', () => {
   });
   it('maximum attack crashes far more often than normal', () => {
     const cr = (gs: GameState[]) => gs.flatMap((g) => g.reports).filter((r) => r.result === 'crashed').length / gs.flatMap((g) => g.reports).length;
-    expect(cr(seeds.map((seed) => career({ seed }, { aggro: 'max' })))).toBeGreaterThan(cr(ref) * 3);
+    // Crashes are rare, so this needs more careers than the other checks.
+    const many = Array.from({ length: 45 }, (_, i) => `c${i}`);
+    expect(cr(many.map((seed) => career({ seed }, { aggro: 'max' })))).toBeGreaterThan(cr(many.map((seed) => career({ seed }, {}))) * 3);
   });
   it('careers go on for many seasons', () => { const g = career({ seed: 'long' }, {}, 8); expect(yearOf(g.day)).toBe(2035); expect(g.seasons).toHaveLength(8); });
 });
@@ -164,4 +173,95 @@ describe('vehicles and trips', () => {
     for (let i = 0; i < 40 && g.day < e.depart; i++) { g.decisions = []; advanceTime(g, 7, false); }
     expect(g.day).toBe(e.depart); expect(advanceTime(g, 7, false).days).toBe(0);
   });
+});
+
+describe('names and entry lists', () => {
+  it('uses invented names for rallies and schools', () => {
+    const real = /sno\*?drift|perce-neige|sandblast|wild west|acre wood|olympus|mccreary|oregon trail|headwaters|black river|susquehannock|ozark rally|rally colorado|black bear|ojibwe|beauce|pacific forest|tour de forest|lake superior|charlevoix|show-me|tall pines|big white|nemadji|o'neil|dirtfish|rally ready/i;
+    for (const e of EVENTS) { expect(e.name).not.toMatch(real); expect(e.blurb).not.toMatch(real); }
+    for (const s of SCHOOLS) expect(s.name).not.toMatch(real);
+    expect(new Set(EVENTS.map((e) => e.name)).size).toBe(EVENTS.length);
+  });
+  it('knows every car in the field, and every car you can buy', () => {
+    for (const [cls, list] of Object.entries(FIELD)) for (const [name, n, like] of list) { expect(n).toBeGreaterThan(0); expect(CAR_BY_ID[like], name).toBeDefined(); expect(cls).toBeTruthy(); }
+    for (const c of CARS) { expect(KIN[c.id], c.id).toBeDefined(); expect(fieldCar(c.short), c.short).toBeDefined(); }
+  });
+  it('fills fields the way real entry lists look', () => {
+    const g = newGame({ ...DEFAULT_SETUP, seed: 'mix' }); while (yearOf(g.day + 1) === 2027) { tick(g); g.decisions = []; }
+    const by = new Map(g.rivals.map((r) => [r.id, r])), us = g.rounds.filter((r) => EVENT_BY_ID[r.event].country === 'US').flatMap((r) => r.rows.map((x) => by.get(x[0])!));
+    const kin = (k: string) => us.filter((r) => fieldCar(r.car)?.[3] === k).length / us.length;
+    expect(kin('subaru')).toBeGreaterThan(0.25); expect(kin('subaru')).toBeLessThan(0.47); expect(kin('fiesta')).toBeGreaterThan(0.04); expect(kin('volvo')).toBeLessThan(0.05);
+  });
+  it('makes parts easier to find for a common car', () => {
+    const odds = (car: string) => { let t = 0, n = 0; for (let i = 0; i < 12; i++) { const g = newGame({ ...DEFAULT_SETUP, seed: `d${i}` }); const c = makeCar(g, CAR_BY_ID[car], 80, 5, 5); g.cars.push(c); g.entries.push({ id: 'e', car: c.id } as GameState['entries'][0]); g.rally = { entry: 'e', field: fieldFor(g, g, EVENT_BY_ID.showme, 'regional', 2027).map((r) => ({ ...r, out: false })) } as unknown as GameState['rally']; t += scroungeOdds(g); n++; } return t / n; };
+    const sub = odds('wrx'), fie = odds('fiesta'), vol = odds('volvo');
+    expect(sub).toBeGreaterThan(fie); expect(fie).toBeGreaterThan(vol); expect(sub).toBeGreaterThan(vol * 2);
+  });
+});
+
+describe('championships', () => {
+  const ev = (id: string) => EVENT_BY_ID[id];
+  const blank = () => { const g = newGame({ ...DEFAULT_SETUP, seed: 'table' }); g.rounds = []; return g; };
+  const round = (event: string, level: 'regional' | 'national', order: string[], out: string[] = []): Round => ({ event, season: 2027, level, rows: [...order.map((id) => [id, 'L2WD', 0] as Round['rows'][0]), ...out.map((id) => [id, 'L2WD', 1] as Round['rows'][0])] });
+  it('uses the published points', () => {
+    expect([1, 2, 11, 30, 0].map((p) => pointsFor(ev('acre'), 'national', p))).toEqual([22, 17, 2, 2, 0]);
+    expect([1, 5, 11].map((p) => pointsFor(ev('acre'), 'regional', p))).toEqual([17, 8, 2]);
+    expect([1, 2, 9, 40].map((p) => pointsFor(ev('mor'), 'regional', p))).toEqual([12, 10, 1, 1]);
+    expect([1, 10, 11, 0].map((p) => pointsFor(ev('pines'), 'national', p))).toEqual([22, 3, 2, 1]);
+  });
+  it('puts every rally in exactly one table per level', () => {
+    for (const e of EVENTS) { expect(CHAMPS.some((c) => c.id === champOf(e, 'regional'))).toBe(true); if (e.national) expect(['ara-nat', 'crc']).toContain(champOf(e, 'national')); }
+    for (const c of CHAMPS) expect(calendar(c.id, 2027).length).toBeGreaterThan(1);
+  });
+  it('keeps the best five and allows one round from another region', () => {
+    const g = blank(); g.rounds = ['wildwest', 'prescott', 'ridge', 'tourdeforest', 'colorado', 'olympus'].map((e) => round(e, 'regional', [YOU])).concat(round('acre', 'regional', [YOU]), round('sofr', 'regional', [YOU]));
+    const t = table(g, 'ara-west', 'L2WD', 2027)[0];
+    expect(t.scores.filter((s) => s.counts)).toHaveLength(5); expect(t.scores.filter((s) => s.counts && s.away)).toHaveLength(1); expect(t.pts).toBe(17 * 3 + 12 * 2);
+  });
+  it('bars national scorers in two regions from regional titles', () => {
+    const g = blank(); g.rounds = [round('mor', 'regional', [YOU, 'x']), round('acre', 'national', [YOU]), round('olympus', 'national', [YOU])];
+    expect(table(g, 'ara-central', 'L2WD', 2027).map((r) => r.id)).toEqual(['x']);
+  });
+  it('limits the Canadian title to three rounds a side', () => {
+    const g = blank(); g.rounds = ['percneige', 'bdc', 'beauce', 'charlevoix', 'pines'].map((e) => round(e, 'national', [YOU]));
+    expect(table(g, 'crc', '2wd', 2027)[0].pts).toBe(66);
+  });
+  it('runs full, varied seasons and crowns champions', () => {
+    const g = career({ seed: 'champ' }, {}, 3);
+    expect(new Set(g.titles.map((t) => t.season))).toEqual(new Set([2027, 2028, 2029]));
+    for (const c of CHAMPS) expect(g.titles.some((t) => t.champ === c.id && t.season === 2028), c.id).toBe(true);
+    expect(new Set(g.titles.filter((t) => t.cat === 'L2WD').map((t) => t.top[0].name)).size).toBeGreaterThan(5);
+    expect(g.rounds.every((r) => r.season === 2030)).toBe(true);
+    const racing = g.rivals.filter((r) => !r.away).length; expect(racing).toBeGreaterThan(150); expect(racing).toBeLessThan(230);
+    expect(g.rivals.some((r) => r.met > 2)).toBe(true);
+  });
+  it('keeps rivals to a believable number of starts', () => {
+    const g = newGame({ ...DEFAULT_SETUP, seed: 'starts' }); while (yearOf(g.day + 1) === 2027) { tick(g); g.decisions = []; }
+    const n = new Map<string, number>(); for (const r of g.rounds) for (const [id] of r.rows) n.set(id, (n.get(id) ?? 0) + 1);
+    expect(Math.max(...n.values())).toBeLessThan(15); expect(n.size).toBeGreaterThan(140);
+    for (const r of g.rounds) expect(new Set(r.rows.map((x) => x[0])).size).toBe(r.rows.length);
+  });
+  it('scores the player with the same result the report shows', () => {
+    const g = career({ seed: 'score', driving: 'experienced' }, { car: 'civic' }, 1); expect(g.reports.length).toBeGreaterThan(0);
+    for (const r of g.reports.filter((x) => x.result === 'finished')) { const p = r.points!.find((x) => x.cat === r.cls); if (p) expect(p.pos).toBe(r.pos); expect(r.points!.find((x) => x.cat === 'overall')!.pos).toBe(r.overall); }
+  });
+});
+
+describe('scenarios and older saves', () => {
+  it.each(SCENARIOS.map((s) => [s.id, s] as const))('%s is playable and its goal is reachable', (id, sc) => {
+    let done = 0, started = 0;
+    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      const g = career({ ...sc.setup, scenario: id, seed }, { car: sc.car!.model, reserve: 300, maxEvents: 6 }, id === 'title' ? 5 : 4);
+      started += g.reports.length; done += Number(g.goal!.done !== null);
+      expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash);
+    }
+    expect(started).toBeGreaterThan(8); expect(done).toBeGreaterThan(0);
+  });
+  it('opens a real v0.1 save and plays on', () => {
+    const raw = structuredClone(saveV1) as unknown as GameState, cash = raw.cash, reps = raw.reports.length;
+    const g = migrate(raw)!; expect(g.version).toBe(SAVE_VERSION); expect(g.cash).toBe(cash); expect(g.reports).toHaveLength(reps);
+    for (let i = 0; i < 400; i++) { tick(g); g.decisions = []; }
+    expect(g.titles.length).toBeGreaterThan(20); expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash);
+  });
+  it('refuses saves from the future', () => { const g = newGame(DEFAULT_SETUP); g.version = 99; expect(migrate(g)).toBeNull(); });
 });

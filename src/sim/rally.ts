@@ -1,7 +1,7 @@
-import { CARS, CLASS_NAME, COMP, COMPS, type ClassKey, type CompKey } from '../data/cars';
+import { fieldCar, KIN } from '../data/entries';
+import { CLASS_NAME, COMP, COMPS, type ClassKey, type CompKey } from '../data/cars';
 import { K } from '../data/constants';
 import { STAGE_A, STAGE_B } from '../data/names';
-import { crow } from '../data/geo';
 import { car as getCar, country, mail, post, refuse, uid } from './core';
 import { effSkill, gain } from './career';
 import { yearOf } from './dates';
@@ -9,6 +9,8 @@ import { meetPeople, personOf } from './people';
 import { checkTrip, estimate, eventOf, haulCost, route } from './plan';
 import { bestTires, buyTires, addTires, carName, model, wearRate } from './vehicles';
 import { chance, clamp, int, norm, pick, rand, range } from './rng';
+import { fieldFor, mainGround, recordPlayer, rivalPace } from './rivals';
+import { pointsEarned } from './champ';
 import type { Aggro, Car, Entry, EventReport, GameState, Racer, Rally, Skill, Stage, SvcTask, Surf, Tire } from './types';
 
 export const AGGRO: Record<Aggro, { name: string; pace: number; wear: number; risk: number; note: string }> = {
@@ -67,25 +69,9 @@ function stageList(g: GameState, e: Entry): Stage[] {
   if (late) out.forEach((s) => { s.night = s.loop === loops - 1; });
   return out;
 }
-const CLASS_W: [ClassKey, number][] = [['L2WD', 0.3], ['O2WD', 0.22], ['NA4WD', 0.2], ['O4WD', 0.28]];
-function rivalPace(g: GameState, cls: ClassKey, skill: number, surf: 'gravel' | 'snow' | 'tarmac' | 'sand') {
-  const ms = CARS.filter((m) => m.cls === cls), m = ms[Math.floor(rand(g) * ms.length)];
-  // Rivals also have imperfect notes, worn tires and short nights.
-  return m.pace[surf] + (100 - skill) * 0.17 + 3.4;
-}
-export function seedRivals(g: GameState, homes: { id: string; lat: number; lon: number; name: string; state: string }[], names: () => string) {
-  for (let i = 0; i < 190; i++) {
-    let x = rand(g), cls: ClassKey = 'L2WD';
-    for (const [k, w] of CLASS_W) { x -= w; if (x < 0) { cls = k; break; } }
-    const h = pick(g, homes), national = cls === 'O4WD' && chance(g, 0.45), ms = CARS.filter((m) => m.cls === cls), m = pick(g, ms);
-    g.rivals.push({ id: uid(g, 'r'), name: names(), car: national ? pick(g, ['Rally2 Fiesta', 'Prepared STI', 'Mitsubishi Evo IX', 'Open Class WRX']) : m.short, cls, skill: clamp(Math.round((national ? 76 : 50) + norm(g) * (national ? 8 : 15)), 14, 96), home: `${h.name}, ${h.state}`, lat: h.lat, lon: h.lon, reliab: clamp(Math.round(68 + norm(g) * 12), 35, 95), events: 0, wins: 0, national });
-  }
-}
 function buildField(g: GameState, e: Entry): Racer[] {
-  const ev = eventOf(e), n = Math.max(9, Math.round(ev.field * (e.level === 'national' ? 0.38 : ev.national ? 0.62 : 0.95) * range(g, 0.85, 1.1)));
-  const main = (Object.entries(ev.surface) as ['gravel' | 'snow' | 'tarmac' | 'sand', number][]).sort((a, b) => b[1] - a[1])[0][0];
-  const pool = g.rivals.map((r) => ({ r, w: Math.exp(-crow(r.lat, r.lon, ev.lat, ev.lon) / 750) * (e.level === 'national' ? (r.national ? 3 : r.skill > 55 ? 0.6 : 0.1) : r.national ? 0.12 : 1) * range(g, 0.3, 1.4) })).sort((a, b) => b.w - a.w).slice(0, n);
-  return pool.map(({ r }) => { r.events++; return { id: r.id, name: r.name, car: r.car, cls: r.cls, total: 0, out: false, pace: rivalPace(g, r.cls, r.skill, main) - (r.national ? 2 : 0), reliab: r.reliab, skill: r.skill, times: [] }; });
+  const ev = eventOf(e), surf = mainGround(ev);
+  return fieldFor(g, g, ev, e.level, e.season).map((r) => ({ id: r.id, name: r.name, car: r.car, cls: r.cls, total: 0, out: false, pace: rivalPace(g, r, surf), reliab: r.reliab, skill: r.skill, times: [] }));
 }
 export function beginRally(g: GameState, e: Entry) {
   const bad = startProblems(g, e);
@@ -471,12 +457,20 @@ export function scrounge(g: GameState, k: CompKey) {
   const r = g.rally!, s = r.svc!;
   if (s.asked.includes(k)) refuse('You already asked everyone.');
   s.asked.push(k); s.minutes -= 3;
-  const m = model(rcar(g));
-  if (chance(g, 0.28 + g.rep / 160 + (m.id === 'jetta' || m.id === 'wrx' || m.id === 'impreza' ? 0.12 : 0))) {
-    const cost = Math.round(m.parts[k] * 0.3); post(g, 'Spares', -cost, `${COMP[k].name} parts from another team`, { entry: r.entry });
+  const m = model(rcar(g)), here = donors(g);
+  if (chance(g, scroungeOdds(g))) {
+    // A retired car is the best parts shelf in the paddock.
+    const out = here.filter((x) => x.out), from = here.length ? pick(g, out.length ? out : here) : null;
+    const cost = Math.round(m.parts[k] * (from ? 0.25 : 0.4)); post(g, 'Spares', -cost, `${COMP[k].name} parts from ${from ? from.name : 'another team'}`, { entry: r.entry });
     r.spares[k] = (r.spares[k] ?? 0) + 1; g.spares[k]++;
-    say(r, 'Service', `Another crew sold you what you needed for ${COMP[k].name.toLowerCase()}.`, 'good');
-  } else say(r, 'Service', `Nobody in the paddock has ${COMP[k].name.toLowerCase()} parts that fit.`, 'bad');
+    say(r, 'Service', from ? `${from.name} ${from.out ? `is out, and sold you ${COMP[k].name.toLowerCase()} parts off the ${from.car}` : `runs a ${from.car} too, and had ${COMP[k].name.toLowerCase()} parts in the trailer`}.` : `Somebody had ${COMP[k].name.toLowerCase()} parts that nearly fit. Now they fit.`, 'good');
+  } else say(r, 'Service', here.length ? `${here.length === 1 ? 'The one other team with a car like yours needs' : `${here.length} teams run cars like yours, and all of them need`} their own ${COMP[k].name.toLowerCase()} parts.` : `Nobody else here has ever worked on a ${m.short}.`, 'bad');
+}
+/** Cars in this rally that share parts with yours. */
+export const donors = (g: GameState) => { const kin = KIN[model(rcar(g)).id]; return g.rally!.field.filter((x) => fieldCar(x.car)?.[3] === kin); };
+export function scroungeOdds(g: GameState) {
+  const here = donors(g), n = here.length + here.filter((x) => x.out).length * 0.5;
+  return clamp(0.12 + g.rep / 220 + 0.66 * (1 - 0.86 ** n), 0.05, 0.92);
 }
 export function servicePlan(g: GameState) {
   const s = g.rally!.svc!;
@@ -592,6 +586,9 @@ export function closeRally(g: GameState): EventReport {
   const costs: Record<string, number> = {};
   for (const x of g.ledger) if (x.entry === e.id) costs[x.cat] = (costs[x.cat] ?? 0) - x.amt;
   rep.costs = Object.entries(costs).filter((x) => x[1] !== 0).map(([cat, amt]) => ({ cat, amt })); rep.total = rep.costs.reduce((s, x) => s + x.amt, 0);
+  recordPlayer(g, rep);
+  const round = g.rounds.find((x) => x.event === rep.event && x.season === rep.season && x.level === rep.level);
+  if (round && rep.result !== 'dns') rep.points = pointsEarned(rep, round);
   e.status = 'done';
   g.reports.push(rep); g.rally = null;
   return rep;

@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.1**. It runs entirely in the browser, with no server, account or API key.
+This is **v0.2**: championships, rivals with ongoing careers, four handcrafted starts and twelve cars. It runs entirely in the browser, with no server, account or API key.
 
 ## Run it
 
@@ -17,18 +17,29 @@ npm run typecheck
 
 `dist/` uses relative paths, so it can be hosted in any folder of a static site.
 
+## Deploy
+
+The live game is at https://privateer.mj26gaming.workers.dev, served as static files by a Cloudflare Worker named `privateer`. With the `cf` CLI signed in:
+
+```sh
+npm run typecheck && npm test && npm run build && cf deploy ./dist
+```
+
+This uploads only `dist/`. The Worker takes its name from `package.json`.
+
 ## Saves
 
-Careers autosave to IndexedDB in the current browser. Each career is its own slot. Use **Save and menu** to export JSON, and the title screen to import it. Importing never overwrites an existing career.
+Careers autosave to IndexedDB in the current browser. Each career is its own slot. Use **Save and menu** to export JSON, and the title screen to import it. Importing never overwrites an existing career. Saves from v0.1 are upgraded when opened (`src/sim/migrate.ts`): results and standings for the current season are filled in, and earlier seasons have no champions listed.
 
 ## How the code is organized
 
 | Path | What it holds |
 |---|---|
-| `src/data` | Rallies, cars, jobs, costs, names, cities and map shapes. Balance numbers live in `constants.ts`. |
+| `src/data` | Rallies, championships, starting scenarios, cars, jobs, costs, names, cities and map shapes. Balance numbers live in `constants.ts`. |
 | `src/sim` | The simulation. Plain functions over one JSON state (`types.ts`), with no React or browser code. |
 | `src/ui` | React screens, the store, and IndexedDB storage. |
 | `tests` | Vitest tests, plus `bot.ts`, which plays whole careers automatically. |
+| `docs` | `SOURCES.md` lists the real event behind each fictional one. |
 | `tools` | `balance.mjs` prints averages over many automated careers. `build-geo.mjs` rebuilds cities and distances. |
 
 - All randomness comes from a seeded generator stored in the save, so the same seed and choices give the same career.
@@ -37,11 +48,13 @@ Careers autosave to IndexedDB in the current browser. Each career is its own slo
 
 ## Real data and estimates
 
-The rallies are real ARA, NRS and CRC events. Dates follow each event's usual weekend, so a given season may differ from the organizer's calendar. Every event links to its source, and the event panel marks game estimates with `*`. Canadian fees are converted to US dollars.
+The rallies and rally schools are fictional. Their dates, routes, fees and service times are modelled on real events, listed in `docs/SOURCES.md`. Dates follow each event's usual weekend. The event panel marks game estimates with `*`, and Canadian fees are converted to US dollars.
+
+What people drive comes from real 2026 results: 707 starts at 15 American rally weekends, published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals are kept (`src/data/entries.ts`). Driving a common car pays off: other teams at the event can sell you parts at service, and used parts turn up sooner at home.
 
 Estimated or invented: car prices, wear and failure rates, pace, stage names and individual stage lengths, competitors, sponsors, crew, and any event field marked `*`. Road distances were precomputed with OSRM from OpenStreetMap data. Map shapes come from Natural Earth.
 
-Check with the organizer before planning a real trip.
+Championship points follow the [ARA 2026 Championship Procedures](https://www.americanrallyassociation.org/) and the [CARS 2026 National Rally Regulations](https://carsrally.ca/). The game leaves out ARA power stage points and the minimum spread of regions. I found no published points table for NASA Rally Sport or the Canadian regional series, so those are estimates, marked with `*`.
 
 ## Balance check
 

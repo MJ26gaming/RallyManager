@@ -40,6 +40,7 @@ export const JOBS: Job[] = [
   { id: 'engineer', title: 'Mechanical engineer', salary: 75000, takeHome: 4700, living: 3500, pto: 15, flex: 'Moderate', mech: 0, overtime: 26, note: 'Regular hours and a manager who thinks rally is a kind of protest.' },
   { id: 'tech', title: 'Automotive technician', salary: 55000, takeHome: 3650, living: 2700, pto: 10, flex: 'Low', mech: 18, overtime: 34, note: 'Real wrenching skill and a lift after hours. Very little time off, and none of it at short notice.' },
   { id: 'dev', title: 'Remote software developer', salary: 115000, takeHome: 6850, living: 5250, pto: 20, flex: 'High', mech: -12, overtime: 45, note: 'Travel days cost half, because you can work from the passenger seat. You own one screwdriver.' },
+  { id: 'student', title: 'Engineering student, part-time work', salary: 24000, takeHome: 1850, living: 1350, pto: 12, flex: 'High', mech: 10, overtime: 17, note: 'Classes bend more than bosses do. There is a welder, and there is no money.' },
 ];
 export type Lodging = 'camp' | 'truck' | 'motel' | 'hotel';
 export type Transport = 'owned' | 'borrowed' | 'rented';

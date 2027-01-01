@@ -1,3 +1,6 @@
+import { useMemo } from 'react';
+import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
+import { myTables } from '../../sim/champ';
 import { car, disposable } from '../../sim/core';
 import { fmtDay, fmtShort, yearOf, dayFrom, MONTHS, ymd } from '../../sim/dates';
 import { deadlines, estimate, eventOf, live } from '../../sim/plan';
@@ -54,6 +57,7 @@ export function Dashboard() {
   const g = useGame(), c = car(g), y = yearOf(g.day), todo = outstanding(g), f = forecast(g), st = careerStats(g);
   const next: Entry | undefined = g.entries.find((e) => live(e) && e.status !== 'planned') ?? g.entries.find(live);
   const ev = next && eventOf(next), est = next && estimate(g, next);
+  const tables = useMemo(() => myTables(g), [g]);
   return (
     <>
       <div className="head"><div><h1>{g.team}</h1><p>{g.driver}, {g.job.title.toLowerCase()}. {next ? `${ev!.name} is ${next.start - g.day} days out.` : 'Nothing on the schedule yet.'}</p></div></div>
@@ -85,6 +89,10 @@ export function Dashboard() {
             <div className="stats"><Stat label="Savings" value={money(g.cash)} bad={g.cash < 0} /><Stat label={`Dec 31, ${y}`} value={money(f.end)} bad={f.end < 0} note="Projected" /><Stat label="Left each month" value={money(disposable(g))} /><Stat label={`Rally in ${y}`} value={money(st.year)} /></div>
             {f.low.cash < 0 && <p className="note bad">Your plan goes {money(-f.low.cash)} into credit around {fmtShort(f.low.day)}.</p>}
           </Panel>
+          {(g.goal || tables.length > 0) && <Panel title="Season so far" side={<button type="button" className="small" onClick={() => go('standings')}>Standings</button>}>
+            {g.goal && <p><b>{g.goal.done === null ? 'Goal' : 'Goal reached'}:</b> {g.goal.text}</p>}
+            {tables.slice(0, 2).map((m) => <p key={m.champ + m.cat}>P{m.pos} of {m.of} in {CHAMP_BY_ID[m.champ].short}, {CAT_NAME[m.cat]}. {m.pts} points{m.behind ? `, ${m.behind} behind` : ', leading'}.</p>)}
+          </Panel>}
           <Panel title={c ? carName(c) : 'No car'} side={<button type="button" className="small" onClick={() => go('garage')}>Garage</button>}>
             {c ? <table><tbody>{COMPS.map((k) => <tr key={k}><td>{COMP[k].name}</td><td style={{ width: '38%' }}><Bar v={c.comps[k].known} err={c.comps[k].err} /></td><td className="r soft">{condWord(c.comps[k].known)}</td></tr>)}</tbody></table> : <Empty>The market has {num(g.market.length)} cars listed.</Empty>}
           </Panel>

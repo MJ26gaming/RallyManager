@@ -1,5 +1,7 @@
 import type { ClassKey, CompKey } from '../data/cars';
 import type { Lodging, Transport } from '../data/constants';
+import type { Cat, ChampId } from '../data/championships';
+import type { GoalId } from '../data/scenarios';
 
 export type LedgerCat =
   | 'Opening balance' | 'Paycheck' | 'Living' | 'Unpaid leave' | 'Side work' | 'Bonus' | 'Household' | 'Interest' | 'Sponsor' | 'Car sale' | 'Tire sale'
@@ -13,6 +15,8 @@ export interface Car {
   /** 0 is straight. Permanent misalignment left by crashes and poor repairs. */
   twist: number; totalled: boolean; hold: boolean; prep: number; stageMiles: number; paid: number; bought: number;
   shopUntil: number; readyDay: number; history: { day: number; text: string }[]; saleListed: { ask: number; until: number } | null;
+  /** Someone else owns part of it and pays that share of repairs. */
+  coOwner?: { person: string; share: number };
 }
 export interface Listing { id: string; car: Car; price: number; city: string; miles: number; haul: number; blurb: string; seller: string; expires: number; inspected: boolean }
 export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | 'used' | 'award'; tread: number; status: 'ok' | 'flat' | 'dead'; bought: number; cost: number; promo: boolean }
@@ -53,13 +57,19 @@ export type Fx =
   | { t: 'sellcar'; car: string; amt: number } | { t: 'start'; entry: string } | { t: 'renew'; sponsor: string } | { t: 'comp'; comp: CompKey; d: number } | { t: 'endcareer' };
 export interface Decision { id: string; day: number; title: string; body: string; choices: Choice[] }
 
-export interface Rival { id: string; name: string; car: string; cls: ClassKey; skill: number; home: string; lat: number; lon: number; reliab: number; events: number; wins: number; national: boolean }
+export interface Rival { id: string; name: string; car: string; cls: ClassKey; skill: number; home: string; lat: number; lon: number; reliab: number; events: number; wins: number; national: boolean;
+  /** Starts they can afford this year, the season they return (0 when racing), and the record against you. */
+  plan: number; away: number; since: number; met: number; beat: number }
+/** One finished rally: [driver id, class, did not finish] in finishing order. */
+export interface Round { event: string; season: number; level: 'regional' | 'national'; rows: [string, ClassKey, 0 | 1][] }
+export interface Title { season: number; champ: ChampId; cat: Cat; top: { name: string; pts: number; you: boolean }[]; you: { pos: number; of: number; pts: number } | null }
+export interface Goal { id: GoalId; text: string; done: number | null }
 
 export interface EventReport {
   id: string; entry: string; event: string; name: string; start: number; season: number; level: 'regional' | 'national'; cls: ClassKey; carName: string; car: string; codriver: string; crew: string[];
   result: 'finished' | 'retired' | 'crashed' | 'broke' | 'dns'; why: string; pos: number; of: number; overall: number; overallOf: number; time: number; penalties: number;
   miles: number; milesTotal: number; stagesDone: number; stagesTotal: number; costs: { cat: string; amt: number }[]; total: number;
-  before: Record<CompKey, number>; after: Record<CompKey, number>; skills: Partial<Record<Skill, number>>; rep: number; award: string | null; log: string[]; pto: number; standings: { name: string; car: string; time: number | null; you: boolean }[];
+  before: Record<CompKey, number>; after: Record<CompKey, number>; skills: Partial<Record<Skill, number>>; rep: number; award: string | null; log: string[]; pto: number; standings: { name: string; car: string; time: number | null; you: boolean }[]; points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
 }
 
 /* ---------- Rally weekend ---------- */
@@ -93,5 +103,5 @@ export interface GameState {
   people: Person[]; entries: Entry[]; tasks: Task[]; shop: ShopJob[]; sponsors: Sponsor[]; training: Training[]; trainingLog: { day: number; text: string }[];
   promoYear: number; mail: Mail[]; decisions: Decision[]; rally: Rally | null; reports: EventReport[]; rivals: Rival[]; milestones: Record<string, number>;
   seasons: { year: number; cash: number; events: number; finishes: number; spend: number; miles: number; best: string }[]; over: string | null;
-  lifeDay: number;
+  lifeDay: number; rounds: Round[]; titles: Title[]; goal: Goal | null;
 }

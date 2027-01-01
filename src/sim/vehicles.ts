@@ -1,5 +1,6 @@
 import { CARS, CAR_BY_ID, COMP, COMPS, type CarModel, type CompKey } from '../data/cars';
 import { CITIES, cityOf, crow } from '../data/geo';
+import { COMMON, KIN } from '../data/entries';
 import { K } from '../data/constants';
 import { atHome, car as getCar, dealFactor, mail, pay, post, refuse, uid } from './core';
 import { fmtDay } from './dates';
@@ -43,8 +44,8 @@ export function newListing(g: GameState, m: CarModel): Listing {
 }
 export function refreshMarket(g: GameState) {
   g.market = g.market.filter((l) => l.expires > g.day);
-  for (const m of CARS) if (!g.market.some((l) => l.car.model === m.id)) g.market.push(newListing(g, m));
-  while (g.market.length < 9) g.market.push(newListing(g, pick(g, CARS)));
+  for (const m of CARS) if (!m.rare && !g.market.some((l) => l.car.model === m.id)) g.market.push(newListing(g, m));
+  while (g.market.length < 12) { const rare = chance(g, 0.3); g.market.push(newListing(g, pick(g, CARS.filter((m) => !!m.rare === rare)))); }
   g.market.sort((a, b) => a.price - b.price);
   g.marketDay = g.day + 14;
 }
@@ -78,12 +79,17 @@ export function removeCar(g: GameState, id: string) {
   for (const e of g.entries) if (e.car === id) e.car = null;
   if (g.activeCar === id) g.activeCar = g.cars[0]?.id ?? null;
 }
+/** Bank a sale, paying out anyone who owns part of the car. */
+export function sellTo(g: GameState, c: Car, amt: number, memo: string) {
+  post(g, 'Car sale', amt, memo, { car: c.id });
+  if (c.coOwner) post(g, 'Car sale', -amt * c.coOwner.share, `${g.people.find((p) => p.id === c.coOwner!.person)?.name ?? 'Your co-owner'}'s share of the ${model(c).short}`, { car: c.id });
+  removeCar(g, c.id);
+}
 export function sellNow(g: GameState, id: string) {
   atHome(g);
   const c = getCar(g, id) ?? refuse('No such car.');
   if (c.shopUntil > g.day) refuse('It is in pieces at the shop. Wait until it comes back.');
-  post(g, 'Car sale', quickOffer(c), `Quick sale, ${carName(c)}`, { car: id });
-  removeCar(g, id);
+  sellTo(g, c, quickOffer(c), `Quick sale, ${carName(c)}`);
 }
 export function listForSale(g: GameState, id: string) {
   atHome(g);
@@ -93,6 +99,8 @@ export function listForSale(g: GameState, id: string) {
 
 /* ---------- Workshop ---------- */
 export const inShop = (g: GameState, c: Car) => c.shopUntil > g.day;
+/** Used parts for popular cars turn up sooner. 1 for an oddball, about 0.5 for a Subaru. */
+const usedWait = (m: CarModel) => 1 - Math.min(0.5, Math.sqrt(COMMON[KIN[m.id]] / 1000) * 0.85);
 export interface Quote { method: Method; label: string; cost: number; hours: number; days: number; result: string; disabled?: string }
 export function quotes(g: GameState, c: Car, k: CompKey): Quote[] {
   const m = model(c), info = COMP[k], base = m.parts[k] * dealFactor(g, 'parts');
@@ -104,7 +112,7 @@ export function quotes(g: GameState, c: Car, k: CompKey): Quote[] {
   const top = Math.round(82 + g.skills.mechanic * 0.15);
   return [
     { method: 'service', label: ch ? 'Straighten and weld at home' : 'Service and adjust', cost: r50(base * (ch ? 0.16 : 0.13)), hours: Math.round(info.hours * 0.35 * slow * 2) / 2, days: 0, result: `Up to +16, no higher than ${cap}`, disabled: dead ?? (c.comps[k].known >= cap - 1 ? 'Servicing will not improve it further' : undefined) },
-    { method: 'used', label: ch ? 'Graft in cut sections' : 'Fit used parts', cost: r50(base * 0.42), hours: Math.round(info.hours * slow * 2) / 2, days: Math.round((m.partsDays[0] + m.partsDays[1]) / 2) + 2, result: '55 to 84, luck of the draw', disabled: dead },
+    { method: 'used', label: ch ? 'Graft in cut sections' : 'Fit used parts', cost: r50(base * 0.42), hours: Math.round(info.hours * slow * 2) / 2, days: Math.round(((m.partsDays[0] + m.partsDays[1]) / 2) * usedWait(m)) + 2, result: '55 to 84, luck of the draw', disabled: dead },
     { method: 'new', label: ch ? 'New sections and seam weld' : 'Fit new parts', cost: r50(base), hours: Math.round(info.hours * slow * 2) / 2, days: m.partsDays[1], result: `About ${top - 6} to ${Math.min(100, top + 4)}`, disabled: dead },
     { method: 'pro', label: ch ? 'Frame rack and certified welding' : 'Rally shop rebuild', cost: r50(base * 1.1 + info.hours * 0.8 * K.shopRate * dealFactor(g, 'labor')), hours: 0, days: Math.round(7 + info.hours * 0.55), result: ch ? '93 to 99, straightened' : '93 to 99', disabled: dead },
   ];
@@ -116,12 +124,13 @@ export function orderRepair(g: GameState, carId: string, k: CompKey, method: Met
   if (q.disabled) refuse(q.disabled);
   if (g.tasks.some((t) => t.car === carId && t.comp === k) || g.shop.some((s) => s.car === carId && s.comp === k)) refuse('That job is already under way.');
   pay(g, 'Repairs', q.cost, `${COMP[k].name}: ${q.label.toLowerCase()}`, { car: carId });
+  if (c.coOwner) post(g, 'Repairs', q.cost * c.coOwner.share, `${g.people.find((p) => p.id === c.coOwner!.person)?.name ?? 'Your co-owner'} pays their share`, { car: carId });
   if (method === 'pro') {
     const done = Math.max(g.day, c.readyDay) + q.days;
     g.shop.push({ id: uid(g, 'shop'), car: carId, comp: k, done });
     c.shopUntil = Math.max(c.shopUntil, done);
   } else {
-    const days = method === 'service' ? 0 : int(g, model(c).partsDays[0], model(c).partsDays[1]) + (method === 'used' ? 1 : 0);
+    const days = method === 'service' ? 0 : method === 'used' ? Math.round(int(g, model(c).partsDays[0], model(c).partsDays[1]) * usedWait(model(c))) + 1 : int(g, model(c).partsDays[0], model(c).partsDays[1]);
     g.tasks.push({ id: uid(g, 'task'), kind: 'repair', title: `${COMP[k].name}: ${q.label.toLowerCase()}`, hours: q.hours, done: 0, ready: Math.max(g.day, c.readyDay) + days, car: carId, comp: k, method });
   }
 }

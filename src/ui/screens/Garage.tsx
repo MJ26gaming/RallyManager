@@ -1,3 +1,4 @@
+import { howCommon } from '../../data/entries';
 import { useState } from 'react';
 import { K } from '../../data/constants';
 import { CAR_BY_ID, CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
@@ -50,7 +51,7 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
           </Panel>
           <WorkList />
           <Panel title="History"><ul className="list" style={{ maxHeight: 210, overflowY: 'auto' }} tabIndex={0} aria-label="Car history">{[...c.history].reverse().map((h, i) => <li key={i}>{h.text} <small>{fmtShort(h.day)}, {yearOf(h.day)}</small></li>)}</ul></Panel>
-          <Panel title="Sell this car">
+          <Panel title="Sell this car">{c.coOwner && <p><b>{g.people.find((p) => p.id === c.coOwner!.person)?.name} owns {Math.round(c.coOwner.share * 100)}% of this car</b>, pays that share of repairs, and gets it back when you sell.</p>}
             <p>A dealer would give you {money(quickOffer(c))} today. Advertising it takes two to six weeks and usually brings more.</p>
             <div className="row"><button type="button" onClick={() => act((s) => listForSale(s, c.id))}>{c.saleListed ? `Listed at ${money(c.saleListed.ask)}. Take it down` : 'Advertise it'}</button>{sell ? <><button type="button" className="danger" onClick={() => { act((s) => sellNow(s, c.id)); setSell(false); }}>Yes, sell for {money(quickOffer(c))}</button><button type="button" className="quiet" onClick={() => setSell(false)}>Keep it</button></> : <button type="button" className="quiet" onClick={() => setSell(true)}>Sell today</button>}</div>
           </Panel>
@@ -76,7 +77,7 @@ function TireTab() {
         <Panel title="Buy tires">
           <table><tbody>{([['new', 'New gravel', 'Full tread, counts for contingency'], ['used', 'Used gravel', 'Takeoffs, 38 to 68% tread'], ['winter', 'Winter', 'Needed for snow and ice']] as const).map(([k, n, d]) => <tr key={k}><td><b>{n}</b><br /><small>{d}</small></td><td className="r">{money(tirePrice(g, k))}</td><td><div className="row" style={{ justifyContent: 'end' }}><button type="button" className="small" aria-label={`Buy 1 ${n}`} onClick={() => buy(k, 1)}>1</button><button type="button" className="small" aria-label={`Buy 2 ${n}`} onClick={() => buy(k, 2)}>2</button><button type="button" className="small" aria-label={`Buy 4 ${n}`} onClick={() => buy(k, 4)}>4</button></div></td></tr>)}</tbody></table>
           <p><b>Tire contingency.</b> {g.promoYear === yearOf(g.day) ? `Registered for ${g.promoYear}.` : 'Register when you enter an ARA event.'} A class podium with five starters, finishing on four new gravel tires bought at full price in the last 180 days, earns three, two or one free tires.</p>
-          <small>Modelled on the Hoosier program published for 2025 ARA national events. The game also allows regional entries.</small>
+          <small>Modelled on a real tire maker's program.</small>
         </Panel>
         <Panel title="Spares for the service van">
           <table><tbody>{COMPS.map((k) => <tr key={k}><td>{COMP[k].spare}<br /><small>For {COMP[k].name.toLowerCase()}</small></td><td className="r"><b>{g.spares[k]}</b></td><td className="r"><button type="button" className="small" aria-label={`Buy ${COMP[k].spare}`} disabled={!c} onClick={() => act((s) => buySpare(s, k))}>{money(sparePrice(g, c, k))}</button></td></tr>)}</tbody></table>
@@ -106,6 +107,7 @@ function Market({ onBuy }: { onBuy: () => void }) {
           <table><tbody>
             <tr><td>Class</td><td className="r">{CLASS_NAME[m.cls]}, {m.drive}</td></tr>
             <tr><td>Off the pace of a top car</td><td className="r">{m.pace.gravel}% gravel, {m.pace.snow}% snow</td></tr>
+            <tr><td>Seen on entry lists<br /><small>More of them means more people with parts to lend</small></td><td className="r">{howCommon(m.id)}</td></tr>
             <tr><td>Running cost per 100 stage miles</td><td className="r">{money(wear + tires + fuel)}</td></tr>
             <tr><td><small>Parts, tires, fuel</small></td><td className="r"><small>{money(wear)}, {money(tires)}, {money(fuel)}</small></td></tr>
             <tr><td>Bring it home</td><td className="r">{money(l.haul)}, {num(l.miles)} mi</td></tr>

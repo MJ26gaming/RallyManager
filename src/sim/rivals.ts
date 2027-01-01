@@ -1,0 +1,113 @@
+import { CARS, type ClassKey } from '../data/cars';
+import { CITIES, crow } from '../data/geo';
+import { EVENTS, type RallyEvent } from '../data/events';
+import { CLASS_W, FIELD, fieldCar, WORKS } from '../data/entries';
+import { FIRST, LAST } from '../data/names';
+import { YOU } from './champ';
+import { mail, uid } from './core';
+import { eventDates, yearOf } from './dates';
+import { chance, clamp, hash, int, norm, pick, rand, range, type HasRng } from './rng';
+import { newListing } from './vehicles';
+import type { EventReport, GameState, Rival, Round } from './types';
+
+type Level = 'regional' | 'national';
+type Ground = 'gravel' | 'snow' | 'tarmac' | 'sand';
+export const mainGround = (ev: RallyEvent) => (Object.entries(ev.surface) as [Ground, number][]).sort((a, b) => b[1] - a[1])[0][0];
+
+export function rivalPace(h: HasRng, r: Pick<Rival, 'cls' | 'skill' | 'car' | 'national'>, surf: Ground) {
+  const like = fieldCar(r.car)?.[2], m = CARS.find((x) => x.id === like) ?? pick(h, CARS.filter((x) => x.cls === r.cls && !x.rare));
+  // Rivals also have imperfect notes, worn tires and short nights.
+  return m.pace[surf] + (100 - r.skill) * 0.17 + 3.4 - (r.national ? 2 : 0);
+}
+export function carFor(h: HasRng, cls: ClassKey, national: boolean) {
+  const from = national ? WORKS : FIELD[cls]; let x = rand(h) * from.reduce((a, f) => a + f[1], 0);
+  for (const f of from) { x -= f[1]; if (x < 0) return f[0]; }
+  return from[0][0];
+}
+function makeRival(g: GameState, names: () => string, rookie: boolean): Rival {
+  let x = rand(g), cls: ClassKey = 'L2WD';
+  for (const [k, w] of CLASS_W) { x -= w; if (x < 0) { cls = k; break; } }
+  const h = pick(g, HOMES), national = !rookie && cls === 'O4WD' && chance(g, 0.33);
+  return { id: uid(g, 'r'), name: names(), car: carFor(g, cls, national), cls, skill: clamp(Math.round((national ? 76 : rookie ? 38 : 50) + norm(g) * (national ? 8 : 15)), 14, 96), home: `${h.name}, ${h.state}`, lat: h.lat, lon: h.lon, reliab: clamp(Math.round(68 + norm(g) * 12), 35, 95), events: 0, wins: 0, national, plan: national ? int(g, 5, 9) : int(g, 2, 7), away: 0, since: yearOf(g.day), met: 0, beat: 0 };
+}
+const HOMES = CITIES.filter((c) => c.pop > 40000);
+const namer = (g: GameState) => { const used = new Set([...g.rivals.map((r) => r.name), ...g.people.map((p) => p.name), g.driver]); return () => { let n = ''; do n = `${pick(g, FIRST)} ${pick(g, LAST)}`; while (used.has(n)); used.add(n); return n; }; };
+export function seedRivals(g: GameState) { const nm = namer(g); for (let i = 0; i < 190; i++) g.rivals.push(makeRival(g, nm, false)); }
+
+/** Who turns up. Close to home, inside their budget for the year, and not already entered at the other level. */
+export function fieldFor(g: GameState, h: HasRng, ev: RallyEvent, level: Level, season: number): Rival[] {
+  const n = Math.max(6, Math.round(ev.field * (level === 'national' ? 0.38 : ev.national ? 0.62 : 0.95) * range(h, 0.85, 1.1)));
+  const starts = new Map<string, number>(), busy = new Set<string>();
+  for (const r of g.rounds) if (r.season === season) for (const [id] of r.rows) { starts.set(id, (starts.get(id) ?? 0) + 1); if (r.event === ev.id) busy.add(id); }
+  return g.rivals.filter((r) => r.away <= season && !busy.has(r.id)).map((r) => ({ r, w: Math.exp(-crow(r.lat, r.lon, ev.lat, ev.lon) / 750) * Math.exp(-0.7 * Math.max(0, (starts.get(r.id) ?? 0) - r.plan + 1)) * (level === 'national' ? (r.national ? 3 : r.skill > 55 ? 0.6 : 0.1) : r.national ? 0.12 : 1) * range(h, 0.3, 1.4) })).sort((a, b) => b.w - a.w).slice(0, n).map((x) => x.r);
+}
+/** Decide a round the player is not driving in. Uses its own seed, so it never disturbs the player's luck. */
+export function simulateRound(g: GameState, ev: RallyEvent, level: Level, season: number): Round {
+  const h: HasRng = { rng: hash(`${g.seed}|${ev.id}|${level}|${season}`) }, surf = mainGround(ev), miles = (level === 'national' ? ev.national! : ev.regional).miles;
+  const rows = fieldFor(g, h, ev, level, season).map((r) => ({ r, pace: rivalPace(h, r, surf) + norm(h) * 1.7, out: chance(h, 1 - Math.exp(-(miles / 100) * (0.5 - r.reliab * 0.0036))) }));
+  rows.sort((a, b) => Number(a.out) - Number(b.out) || a.pace - b.pace);
+  return { event: ev.id, season, level, rows: rows.map(({ r, out }) => [r.id, r.cls, out ? 1 : 0]) };
+}
+export function record(g: GameState, round: Round) {
+  if (g.rounds.some((r) => r.event === round.event && r.season === round.season && r.level === round.level)) return;
+  g.rounds.push(round);
+  const by = new Map(g.rivals.map((r) => [r.id, r])), won = new Set<ClassKey>();
+  for (const [id, cls, out] of round.rows) { const r = by.get(id); if (r) r.events++; if (!out && !won.has(cls)) { won.add(cls); if (r) r.wins++; } }
+}
+const ends = new Map<number, Map<number, RallyEvent[]>>();
+function endingOn(day: number): RallyEvent[] {
+  const y = yearOf(day); let m = ends.get(y);
+  if (!m) { m = new Map(); for (const ev of EVENTS) { const d = eventDates(ev, y).end; m.set(d, [...(m.get(d) ?? []), ev]); } ends.set(y, m); }
+  return m.get(day) ?? [];
+}
+/** Results arrive from every rally that ends today, except the one the player is at. */
+export function dailyRounds(g: GameState) {
+  for (const ev of endingOn(g.day)) for (const level of ['national', 'regional'] as const) {
+    if (level === 'national' && !ev.national) continue;
+    const e = g.rally && g.entries.find((x) => x.id === g.rally!.entry);
+    if (e && e.event === ev.id && e.level === level) continue;
+    record(g, simulateRound(g, ev, level, yearOf(g.day)));
+  }
+}
+/** Turn the player's finished weekend into a championship round and update head-to-head records. */
+export function recordPlayer(g: GameState, rep: EventReport) {
+  const r = g.rally!, ev = EVENTS.find((x) => x.id === rep.event)!;
+  if (rep.result === 'dns') { record(g, simulateRound(g, ev, rep.level, rep.season)); return; }
+  const fin = rep.result === 'finished', rows = r.field.map((x) => ({ id: x.id, cls: x.cls, out: x.out, t: x.total }));
+  rows.push({ id: YOU, cls: rep.cls, out: !fin, t: r.total + r.penalties });
+  rows.sort((a, b) => Number(a.out) - Number(b.out) || a.t - b.t);
+  const round: Round = { event: rep.event, season: rep.season, level: rep.level, rows: rows.map((x) => [x.id, x.cls, x.out ? 1 : 0]) };
+  record(g, round);
+  const me = rows.findIndex((x) => x.id === YOU), by = new Map(g.rivals.map((x) => [x.id, x]));
+  rows.forEach((x, i) => { const v = by.get(x.id); if (!v || x.cls !== rep.cls || (x.out && !fin)) return; v.met++; if (!x.out && (!fin || i < me)) v.beat++; });
+}
+/** Winter: people sell up, come back, change cars and start out. */
+export function rivalWinter(g: GameState, season: number) {
+  const news: { met: number; text: string }[] = [], say = (r: Rival, text: string) => news.push({ met: r.met, text });
+  let gone = 0;
+  for (const r of g.rivals) {
+    r.skill = clamp(r.skill + range(g, -2, 2) + (r.events > 0 ? 0.5 : 0) + (50 - r.skill) * 0.02, 12, 96);
+    if (r.away > season) continue;
+    if (r.away === season) { r.away = 0; say(r, `${r.name} is back after time away, in a ${r.car}.`); continue; }
+    if (r.away) continue;
+    const roll = rand(g);
+    if (roll < 0.035) { r.away = 9999; gone++; say(r, `${r.name} has retired from rally.`); sellRivalCar(g, r); }
+    else if (roll < 0.085) { r.away = season + int(g, 1, 3); gone++; say(r, `${r.name} ${pick(g, ['ran out of money', 'has a new baby at home', 'wrote off the car', 'is changing jobs'])} and will miss ${season}.`); if (chance(g, 0.4)) sellRivalCar(g, r); }
+    else if (roll < 0.15 && !r.national) {
+      const up = chance(g, 0.6), order: ClassKey[] = ['L2WD', 'O2WD', 'NA4WD', 'O4WD'], cls = order[clamp(order.indexOf(r.cls) + (up ? 1 : -1), 0, 3)], was = r.car;
+      r.cls = cls; r.car = carFor(g, cls, false); if (r.car !== was) say(r, `${r.name} sold the ${was} and bought a ${r.car}.`);
+    }
+    r.plan = clamp(r.plan + int(g, -1, 1), 2, 9);
+  }
+  // Keep the grid full. Long-gone drivers are dropped once nobody has raced them.
+  const nm = namer(g); for (let i = 0; i < gone; i++) g.rivals.push(makeRival(g, nm, true));
+  g.rivals = g.rivals.filter((r) => r.away !== 9999 || r.met > 0);
+  news.sort((a, b) => b.met - a.met);
+  if (news.length) mail(g, 'Service park gossip', `What changed over the winter`, news.slice(0, 5).map((n) => n.text).join(' '), 'info');
+}
+function sellRivalCar(g: GameState, r: Rival) {
+  const m = CARS.find((x) => x.short === r.car); if (!m || !chance(g, 0.5)) return;
+  const l = newListing(g, m); l.blurb = `${r.name}'s old car. ${l.blurb}`; l.car.history.push({ day: g.day, text: `Campaigned by ${r.name}.` }); g.market.push(l); g.market.sort((a, b) => a.price - b.price);
+}
+/** The people the player has raced most, most familiar first. */
+export const nemeses = (g: GameState) => g.rivals.filter((r) => r.met > 0).sort((a, b) => b.met - a.met || b.beat - a.beat);

@@ -1,3 +1,4 @@
+import { CHAMP_BY_ID, champOf, pointsFor } from '../data/championships';
 import { CLASS_NAME } from '../data/cars';
 import { EVENTS, type RallyEvent } from '../data/events';
 import { K, LODGING, TRANSPORT, type Lodging, type Transport } from '../data/constants';
@@ -91,10 +92,11 @@ export function EventFacts({ ev, level, start, end }: { ev: RallyEvent; level: '
         <tr><td>Surface</td><td className="r">{surfaceText(ev)}</td></tr>
         <tr><td>Roughness</td><td className="r">{ev.rough <= 3 ? 'Smooth' : ev.rough <= 5 ? 'Average' : ev.rough <= 6 ? 'Rough' : 'Very rough'}*</td></tr>
         <tr><td>Service</td><td className="r">{ev.services.join(', ')} min{est('services')}</td></tr>
-        <tr><td>Published fee</td><td className="r">{ev.country === 'CA' ? 'C$' : '$'}{num(r.fee)}{est('fee')}, late {ev.country === 'CA' ? 'C$' : '$'}{num(r.late)}{est('late')}</td></tr>
+        <tr><td>Entry fee</td><td className="r">{ev.country === 'CA' ? 'C$' : '$'}{num(r.fee)}{est('fee')}, late {ev.country === 'CA' ? 'C$' : '$'}{num(r.late)}{est('late')}</td></tr>
+        <tr><td>Counts toward</td><td className="r">{CHAMP_BY_ID[champOf(ev, level)].short}, {pointsFor(ev, level, 1)} points for a win{CHAMP_BY_ID[champOf(ev, level)].est ? '*' : ''}</td></tr>
         <tr><td>Typical field</td><td className="r">About {ev.field}{est('field')}</td></tr>
       </tbody></table>
-      <small>* Estimated for the game. Everything else is from <a href={ev.source} target="_blank" rel="noreferrer">the organizer</a>, latest edition available. {ev.country === 'CA' ? `Converted at ${K.cadPerUsd} Canadian dollars.` : ''}</small>
+      <small>* Estimated for the game. This rally is fictional, and its other figures are modelled on real regulations. {ev.country === 'CA' ? `Converted at ${K.cadPerUsd} Canadian dollars.` : ''}</small>
     </div>
   );
 }

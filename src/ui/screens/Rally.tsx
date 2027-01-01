@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { K } from '../../data/constants';
 import { CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
+import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
 import { car } from '../../sim/core';
 import { fmtDay, fmtSpan } from '../../sim/dates';
 import { eventOf, estimate, live, withdraw } from '../../sim/plan';
@@ -181,6 +182,7 @@ function Service({ g }: { g: GameState }) {
       <StageCard g={g} />
       <Panel title={`Service ${s.idx + 1}`} side={<span className="clockbox">{s.minutes}:00</span>}>
         <p>Give each job to someone. People work at the same time, each on one job after another. Times are estimates and can run a third longer.</p>
+        <p><b>{R.donors(g).length ? `${R.donors(g).length} other ${R.donors(g).length === 1 ? 'team runs a car' : 'teams run cars'} that share${R.donors(g).length === 1 ? 's' : ''} parts with yours` : 'Nobody else here runs a car like yours'}</b>{R.donors(g).some((x) => x.out) ? `, and ${R.donors(g).filter((x) => x.out).length} of them ${R.donors(g).filter((x) => x.out).length === 1 ? 'is' : 'are'} already out` : ''}. Asking around for a part works about {Math.round(R.scroungeOdds(g) * 100)}% of the time.</p>
         <div className="timeline">{plan.map(({ w, ts, total }) => <div key={w.id}><span>{w.name}</span><div className="tl" role="img" aria-label={`${total} of ${s.minutes} minutes`}>{ts.map((t) => <i key={t.id} className={total > s.minutes ? 'over' : ''} style={{ width: `${(R.taskMinutes(t, w) / scale) * 100}%` }} title={t.label}>{t.label}</i>)}<span style={{ position: 'absolute', left: `${(s.minutes / scale) * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--red)' }} /></div><span className={`r ${total > s.minutes ? 'neg' : ''}`}>{total} min</span></div>)}</div>
         <div className="row"><button type="button" onClick={() => act(R.autoAssign)}>Suggest a plan</button><button type="button" className="quiet" onClick={() => act((x) => { for (const t of x.rally!.svc!.tasks) t.who = null; })}>Clear</button></div>
         <div className="scroll"><table><thead><tr><th>Job</th><th>Condition</th><th>Spares</th><th>Who</th></tr></thead><tbody>{s.tasks.map((t) => { const n = t.comp ? r.spares[t.comp] ?? 0 : 0; return (
@@ -204,6 +206,7 @@ export function ReportView({ r }: { r: EventReport }) {
     <div className="stack">
       <p>{r.result === 'finished' ? `You brought the ${r.carName} home ${resultText(r)} in ${CLASS_NAME[r.cls]}.` : `${resultText(r)}. ${r.why}.`} {r.codriver} read the notes. {r.crew.length ? `${r.crew.join(', ')} ran service.` : 'You serviced the car yourselves.'}</p>
       <div className="stats"><Stat label="Class" value={r.pos ? `P${r.pos}` : 'DNF'} note={`${r.of} starters`} /><Stat label="Overall" value={r.overall ? `P${r.overall}` : 'DNF'} note={`${r.overallOf} starters`} /><Stat label="Stage miles" value={num(r.miles, 1)} note={`of ${num(r.milesTotal, 1)}`} /><Stat label="Stage time" value={R.clock(r.time)} note={r.penalties ? `${r.penalties} s penalties` : 'No penalties'} /><Stat label="Cost" value={money(r.total)} note={r.miles ? `${money(r.total / r.miles)} per stage mile` : undefined} /><Stat label="PTO used" value={days(r.pto)} /></div>
+      {r.points && r.points.some((p) => p.pts > 0) && <p><b>Championship points.</b> {CHAMP_BY_ID[r.points[0].champ].name}: {r.points.map((p) => `${p.pts} ${p.cat === 'overall' ? 'overall' : `in ${CAT_NAME[p.cat]}`}`).join(', ')}.</p>}
       {r.award && <p className="note board">{r.award}</p>}
       <div className="cols c111">
         <div><h3>Spending</h3><table><tbody>{r.costs.map((c) => <tr key={c.cat}><td>{c.cat}</td><td className="r">{money(c.amt)}</td></tr>)}</tbody><tfoot><tr><td>Total</td><td className="r">{money(r.total)}</td></tr></tfoot></table><small>Tires and wear you already owned are not included.</small></div>

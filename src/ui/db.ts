@@ -1,5 +1,5 @@
 import type { GameState } from '../sim/types';
-import { SAVE_VERSION } from '../sim/newgame';
+import { migrate, SAVE_VERSION } from '../sim/migrate';
 
 /** IndexedDB storage. One record per career, keyed by the career id. */
 export interface SaveInfo { id: string; name: string; driver: string; home: string; day: number; cash: number; events: number; savedAt: number }
@@ -20,7 +20,11 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
   });
 }
 export const saveGame = (g: GameState) => run('readwrite', (s) => s.put({ id: g.id, name: g.name, driver: g.driver, home: g.home, day: g.day, cash: g.cash, events: g.reports.length, savedAt: Date.now(), state: g } satisfies Row));
-export const loadGame = async (id: string) => ((await run('readonly', (s) => s.get(id))) as Row | undefined)?.state;
+/** Older saves are upgraded as they are opened. */
+export async function loadGame(id: string): Promise<GameState | null> {
+  const row = (await run('readonly', (s) => s.get(id))) as Row | undefined;
+  return row ? migrate(row.state) : null;
+}
 export const deleteGame = (id: string) => run('readwrite', (s) => s.delete(id));
 export const listGames = async (): Promise<SaveInfo[]> => ((await run('readonly', (s) => s.getAll())) as Row[]).map(({ state: _, ...i }) => i).sort((a, b) => b.savedAt - a.savedAt);
 
@@ -35,7 +39,7 @@ export async function importGame(f: File): Promise<GameState> {
   let g: GameState;
   try { g = JSON.parse(await f.text()); } catch { throw new Error('That file is not a Privateer save.'); }
   if (!g || typeof g !== 'object' || !Array.isArray(g.ledger) || !Array.isArray(g.rivals) || typeof g.day !== 'number' || typeof g.id !== 'string') throw new Error('That file is not a Privateer save.');
-  if (g.version !== SAVE_VERSION) throw new Error(`That save is from version ${g.version}. This game reads version ${SAVE_VERSION}.`);
+  if (!migrate(g)) throw new Error(`That save is from version ${g.version}. This game reads up to version ${SAVE_VERSION}.`);
   // Never overwrite a career already in this browser: the import becomes its own slot.
   if (await loadGame(g.id)) g.id = `${g.id.replace(/~.*$/, '')}~${Date.now().toString(36)}`;
   return g;
