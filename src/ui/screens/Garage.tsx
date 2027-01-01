@@ -10,7 +10,7 @@ import { choices, LABEL_NAME, labelText, LABELS, lapsed, onList, RENEW, renew } 
 import { buyWheels, rims, STRAIGHTEN, straighten, WHEEL } from '../../sim/wheels';
 import { buyGear, dated, goodUntil, WORN, WORNS } from '../../sim/gear';
 import { cycles, hardness, hardWord } from '../../sim/rubber';
-import { HUBS, kit, newRubber, packHubs, PLATE, renewPlate, rubberCost } from '../../sim/trailer';
+import { brakeRisk, BRAKES, doBrakes, HUBS, kit, newRubber, packHubs, PLATE, renewPlate, rubberCost } from '../../sim/trailer';
 import { clearLien, setCover, TRUCK_MONTHS, truckLoanBlock, truckRate, truckTerms, buyTrailer, buyTruck, lender, lenderWord, offerFavor, rigValue, sellRig, serviceCost, serviceRig, tow, towMpg, towTrouble, trailerOf, trailerPrice, truckOf, truckPrice } from '../../sim/towing';
 import { howCommon } from '../../data/entries';
 import { useState } from 'react';
@@ -44,12 +44,13 @@ export function Garage() {
   );
 }
 function CarTab({ toMarket }: { toMarket: () => void }) {
-  const g = useGame(), c = car(g), [k, setK] = useState<CompKey>('suspension'), [sell, setSell] = useState(false);
+  const g = useGame(), c = car(g), [k, setK] = useState<CompKey>('suspension'), [sell, setSell] = useState(false), [view, setView] = useState<'cond' | 'own'>('cond'), own = view === 'own';
   if (!c) return <Panel title="The garage is empty"><Empty>There are cars for sale at every budget. Keep money back for a helmet, tires and the first repair.</Empty><div><button type="button" className="go" onClick={toMarket}>See cars for sale</button></div></Panel>;
   const m = model(c), x = c.comps[k], shop = c.shopUntil > g.day, coming = c.readyDay > g.day, queued = g.tasks.find((t) => t.car === c.id && t.comp === k), atShop = g.shop.some((s) => s.car === c.id && s.comp === k);
   return (
     <>
       {g.cars.length > 1 && <Seg label="Car" value={c.id} options={g.cars.map((y) => ({ id: y.id, label: `${y.year} ${model(y).short}` }))} onChange={(id) => act((s) => { atHome(s); s.activeCar = id; })} />}
+      <Seg label="What to look at" value={view} options={[{ id: 'cond', label: 'Condition and repairs' }, { id: 'own', label: 'Upgrades, looks and papers' }]} onChange={setView} />
       <div className="cols c32">
         <div className="stack">
           <Panel title={c.nick ? `${c.nick}, ${c.year} ${model(c).short}` : carName(c)} side={<small>{CLASS_NAME[m.cls]}, {m.drive}, {m.engine}</small>}>
@@ -58,6 +59,7 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
             <CarDiagram car={c} sel={k} onPick={setK} decals={g.sponsors.filter((s) => s.deal).map((s) => s.name)} />
             <div className="stats">{c.project?.length ? <Stat label="Steps left" value={c.project.length} /> : <Stat label="Readiness" value={`${readiness(c)}%`} />}<Stat label="Straightness" value={c.twist < 5 ? 'Straight' : c.twist < 15 ? 'Slightly off' : c.twist < 30 ? 'Bent' : 'Badly bent'} bad={c.twist >= 15} note={c.twist >= 5 ? `Costs ${(c.twist * 0.06).toFixed(1)}% pace, ${Math.round(c.twist * 1.2)}% more tire wear` : undefined} /><Stat label="Stage miles with you" value={num(c.stageMiles)} /><Stat label="Worth about" value={money(carValue(c))} /></div>
           </Panel>
+          {!own && <>
           {bent(c) >= 8 && !c.totalled && <Panel title="Bodywork" side={<small>{hanging(c).length ? 'An inspector will stop you' : 'Mostly looks'}</small>}>
             <div className="stats">{SIDES.map((s) => <Stat key={s} label={SIDE[s]} value={dentWord(dent(c, s))} bad={dent(c, s) >= 50} />)}</div>
             {dent(c, 'nose') >= 25 && <small>With the nose pushed in, cooling wears {Math.round((starved(c) - 1) * 100)}% faster.</small>}
@@ -68,14 +70,15 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
             <div className="row sb"><small>{rustHours(g, c)} hours{rustOf(c) >= WELD_AT ? ', and it needs welding' : ' with a grinder'}.{rustOf(c) >= WELD_AT && weldBlock(g) ? ` ${weldBlock(g)}.` : ''}</small><button type="button" disabled={coming || (rustOf(c) >= WELD_AT && !!weldBlock(g)) || g.tasks.some((t) => t.car === c.id && t.ref === 'rust:all')} onClick={() => act((s) => { orderRust(s, c.id); return true; }) && toast('Added to the work list')}>Cut it out, {money(rustCost(c))}</button></div>
           </Panel>}
           {c.project?.length ? <ProjectPanel c={c} /> : null}
-          {!c.lights && !c.totalled && !c.project?.length && <Panel title="Light pod" fold="g-lights" hint="Not fitted"><div className="row sb" style={{ flexWrap: 'nowrap' }}><small>A few winter and late season rallies finish in the dark. Without one you are slower there and go off more. The event page says which.</small><button type="button" disabled={coming} onClick={() => act((s) => buyLights(s, c.id))}>Fit one, {money(LIGHTS)}</button></div></Panel>}
-          <Panel title="Systems" side={<div className="row"><button type="button" className="small" disabled={coming} onClick={() => act((s) => proInspect(s))}>Shop inspection, {money(K.proInspection)}</button></div>}>
+          </>}
+          {own && !c.lights && !c.totalled && !c.project?.length && <Panel title="Light pod" fold="g-lights" hint="Not fitted"><div className="row sb" style={{ flexWrap: 'nowrap' }}><small>A few winter and late season rallies finish in the dark. Without one you are slower there and go off more. The event page says which.</small><button type="button" disabled={coming} onClick={() => act((s) => buyLights(s, c.id))}>Fit one, {money(LIGHTS)}</button></div></Panel>}
+          {!own && <Panel title="Systems" side={<div className="row"><button type="button" className="small" disabled={coming} onClick={() => act((s) => proInspect(s))}>Shop inspection, {money(K.proInspection)}</button></div>}>
             <div>{COMPS.map((y) => { const z = c.comps[y]; return <button key={y} type="button" className="comp" aria-pressed={y === k} onClick={() => { setK(y); jump('system'); }}><span>{COMP[y].name}</span><Bar v={z.known} err={z.err} /><span className="r">{condWord(z.known)}</span><small>{symptomOf(c, y)}. {Math.round(failChance(c, y) * 100)}% chance of trouble per 100 stage miles.</small></button>; })}</div>
-          </Panel>
-          {!c.project?.length && !c.totalled && <UpgradePanel c={c} />}
+          </Panel>}
+          {own && !c.project?.length && !c.totalled && <UpgradePanel c={c} />}
         </div>
         <div className="stack" id="system">
-          <Panel title={COMP[k].name} side={<span className="soft">About {Math.round(x.known)}{x.err > 3 && `, ± ${Math.round(x.err)}`}</span>}>
+          {!own && <><Panel title={COMP[k].name} side={<span className="soft">About {Math.round(x.known)}{x.err > 3 && `, ± ${Math.round(x.err)}`}</span>}>
             <p>{symptomOf(c, k)}. {verdict(c, k) && <b>{verdict(c, k)}. </b>}Loses about {num(wearRate(c, k), 0)} points per 100 stage miles{x.quality < 0.9 ? ', more than it should because of earlier repairs' : ''}.</p>
             {queued ? <p className="note">{queued.title} is on the work list.</p> : atShop ? <p className="note">The rally shop is working on it.</p> : (
               <ul className="list">{quotes(g, c, k).map((q) => (
@@ -83,14 +86,15 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
             )}
           </Panel>
           {!c.project?.length && <Logbook c={c} />}
-          <PaintPanel c={c} />
-          <WorkList fold />
+          <WorkList fold /></>}
+          {own && <><PaintPanel c={c} />
           <Panel title="History" fold="g-hist" hint={count(c.history.length, 'entry', 'entries')}><ul className="list" style={{ maxHeight: 210, overflowY: 'auto' }} tabIndex={0} aria-label="Car history">{[...c.history].reverse().map((h, i) => <li key={i}>{h.text} <small>{fmtShort(h.day)}, {yearOf(h.day)}</small></li>)}</ul></Panel>
           <Shared c={c} />
           <Panel title="Sell this car" fold="g-sell" hint={`${money(quickOffer(c))} today`}>{c.coOwner && <p><b>{g.people.find((p) => p.id === c.coOwner!.person)?.name} owns {Math.round(c.coOwner.share * 100)}% of this car</b>, pays that share of repairs, and gets it back when you sell.</p>}
             <p>A dealer would give you {money(quickOffer(c))} today. Advertising it takes two to six weeks and usually brings more.</p>
             <div className="row"><button type="button" onClick={() => act((s) => listForSale(s, c.id))}>{c.saleListed ? `Listed at ${money(c.saleListed.ask)}. Take it down` : 'Advertise it'}</button>{sell ? <><button type="button" className="danger" onClick={() => { act((s) => sellNow(s, c.id)); setSell(false); }}>Yes, sell for {money(quickOffer(c))}</button><button type="button" className="quiet" onClick={() => setSell(false)}>Keep it</button></> : <button type="button" className="quiet" onClick={() => setSell(true)}>Sell today</button>}</div>
           </Panel>
+          </>}
         </div>
       </div>
     </>
@@ -243,6 +247,7 @@ function Trailer({ g }: { g: GameState }) {
   return <ul className="list">
     {row('Trailer tires', k.rub, k.rub < 30 ? 'Cracked, and older than some of your crew' : k.rub < 45 ? 'Getting thin' : 'Good', rubberCost(g), newRubber)}
     {row('Trailer bearings', k.hubs, k.hubs < 30 ? 'They hum along with the radio' : k.hubs < 45 ? 'Due for grease' : 'Quiet', HUBS, packHubs)}
+    {row('Trailer brakes', k.brk, k.brk < 50 ? `The truck does all the stopping. A highway accident is ${Math.round((brakeRisk(g) - 1) * 100)}% more likely` : k.brk < 65 ? 'They pull to one side' : 'They stop straight', BRAKES, doBrakes)}
     <li className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>Registration</b><br /><small>{k.plate >= y ? `Good through ${k.plate}` : <span className="neg">Ran out at the end of {k.plate}</span>}{fee ? `. Storage costs ${money(fee)} a month, because you park at an apartment` : ''}.</small></div>{k.plate < y && <button type="button" className="small" onClick={() => act((s) => renewPlate(s, y))}>Renew, {money(PLATE)}</button>}</li>
   </ul>;
 }

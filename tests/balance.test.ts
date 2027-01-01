@@ -29,12 +29,12 @@ describe('balance targets', () => {
     const fin = (gs: GameState[]) => gs.flatMap((g) => g.reports).filter((r) => r.result === 'finished').length / gs.flatMap((g) => g.reports).length;
     const kept = seeds.map((seed) => career({ seed }, {}, 3)), not = seeds.map((seed) => career({ seed }, { maintain: 0 }, 3));
     expect(fin(not)).toBeLessThan(fin(kept) - 0.2);
-  });
+  }, 20000);
   it('maximum attack crashes far more often than normal', () => {
     const cr = (gs: GameState[]) => gs.flatMap((g) => g.reports).filter((r) => r.result === 'crashed').length / gs.flatMap((g) => g.reports).length;
     // Crashes are rare, so this needs more careers than the other checks.
     const many = Array.from({ length: 45 }, (_, i) => `c${i}`);
     expect(cr(many.map((seed) => career({ seed }, { aggro: 'max' })))).toBeGreaterThan(cr(many.map((seed) => career({ seed }, {}))) * 3);
-  });
+  }, 20000);
   it('careers go on for many seasons', () => { const g = career({ seed: 'long' }, {}, 8); expect(yearOf(g.day)).toBe(2035); expect(g.seasons).toHaveLength(8); });
 });

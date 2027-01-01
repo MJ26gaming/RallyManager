@@ -108,6 +108,8 @@ export interface Rival { id: string; name: string; car: string; cls: ClassKey; s
   grudge?: number; caught?: number;
   /** Things that happened to them, oldest first. */
   tale?: { y: number; t: string }[];
+  /** A business that pays for some of it, and the last season it does. */
+  backer?: { name: string; until: number };
   /** Rally savings. Below zero is a credit card. */
   bank?: number }
 /** One finished rally: [driver id, class, did not finish] in finishing order. */
@@ -146,6 +148,8 @@ export interface Rally {
   snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty'; lent?: boolean; mate?: boolean } | null;
   /** False starts so far, and what is on the notice board after the finish. */
   jumps?: number;
+  /** Penalties a marshal decided, which can be appealed once at the finish. */
+  calls?: { kind: 'start' | 'bales' | 'box' | 'speed'; where: string; s: number }[]; appeal?: { i: number; ok: boolean };
   board?: { error?: { n: number; secs: number; state: 'open' | 'fixed' | 'void' | 'lost' }; against?: { by: string; state: 'open' | 'clean' | 'guilty' | 'left' }; filed?: { who: string; ok: boolean } };
   /** What the tires at home were worth when you left. */
   shelf?: Record<string, number>;
@@ -215,7 +219,7 @@ export interface GameState {
   /** Rallies finished before the career began. Missing in older saves, which count as experienced. */
   prior?: number;
   auction?: { start: number; end: number; tread: number; top: number; max: number; text: string };
-  tow?: { truck: TruckId; trailer: TrailerId; cond: number; since?: number;
+  tow?: { truck: TruckId; trailer: TrailerId; cond: number; since?: number; brk?: number;
     /** Trailer tires and bearings, 0 to 100, and the last year it is registered for. */
     rub?: number; hubs?: number; plate?: number }; lender?: { name: string; who: string; mood: number };
   /** Garage hours already charged to a rally. */

@@ -53,7 +53,7 @@ export function buyTrailer(g: GameState, id: TrailerId) {
   if (t.trailer === id) refuse('You already have one.');
   if (id === 'enclosed' && !truckOf(t).heavy) refuse(`The ${truckOf(t).name.toLowerCase()} cannot pull that.`);
   settle(g, trailerPrice(g, id), `${n.name}, after trade-in`);
-  g.tow = { ...t, trailer: id, rub: 88, hubs: 88, plate: yearOf(g.day) };
+  g.tow = { ...t, trailer: id, rub: 88, hubs: 88, brk: 88, plate: yearOf(g.day) };
 }
 export function dropRig(g: GameState, memo: string) {
   post(g, 'Tow rig', rigValue(g), memo); g.rig = false; delete g.tow; delete g.cover;

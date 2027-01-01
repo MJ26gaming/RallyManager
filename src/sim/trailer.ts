@@ -6,16 +6,20 @@ import type { GameState } from './types';
 
 /* The part of the rig nobody looks at until it is on fire. */
 export const PLATE = 48, TICKET = 165;
-export const kit = (g: GameState) => { const t = tow(g); return t ? { rub: t.rub ?? 70, hubs: t.hubs ?? 75, plate: t.plate ?? yearOf(g.day) } : null; };
+export const kit = (g: GameState) => { const t = tow(g); return t ? { rub: t.rub ?? 70, hubs: t.hubs ?? 75, brk: t.brk ?? 70, plate: t.plate ?? yearOf(g.day) } : null; };
 const edit = (g: GameState, x: Partial<NonNullable<GameState['tow']>>) => { const t = tow(g); if (t) g.tow = { ...t, ...x }; };
 export const rubberCost = (g: GameState) => (tow(g)?.trailer === 'enclosed' ? 620 : 440);
 export const HUBS = 95;
-export function trailerMiles(g: GameState, miles: number) { const k = kit(g); if (k) edit(g, { rub: clamp(k.rub - (miles / 1000) * 5), hubs: clamp(k.hubs - (miles / 1000) * 4.2) }); }
+export function trailerMiles(g: GameState, miles: number) { const k = kit(g); if (k) edit(g, { rub: clamp(k.rub - (miles / 1000) * 5), hubs: clamp(k.hubs - (miles / 1000) * 4.2), brk: clamp(k.brk - (miles / 1000) * 3.4) }); }
 /** Years are hard on trailer tires. They sit. */
 export function trailerYear(g: GameState, y: number) {
   const k = kit(g); if (!k) return; const plate = tow(g)!.plate ?? y - 1; edit(g, { rub: clamp(k.rub - 5), hubs: clamp(k.hubs - 3), plate });
   if (plate < y) mail(g, 'Motor vehicle office', 'Your trailer registration has run out', `It is $${PLATE} to renew, in the garage under Tow rig. State troopers can read the sticker from further away than you would think.`, 'info');
 }
+export const BRAKES = 165;
+/** A trailer that cannot stop itself asks the truck to do it. Multiplies the chance of a highway accident. */
+export const brakeRisk = (g: GameState) => { const k = kit(g); return k ? 1 + Math.max(0, 50 - k.brk) * 0.035 : 1; };
+export function doBrakes(g: GameState) { atHome(g); const k = kit(g) ?? refuse('You do not own a trailer.'); if (k.brk > 92) refuse('They already stop straight.'); pay(g, 'Towing', BRAKES, 'Trailer brakes, shoes and magnets'); edit(g, { brk: 100 }); g.fatigue = clamp(g.fatigue + 3); }
 /** How much worn tires and dry bearings add to the chance of trouble. */
 export const trailerRisk = (g: GameState) => { const k = kit(g); return k ? 1 + Math.max(0, 45 - k.rub) * 0.022 + Math.max(0, 45 - k.hubs) * 0.022 : 1; };
 export function newRubber(g: GameState) { atHome(g); const k = kit(g) ?? refuse('You do not own a trailer.'); if (k.rub > 92) refuse('They are nearly new.'); pay(g, 'Towing', rubberCost(g), 'Trailer tires, a full set'); edit(g, { rub: 100 }); }

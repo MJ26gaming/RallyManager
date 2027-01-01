@@ -3,9 +3,11 @@ import outline from '../../data/geo/outline.json';
 import { EVENTS, SERIES_NAME } from '../../data/events';
 import { cityOf } from '../../data/geo';
 import { project, MAP_VIEW } from '../../data/projection';
-import { fmtSpan, yearOf, ymd } from '../../sim/dates';
+import { fmtDay, fmtSpan, yearOf, ymd } from '../../sim/dates';
 import { eventIn, eventsIn, offWhy, unsettled } from '../../sim/editions';
 import { calledOff, addPlan, deadlines, draft, estimate, live } from '../../sim/plan';
+import { CHAMP_BY_ID, champOf, pointsFor } from '../../data/championships';
+import { lineFor } from '../../sim/waitlist';
 import { afterTrip } from '../../sim/forecast';
 import { boss, laid } from '../../sim/core';
 import { clashes, dropPlans, GROUP, type GroupId, GROUPS, inGroup, levelFor, openTo, planAll, plansIn, slateCost } from '../../sim/slate';
@@ -80,7 +82,7 @@ export function MapScreen() {
 function Compare({ ids, season, onClose }: { ids: string[]; season: number; onClose: () => void }) {
   const g = useGame(), cols = ids.map((id) => { const ev = eventIn(g, id, season), e = entryOf(g, id, season) ?? draft(g, id, season); const x = estimate(g, e); return { ev, e, x, after: afterTrip(g, e, x), miles: e.level === 'national' ? ev.national!.miles : ev.regional.miles }; });
   const rows: [string, (c: (typeof cols)[number]) => number, (n: number) => string, boolean][] = [
-    ['Stage miles', (c) => c.miles, (n) => num(n), true], ['Tow, round trip miles', (c) => c.x.roundTrip, (n) => num(n), false], ['Hours each way', (c) => c.x.check.hours, (n) => num(n), false], ['PTO days', (c) => c.x.ptoDays, (n) => num(n, n % 1 ? 1 : 0), false], ['Nights away', (c) => c.x.nights, (n) => num(n), false],
+    ['Stage miles', (c) => c.miles, (n) => num(n), true], ['Tow, round trip miles', (c) => c.x.roundTrip, (n) => num(n), false], ['Hours each way', (c) => c.x.check.hours, (n) => num(n), false], ['PTO days', (c) => c.x.ptoDays, (n) => num(n, n % 1 ? 1 : 0), false], ['Nights away', (c) => c.x.nights, (n) => num(n), false], ['Fatigue from getting there', (c) => c.x.check.fatigueOut, (n) => num(n), false], ['Points for a class win', (c) => pointsFor(c.ev, c.e.level, 1), (n) => num(n), true],
     ...(['entry', 'rental', 'fuel', 'rig', 'lodging', 'food', 'rallyfuel', 'tires', 'maintenance', 'crew', 'other', 'setup'] as const).map((k) => [({ entry: 'Entry', rental: 'Car rental', fuel: 'Towing fuel', rig: 'Tow rig', lodging: 'Lodging', food: 'Food', rallyfuel: 'Rally fuel', tires: 'Tires', maintenance: 'Maintenance', crew: 'Crew', other: 'Sundries', setup: 'License and gear' })[k], (c: (typeof cols)[number]) => c.x.lines.filter((l) => l.key === k).reduce((s, l) => s + l.amt, 0), money, false] as [string, (c: (typeof cols)[number]) => number, (n: number) => string, boolean]),
     ['Total', (c) => c.x.total, money, false], ['Per stage mile', (c) => c.x.total / c.miles, money, false],
     ['Savings when home', (c) => c.after.cash, money, true], ['PTO left when home', (c) => c.after.pto, (n) => num(n, 1), true],
@@ -88,7 +90,7 @@ function Compare({ ids, season, onClose }: { ids: string[]; season: number; onCl
   return (
     <Modal wide title="Compare events" onClose={onClose}>
       <div className="scroll"><table><thead><tr><th />{cols.map((c) => <th key={c.ev.id} className="r">{c.ev.name}<br />{fmtSpan(c.e.start, c.e.end)}</th>)}</tr></thead>
-        <tbody><tr><td>Region</td>{cols.map((c) => <td key={c.ev.id} className="r">{c.ev.region}</td>)}</tr>{rows.map(([label, f, fmt, high]) => { const v = cols.map(f), best = high ? Math.max(...v) : Math.min(...v), same = v.every((n) => n === v[0]); return <tr key={label}><td>{label}</td>{v.map((n, i) => <td key={i} className="r">{n === best && !same ? <b className="pos">{fmt(n)}</b> : fmt(n)}</td>)}</tr>; })}</tbody></table></div>
+        <tbody><tr><td>Region</td>{cols.map((c) => <td key={c.ev.id} className="r">{c.ev.region}</td>)}</tr><tr><td>Counts toward</td>{cols.map((c) => { const k = champOf(c.ev, c.e.level); return <td key={c.ev.id} className="r">{k ? CHAMP_BY_ID[k].short : 'Nothing'}</td>; })}</tr><tr><td>Entry list</td>{cols.map((c) => { const l = lineFor(g, c.e), o = deadlines(c.ev, c.e.start); return <td key={c.ev.id} className="r">{c.e.status === 'entered' ? (c.e.wait ? `You are number ${c.e.wait.place} in line` : 'You are in') : g.day >= o.close ? 'Closed' : l ? `Full, ${l.place} in line` : g.day < o.open ? `Opens ${fmtDay(o.open)}` : 'Space'}</td>; })}</tr><tr><td>Clashes with</td>{cols.map((c) => <td key={c.ev.id} className="r">{[...new Set(clashes(g, c.e, cols.filter((x) => x !== c).map((x) => x.e)))].map((id) => eventIn(g, id, season).name).join(', ') || 'Nothing'}</td>)}</tr>{rows.map(([label, f, fmt, high]) => { const v = cols.map(f), best = high ? Math.max(...v) : Math.min(...v), same = v.every((n) => n === v[0]); return <tr key={label}><td>{label}</td>{v.map((n, i) => <td key={i} className="r">{n === best && !same ? <b className="pos">{fmt(n)}</b> : fmt(n)}</td>)}</tr>; })}</tbody></table></div>
       <small>The best figure in each row is in bold green.</small>
       <div className="row">{cols.map((c) => <button key={c.ev.id} type="button" onClick={() => { go('map', { event: c.ev.id }); onClose(); }}>Open {c.ev.name}</button>)}</div>
     </Modal>

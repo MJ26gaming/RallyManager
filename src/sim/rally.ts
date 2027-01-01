@@ -6,9 +6,9 @@ import { an, calm, KNACK, knack, overrun, QUICK, type Knack } from './knack';
 import { relabel } from './labels';
 import { bend, cornerWear, PLATED_TIRES, rims, swapEnds, wantsSwap, wheelRoom } from './wheels';
 import { shelf, usedUp } from './reckon';
-import { pulledOver, weakSpot } from './trailer';
+import { brakeRisk, pulledOver, weakSpot } from './trailer';
 import { transitTrouble } from './transit';
-import { chicane, closeBoard, dirty, EDGE, jumpStart, lookedAt, openBoard, parkSpeeding } from './protest';
+import { chicane, closeBoard, dirty, EDGE, jumpStart, lookedAt, openBoard, parkSpeeding, called } from './protest';
 import { addRust } from './parts';
 import { crunch, hanging, SIDE, starved } from './body';
 import { neighbor, nextDoor } from './pit';
@@ -188,7 +188,7 @@ export function driveOut(g: GameState) {
     if (e.transport === 'owned') wearRig(g, 0, 3); if (e.transport === 'borrowed') wreckLoan(g);
   }
   const cop = e.transport === 'owned' ? pulledOver(g, e.id, yearOf(g.day)) : null; if (cop) say(r, 'Traffic stop', cop, 'bad');
-  if (e.transport === 'owned' && chance(g, (chk.miles / 1000) * ROAD * (ev.surface.snow > 0.5 ? 2.2 : 1))) { say(r, 'Highway', roadCrash(g, c, ref), 'bad'); g.fatigue = clamp(g.fatigue + 10); }
+  if (e.transport === 'owned' && chance(g, (chk.miles / 1000) * ROAD * brakeRisk(g) * (ev.surface.snow > 0.5 ? 2.2 : 1))) { say(r, 'Highway', roadCrash(g, c, ref), 'bad'); g.fatigue = clamp(g.fatigue + 10); }
   if (chk.nights) { say(r, 'Overnight', 'A motel off the interstate, with the trailer parked across nine spaces under the only light. Everyone slept.', 'good'); }
   if (!e.rental) { if (ev.surface.snow > 0.5) addRust(c, 2.5); else if (pulls(e.transport) && [11, 0, 1, 2].includes(ymd(e.depart).m)) addRust(c, 1); }
   if (e.transport === 'plated') for (const k of COMPS) { const x = c.comps[k]; x.cond = clamp(x.cond - chk.miles * 0.007, 5); x.known = clamp(x.known - chk.miles * 0.007, 5); }
@@ -761,7 +761,7 @@ export function doService(g: GameState) {
     latest = Math.max(latest, t0);
   }
   if (latest > s.minutes + 0.5) { const m = Math.ceil(latest - s.minutes); r.penalties += m * 10; say(r, `Service ${s.idx + 1}`, `Left ${m} minute${m > 1 ? 's' : ''} late, ${m * 10} seconds of penalties.`, 'bad'); r.lateMin = (r.lateMin ?? 0) + m; }
-  if (parkSpeeding(g, s.idx, latest > s.minutes + 0.5)) { r.penalties += 120; say(r, `Service ${s.idx + 1}`, 'The limit in the service park is 15 mph. You were doing 22, past the one marshal with a radar gun. Two minutes.', 'bad'); }
+  if (parkSpeeding(g, s.idx, latest > s.minutes + 0.5)) { r.penalties += 120; called(g, 'speed', `service ${s.idx + 1}`, 120); say(r, `Service ${s.idx + 1}`, 'The limit in the service park is 15 mph. You were doing 22, past the one marshal with a radar gun. Two minutes.', 'bad'); }
   if (wantsSwap(g, r, c.model)) { swapEnds(r); done.push('Front and rear wheels swapped to even out the tires'); }
   if (done.length) say(r, `Service ${s.idx + 1}`, `${done.join('. ')}.`, 'good');
   if (missed.length) say(r, `Service ${s.idx + 1}`, `${missed.join('. ')}.`, 'bad');

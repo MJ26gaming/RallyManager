@@ -6,7 +6,7 @@ import { CLASS_W, FIELD, fieldCar, ownClass, WORKS } from '../data/entries';
 import { FIRST, LAST } from '../data/names';
 import { YOU } from './champ';
 import { mail, uid } from './core';
-import { calledOff, datesIn, eventIn } from './editions';
+import { calledOff, datesIn, eventIn, eventsIn } from './editions';
 import { yearOf } from './dates';
 import { bankOf, broke, refill, spend } from './purse';
 import { chance, clamp, hash, int, norm, pick, rand, range, type HasRng } from './rng';
@@ -38,12 +38,43 @@ const HOMES = CITIES.filter((c) => c.pop > 40000);
 const namer = (g: GameState) => { const used = new Set([...g.rivals.map((r) => r.name), ...g.people.map((p) => p.name), g.driver]); return () => { let n = ''; do n = `${pick(g, FIRST)} ${pick(g, LAST)}`; while (used.has(n)); used.add(n); return n; }; };
 export function seedRivals(g: GameState) { const nm = namer(g); for (let i = 0; i < 190; i++) g.rivals.push(makeRival(g, nm, false)); }
 
+/* What they like, which never changes, and who pays for it, which does. */
+const LIKES: [Ground, number][] = [['gravel', 0.5], ['snow', 0.16], ['tarmac', 0.1], ['sand', 0.08]];
+const tastes = new Map<string, Ground | null>();
+export function taste(r: Pick<Rival, 'id'>): Ground | null {
+  let t = tastes.get(r.id); if (t !== undefined) return t;
+  let x = rand({ rng: hash(`${r.id}|taste`) }); t = null; for (const [k, w] of LIKES) { x -= w; if (x < 0) { t = k; break; } } tastes.set(r.id, t); return t;
+}
+/** One rally near home that they never miss if they can help it. Remembered for each year's list, because every rally asks every driver. */
+const favorites = new WeakMap<RallyEvent[], Map<string, string | null>>();
+export function favorite(g: GameState, r: Pick<Rival, 'id' | 'lat' | 'lon' | 'national'>, season: number): string | null {
+  if (r.national) return null;
+  const list = eventsIn(g, season), key = `${r.id}|${r.lat}|${r.lon}`, known = favorites.get(list) ?? new Map<string, string | null>(); favorites.set(list, known);
+  let f = known.get(key); if (f !== undefined) return f;
+  const h = { rng: hash(`${r.id}|favorite`) }; f = null;
+  if (chance(h, 0.55)) { const near = list.filter((e) => !e.sprint).map((e) => ({ id: e.id, d: crow(r.lat, r.lon, e.lat, e.lon) })).sort((x, y) => x.d - y.d).slice(0, 3); if (near.length) f = pick(h, near).id; }
+  known.set(key, f); return f;
+}
+/** How much more or less they want this one than any other rally the same distance away. */
+export function wants(g: GameState, r: Rival, ev: RallyEvent, season: number, fav = favorite(g, r, season)) {
+  const t = taste(r), share = t ? ev.surface[t] : 0;
+  return (t ? 0.85 + share * (t === 'gravel' ? 0.3 : 0.9) : 1) * (fav === ev.id ? 2.2 : 1) * (r.backer && r.backer.until >= season && crow(r.lat, r.lon, ev.lat, ev.lon) < 500 ? 1.5 : 1);
+}
+const BACKERS = ['Bear Hollow Septic', 'Two Rivers Towing', 'Gundersen Roofing', 'Pine Street Dental', 'Cedar Lake Storage', 'Big Muddy Excavating', 'North Forty Feed', 'Red Barn Coffee', 'Lucky Seven Auto Glass', 'Hank and Daughters Plumbing'];
+/** Winter, when businesses decide whether last year was worth the sticker. Uses its own luck. */
+function backing(g: GameState, r: Rival, season: number): string | null {
+  const h = { rng: hash(`${g.seed}|backer|${r.id}|${season}`) };
+  if (r.backer && r.backer.until < season) { const was = r.backer.name; delete r.backer; r.plan = clamp(r.plan - 1, 2, 9); return `${r.name} lost ${was} as a sponsor.`; }
+  if (r.backer || r.national || r.skill < 48 || !chance(h, 0.02 + (r.skill - 48) * 0.0035)) return null;
+  r.backer = { name: pick(h, BACKERS), until: season + int(h, 0, 2) }; r.plan = clamp(r.plan + 1, 2, 9); r.bank = bankOf(r) + 2500; return `${r.name} has ${r.backer.name} on the doors now.`;
+}
+
 /** Who turns up. Close to home, inside their budget for the year, and not already entered at the other level. */
 export function fieldFor(g: GameState, h: HasRng, ev: RallyEvent, level: Level, season: number): Rival[] {
   const n = Math.max(6, Math.round(ev.field * (level === 'national' ? 0.38 : ev.national ? 0.62 : 0.95) * range(h, 0.85, 1.1)));
   const starts = new Map<string, number>(), busy = new Set<string>();
   for (const r of g.rounds) if (r.season === season) for (const [id] of r.rows) { starts.set(id, (starts.get(id) ?? 0) + 1); if (r.event === ev.id) busy.add(id); }
-  return g.rivals.filter((r) => r.away <= season && !busy.has(r.id)).map((r) => ({ r, w: Math.exp(-crow(r.lat, r.lon, ev.lat, ev.lon) / 750) * Math.exp(-0.7 * Math.max(0, (starts.get(r.id) ?? 0) - r.plan + 1)) * (broke(r) ? 0.3 : 1) * (level === 'national' ? (r.national ? 3 : r.skill > 55 ? 0.6 : 0.1) : r.national ? 0.12 : 1) * range(h, 0.3, 1.4) })).sort((a, b) => b.w - a.w).slice(0, n).map((x) => x.r);
+  return g.rivals.filter((r) => r.away <= season && !busy.has(r.id)).map((r) => ({ r, w: Math.exp(-crow(r.lat, r.lon, ev.lat, ev.lon) / 750) * Math.exp(-0.7 * Math.max(0, (starts.get(r.id) ?? 0) - r.plan + 1)) * (broke(r) ? 0.3 : 1) * (level === 'national' ? (r.national ? 3 : r.skill > 55 ? 0.6 : 0.1) : r.national ? 0.12 : 1) * wants(g, r, ev, season) * range(h, 0.3, 1.4) })).sort((a, b) => b.w - a.w).slice(0, n).map((x) => x.r);
 }
 /** Decide a round the player is not driving in. Uses its own seed, so it never disturbs the player's luck. */
 export function simulateRound(g: GameState, ev: RallyEvent, level: Level, season: number): Round {
@@ -105,6 +136,7 @@ export function rivalWinter(g: GameState, season: number) {
     const h = { rng: hash(`${g.seed}|seat|${r.id}|${season}`) };
     if (chance(h, 0.08)) { const d = range(h, -3, 4); r.skill = clamp(r.skill + d, 12, 96); say(r, `${r.name} has a new co-driver${d > 1.5 ? ', and is expected to find time in it' : d < -1 ? ', after the last one stopped returning calls' : ''}.`); }
     r.plan = clamp(r.plan + int(g, -1, 1), 2, 9);
+    const deal = backing(g, r, season); if (deal) say(r, deal);
   }
   // Keep the grid full. Long-gone drivers are dropped once nobody has raced them.
   const nm = namer(g); for (let i = 0, racing = g.rivals.filter((r) => r.away <= season).length; i < gone && racing + i < 190; i++) g.rivals.push(makeRival(g, nm, true));

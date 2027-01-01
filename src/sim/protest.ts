@@ -117,13 +117,43 @@ export function closeBoard(g: GameState): string[] {
 /** Whether the inspectors have already been through the car. */
 export const lookedAt = (g: GameState) => g.rally?.board?.against?.state === 'clean';
 
+/* ---------- Appeals against a penalty ---------- */
+export type Call = NonNullable<NonNullable<GameState['rally']>['calls']>[number];
+export const CALL: Record<Call['kind'], string> = { start: 'False start', bales: 'Chicane', box: 'Virtual chicane', speed: 'Service park speeding' };
+/** How often the marshal got it wrong. A light beam is hard to argue with. A person with a clipboard is not. */
+const WRONG: Record<Call['kind'], number> = { start: 0.1, bales: 0.34, box: 0.16, speed: 0.3 };
+export function called(g: GameState, kind: Call['kind'], where: string, s: number) { const r = g.rally!; r.calls = [...(r.calls ?? []), { kind, where, s }]; }
+const wrong = (g: GameState, i: number) => { const c = g.rally!.calls![i]; return chance(roll(g, `wrong${i}`), WRONG[c.kind]); };
+/** What your own camera seems to show. Helpful, and not always right. */
+export function footage(g: GameState, i: number): { good: boolean; text: string } {
+  const c = g.rally!.calls![i], good = chance(roll(g, `camera${i}`), wrong(g, i) ? 0.85 : 0.12);
+  const say: Record<Call['kind'], [string, string]> = {
+    start: ['On your camera the light goes out first, just.', 'On your camera the car is moving and the light is not out.'],
+    bales: ['On your camera the bale is still standing as it leaves the frame.', 'On your camera there is straw on the hood.'],
+    box: ['Your own log has you at 24 mph through the zone.', 'Your own log agrees with theirs, to the decimal.'],
+    speed: ['The car in front was going faster, and it is the same color.', 'Your co-driver remembers saying “slow down” at the time.'],
+  };
+  return { good, text: say[c.kind][good ? 0 : 1] };
+}
+export const canAppeal = (g: GameState) => { const r = g.rally!; return r.phase === 'finish' && !r.out && !!r.calls?.length && !r.appeal; };
+export function appeal(g: GameState, i: number): boolean {
+  const r = g.rally!, c = r.calls?.[i], fee = protestFee(g);
+  if (!canAppeal(g) || !c) return refuse('The stewards have gone home.');
+  if (!canPay(g, fee)) refuse('You cannot cover the appeal fee.');
+  post(g, 'Event sundries', -fee, `Appeal fee, ${CALL[c.kind].toLowerCase()}`, { entry: r.entry });
+  const ok = wrong(g, i) && chance(roll(g, `appeal${i}`), 0.9); r.appeal = { i, ok };
+  if (ok) { r.penalties -= c.s; post(g, 'Refund', fee, 'Appeal upheld, fee returned', { entry: r.entry }); log(g, `Appeal upheld. The ${CALL[c.kind].toLowerCase()} penalty at ${c.where} is gone, and you have ${c.s} seconds and your fee back.`, 'good'); return true; }
+  g.fatigue = clamp(g.fatigue + 2); if (!footage(g, i).good) g.rep = clamp(g.rep - 1);
+  log(g, `Appeal refused. The ${CALL[c.kind].toLowerCase()} penalty at ${c.where} stands, and so does the $${fee}.${footage(g, i).good ? ' One of the stewards said off the record that they saw what you saw.' : ' They had the video too.'}`, 'bad'); return false;
+}
+
 /* ---------- On the stage ---------- */
 /** False starts get more expensive each time. */
 export const JUMP = [10, 60, 180];
 const TWITCH = { preserve: 0.001, conservative: 0.002, normal: 0.004, push: 0.009, max: 0.018 };
 export function jumpStart(g: GameState, n: number): string | null {
   const r = g.rally!, h = roll(g, `start${n}`); if (!chance(h, TWITCH[r.aggro] * (1.4 - g.skills.consistency / 125))) return null;
-  const s = JUMP[Math.min(r.jumps ?? 0, 2)]; r.jumps = (r.jumps ?? 0) + 1; r.penalties += s;
+  const s = JUMP[Math.min(r.jumps ?? 0, 2)]; r.jumps = (r.jumps ?? 0) + 1; r.penalties += s; called(g, 'start', `SS${n}`, s);
   return `The wheels moved before the light did. False start, ${s >= 60 ? `${s / 60} minute${s > 60 ? 's' : ''}` : `${s} seconds`}${r.jumps > 1 ? ', because it is not your first' : ''}.`;
 }
 const BRUSH = { preserve: 0.01, conservative: 0.022, normal: 0.045, push: 0.1, max: 0.19 };
@@ -131,8 +161,8 @@ const BRUSH = { preserve: 0.01, conservative: 0.022, normal: 0.045, push: 0.1, m
 export const chicaneOdds = (g: GameState) => clamp(BRUSH[g.rally!.aggro] * (1.45 - g.skills.control / 110) * (1.3 - 0.6 * g.rally!.notesQ), 0, 0.5);
 export function chicane(g: GameState, kind: 'blocks' | 'virtual', n: number): string | null {
   const r = g.rally!, h = roll(g, `chicane${n}`); if (!chance(h, chicaneOdds(g))) return null;
-  if (kind === 'virtual') { const mph = Math.round(chance(h, 0.8) ? range(h, 1, 9) : range(h, 10, 16)), s = mph > 9 ? 60 : 10; r.penalties += s; return `The box on the dash wanted 25 mph in the virtual chicane and got ${25 + mph}. ${s === 60 ? 'One minute' : '10 seconds'}.`; }
-  const k = chance(h, 0.78) ? 1 : int(h, 2, 3); r.penalties += k * 15;
+  if (kind === 'virtual') { const mph = Math.round(chance(h, 0.8) ? range(h, 1, 9) : range(h, 10, 16)), s = mph > 9 ? 60 : 10; r.penalties += s; called(g, 'box', `SS${n}`, s); return `The box on the dash wanted 25 mph in the virtual chicane and got ${25 + mph}. ${s === 60 ? 'One minute' : '10 seconds'}.`; }
+  const k = chance(h, 0.78) ? 1 : int(h, 2, 3); r.penalties += k * 15; called(g, 'bales', `SS${n}`, k * 15);
   return `You moved ${k === 1 ? 'a hay bale' : `${k} hay bales`} at the chicane, ${k * 15} seconds. The marshal put ${k === 1 ? 'it' : 'them'} back without making eye contact.`;
 }
 /** Leaving service in a hurry, past a marshal with a radar gun. */
