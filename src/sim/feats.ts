@@ -1,3 +1,4 @@
+import { DRINKS } from '../data/drinks';
 import { CARS } from '../data/cars';
 import { EVENTS } from '../data/events';
 import { mail } from './core';
@@ -164,6 +165,14 @@ export const FEATS: Feat[] = [
   { id: 'fin5', group: 'Keeping at it', name: 'Novice No More', how: 'Finish five rallies', of: 5, at: (_, x) => x.fin.length },
   { id: 'fin15', group: 'Keeping at it', name: 'You Know the Marshals', how: 'Finish fifteen rallies', of: 15, at: (_, x) => x.fin.length },
   { id: 'fin40', group: 'Keeping at it', name: 'They Know You', how: 'Finish forty rallies', of: 40, at: (_, x) => x.fin.length },
+  {
+    id: 'cooler',
+    group: 'Keeping at it',
+    name: 'Nobody Likes the Hornet One',
+    how: 'Try every energy drink in the cooler',
+    of: DRINKS.length,
+    at: (g) => g.flavors?.length ?? 0,
+  },
   {
     id: 'cans',
     group: 'Keeping at it',

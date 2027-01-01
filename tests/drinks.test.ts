@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DRINKS } from '../src/data/drinks';
 import { tick } from '../src/sim/tick';
 import { cansToday, crash, drink, drinkBlock, MAX_CANS, shakes } from '../src/sim/drinks';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
@@ -22,9 +23,23 @@ describe('energy drinks', () => {
     expect(left).toEqual([38, 30, 25, 22]);
     expect(cansToday(g)).toBe(MAX_CANS);
     expect(cash - g.cash).toBe(16);
-    expect(g.ledger.filter((t) => t.memo === 'Energy drink').length).toBe(4);
+    expect(g.ledger.filter((t) => t.memo.startsWith('Energy drink')).length).toBe(4);
     expect(() => drink(g)).toThrow();
     expect(g.cansBest).toBe(4);
+  });
+  it('are all the same except for the can, and remember which ones you had', () => {
+    const after = DRINKS.map((d) => {
+      const g = home();
+      drink(g, d.id);
+      expect(g.buzz!.had).toEqual([d.id]);
+      expect(g.flavors).toEqual([d.id]);
+      return [g.fatigue, g.cash, crash(g)].join();
+    });
+    expect(new Set(after).size).toBe(1);
+    const g = home(90);
+    for (const id of ['toad', 'toad', 'possum'] as const) drink(g, id);
+    expect(g.buzz!.had).toEqual(['toad', 'toad', 'possum']);
+    expect(g.flavors).toEqual(['toad', 'possum']);
   });
   it('do nothing for somebody who is awake, or cannot pay', () => {
     expect(drinkBlock(home(10))).toBe('You are not tired');

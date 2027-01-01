@@ -1,5 +1,9 @@
 # What changed
 
+## v0.42
+
+Eight energy drinks to choose from: Goose Problem, Check Engine, Swamp Toad, Hornet Milk, Uncle Voltage, Washboard, Third Shift and Possum Fuel. They cost the same and do the same thing. Your empties stay lined up next to your fatigue until you sleep, and there is an achievement for getting through the whole cooler.
+
 ## v0.41
 
 Energy drinks. When you are tired there is a can for $4, at the rally before you drive and during the day services, and at home on the work list. The first takes 12 off your fatigue and each one after it does less. It all comes back that night with a quarter on top, so it is a good idea before the last loop and a bad idea on Friday. Your hands shake from the third. Your co-driver takes the rest away after the fourth.

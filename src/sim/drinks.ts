@@ -1,3 +1,4 @@
+import { drinkOf, type DrinkId } from '../data/drinks';
 import { canPay, post, refuse } from './core';
 import { clamp } from './rng';
 import type { GameState } from './types';
@@ -29,21 +30,24 @@ export function drinkBlock(g: GameState): string | null {
   return null;
 }
 const SAY = [
-  'It tastes like a melted popsicle. You feel better.',
+  'You feel better.',
   'You feel fine. You are talking a little fast.',
   'Your hands are shaking. You would call it focus.',
   'You can hear colors. Nobody will give you another one.',
 ];
-export function drink(g: GameState): string {
+/** Which one is only a matter of taste. */
+export function drink(g: GameState, id: DrinkId = 'goose'): string {
   const no = drinkBlock(g);
   if (no) refuse(`${no}.`);
   const d = nextLift(g),
-    cans = cansToday(g) + 1;
-  post(g, g.rally ? 'Event sundries' : 'Food', -CAN, 'Energy drink', g.rally ? { entry: g.rally.entry } : {});
+    cans = cansToday(g) + 1,
+    it = drinkOf(id);
+  post(g, g.rally ? 'Event sundries' : 'Food', -CAN, `Energy drink, ${it.name}`, g.rally ? { entry: g.rally.entry } : {});
   g.fatigue = clamp(g.fatigue - d);
-  g.buzz = { cans, off: (g.buzz?.off ?? 0) + d };
+  g.buzz = { cans, off: (g.buzz?.off ?? 0) + d, had: [...(g.buzz?.had ?? []), it.id] };
+  if (!g.flavors?.includes(it.id)) g.flavors = [...(g.flavors ?? []), it.id];
   g.cansBest = Math.max(g.cansBest ?? 0, cans);
-  return SAY[cans - 1];
+  return `${it.say} ${SAY[cans - 1]}`;
 }
 /** The end of the day. Returns how much tiredness came back. */
 export function wearOff(g: GameState): number {
