@@ -23,6 +23,7 @@ import { Team } from './screens/Team';
 import { Finances } from './screens/Finances';
 import { RallyWeekend, ReportView } from './screens/Rally';
 import { Career } from './screens/Career';
+import { SeasonReview } from './Review';
 import { Standings } from './screens/Standings';
 
 const GROUPED: [string, [Screen, string][]][] = [['Overview', [['dashboard', 'Dashboard'], ['calendar', 'Calendar']]], ['Competition', [['map', 'Event map'], ['rally', 'Rally weekend'], ['standings', 'Standings']]], ['Team', [['garage', 'Garage'], ['team', 'Team']]], ['Office', [['finances', 'Finances'], ['career', 'Career']]]];
@@ -104,6 +105,7 @@ function Play() {
       )}
       {who && <Modal wide title={who.name} onClose={() => set({ rival: null })}><RivalView g={g} r={who} /></Modal>}
       {rep && <Modal wide title={`${rep.name} ${rep.season}`} onClose={() => set({ report: null })}><ReportView r={rep} /></Modal>}
+      {g.review !== undefined && !d && !rep && !who && !g.rally && <SeasonReview year={g.review} onClose={() => act((s) => { delete s.review; })} />}
       {d && !rep && !g.rally && (
         <Modal key={d.id} title={d.title}>
           <p>{d.body}</p>

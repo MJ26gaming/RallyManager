@@ -1,3 +1,4 @@
+import { remember } from './story';
 import { CAR_BY_ID } from '../data/cars';
 import { atHome, mail, pay, refuse } from './core';
 import { fmtDay, yearOf } from './dates';
@@ -55,6 +56,6 @@ export function orderNew(g: GameState, id: WorksId) {
   pay(g, 'Car purchase', newPrice(id), `New ${m.name}`, { car: c.id });
   Object.assign(c, { year: yearOf(ready), twist: 0, paid: newPrice(id), readyDay: ready, cert: yearOf(ready), faults: [], lights: true, novice: true, labels: { belts: yearOf(ready) + 5, ext: ready + 730 } });
   for (const x of Object.values(c.comps)) { x.cond = 99; x.known = 99; }
-  c.history.push({ day: g.day, text: `Ordered new for $${newPrice(id).toLocaleString('en-US')}.` }); g.cars.push(c); if (g.cars.length === 1) g.activeCar = c.id;
+  c.history.push({ day: g.day, text: `Ordered new for $${newPrice(id).toLocaleString('en-US')}.` }); remember(c); g.cars.push(c); if (g.cars.length === 1) g.activeCar = c.id;
   mail(g, 'The factory', 'Your order', `It is in the build queue. Expect it around ${fmtDay(ready)}. The manual is four hundred pages, and the first one is about payment.`, 'good');
 }

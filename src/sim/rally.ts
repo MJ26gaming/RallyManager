@@ -1,3 +1,4 @@
+import { markLife } from './story';
 import { splash } from './look';
 import { rentalPlan } from '../data/rentals';
 import { strain } from './cargo';
@@ -964,7 +965,7 @@ export function buildReport(g: GameState): EventReport {
     costs: Object.entries(costs).filter((x) => x[1] !== 0).map(([cat, amt]) => ({ cat, amt })), total: 0, before: r.before, after: Object.fromEntries(COMPS.map((k) => [k, Math.round(c.comps[k].known)])) as EventReport['after'],
     hired: careOf(e)?.id, skills, rep: Math.round(rep * 10) / 10, award, log: [...r.results.flatMap((x) => [...r.log.filter((l) => l.h === `Before SS${x.n}`).map((l) => `${l.h}: ${l.t}`), `SS${x.n}: ${x.lines.join(' ')}`]), ...notices, ...lessons], pto: 0, standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
   };
-  c.history.push({ day: g.day, text: result === 'finished' ? `Finished ${ev.name}, P${pos} of ${cls.length} in ${CLASS_NAME[k]}.` : `${ev.name}: ${r.out!.why}.` });
+  c.history.push({ day: g.day, text: result === 'finished' ? `Finished ${ev.name}, P${pos} of ${cls.length} in ${CLASS_NAME[k]}.` : `${ev.name}: ${r.out!.why}.` }); if (!e.rental) markLife(g, c, rep_.miles);
   return rep_;
 }
 /** Charge the drive home and close the books on the event. */

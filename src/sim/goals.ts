@@ -1,3 +1,4 @@
+import { remember } from './story';
 import { stamp } from './labels';
 import { STEPS } from '../data/builds';
 import { CAR_BY_ID } from '../data/cars';
@@ -18,7 +19,7 @@ export function applyScenario(g: GameState, sc: Scenario) {
     for (const [k, v] of Object.entries(sc.car.comps ?? {})) { const x = c.comps[k as keyof typeof c.comps]; x.cond = v; x.known = clamp(v + (sc.car.err > 20 ? 12 : 0), 5, 100); }
     if (sc.car.street) c.project = STEPS.map((x) => x.id);
     else if (sc.car.err > 20) c.faults = [{ id: 'belts', known: false }, { id: 'firewall', known: false }]; else c.cert = yearOf(g.day);
-    stamp(c, g.day); c.history.push({ day: g.day, text: sc.car.text });
+    stamp(c, g.day); c.history.push({ day: g.day, text: sc.car.text }); remember(c);
     if (sc.coOwner) { const p = g.people.filter((x) => x.role === 'codriver').sort((a, b) => b.rel - a.rel)[0]; p.pay = 'free'; p.rate = 0; p.share = sc.coOwner; p.rel = 84; p.flex = 80; p.reliable = 92; p.job = 'Fellow student'; p.note = 'Owns half the car'; c.coOwner = { person: p.id, share: sc.coOwner }; }
     g.cars.push(c); g.activeCar = c.id; g.milestones.firstCar = g.day;
   }

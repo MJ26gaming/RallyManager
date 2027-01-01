@@ -14,6 +14,8 @@ import { Bar, Empty, money, CardTable, num, Panel, Seg, Stat, usePhone } from '.
 import { Names } from '../Names';
 import { Achievements, NextFeats } from '../Feats';
 import { RallyHistory } from '../Graphs';
+import { SeasonReview } from '../Review';
+import { GoneCars } from '../CarStory';
 import { Reports } from './Rally';
 
 function Work() {
@@ -69,7 +71,7 @@ function RecordBook() {
   );
 }
 export function Career() {
-  const phone = usePhone(), g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g), [train, setTrain] = useState<'near' | 'car' | 'school'>('near'), [tab, setTab] = useState<'you' | 'work' | 'feats' | 'history'>('you');
+  const phone = usePhone(), g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g), [train, setTrain] = useState<'near' | 'car' | 'school'>('near'), [tab, setTab] = useState<'you' | 'work' | 'feats' | 'history'>('you'), [year, setYear] = useState<number | null>(null);
   return (
     <>
       <div className="head"><div><h1>Career</h1><p>{g.driver}, {laid(g) ? <>between jobs. {g.job.takeHome ? `Benefits end ${fmtShort(g.laid!.until)}.` : 'Benefits have run out.'}</> : <>{g.job.title.toLowerCase()} on {boss(g) ? 'about ' : ''}{money(g.job.salary)} a year. {boss(g) ? <>Customers: {clientWord(g.clients ?? 0).toLowerCase()}.</> : <>Your manager's patience: {g.standing > 75 ? 'plenty' : g.standing > 55 ? 'fine' : g.standing > 35 ? 'wearing thin' : 'nearly gone'}. {mood(g)}{mood(g) && '.'}</>}</>}</p></div><Seg label="Career section" value={tab} options={[{ id: 'you', label: 'Driver' }, { id: 'work', label: phone ? 'Work' : 'Work and sponsors' }, { id: 'feats', label: 'Achievements' }, { id: 'history', label: 'History' }]} onChange={setTab} /></div>
@@ -99,7 +101,7 @@ export function Career() {
       {tab === 'feats' && <Achievements />}
       {tab === 'history' && <>{g.reports.length > 1 && <Panel title="Rally by rally"><RallyHistory g={g} /></Panel>}<RecordBook />
       <Panel title="Every rally" fold="k-all" hint={g.reports.length}><Reports g={g} /></Panel>
-      <Panel title="Seasons" fold="k-seasons" hint={g.seasons.length}>{g.seasons.length ? <div className="scroll"><table><thead><tr><th>Year</th><th className="r">Starts</th><th className="r">Finishes</th><th className="r hm">Stage miles</th><th className="r">Rally spending</th><th className="r hm">Savings at year end</th><th>Best result</th></tr></thead><tbody>{g.seasons.map((s) => <tr key={s.year}><td>{s.year}</td><td className="r">{s.events}</td><td className="r">{s.finishes}</td><td className="r hm">{num(s.miles)}</td><td className="r">{money(s.spend)}</td><td className="r hm">{money(s.cash)}</td><td>{s.best || 'No finishes'}</td></tr>)}</tbody></table></div> : <Empty>Your first season summary arrives on January 1.</Empty>}</Panel></>}
+      <Panel title="Seasons" fold="k-seasons" hint={g.seasons.length}>{g.seasons.length ? <div className="scroll"><table><thead><tr><th>Year</th><th className="r">Starts</th><th className="r">Finishes</th><th className="r hm">Stage miles</th><th className="r">Rally spending</th><th className="r hm">Savings at year end</th><th>Best result</th></tr></thead><tbody>{g.seasons.map((s) => <tr key={s.year}><td><button type="button" className="quiet" aria-label={`${s.year} season review`} onClick={() => setYear(s.year)}>{s.year}</button></td><td className="r">{s.events}</td><td className="r">{s.finishes}</td><td className="r hm">{num(s.miles)}</td><td className="r">{money(s.spend)}</td><td className="r hm">{money(s.cash)}</td><td>{s.best || 'No finishes'}</td></tr>)}</tbody></table></div> : <Empty>Your first season summary arrives on January 1.</Empty>}</Panel><GoneCars />{year !== null && <SeasonReview year={year} onClose={() => setYear(null)} />}</>}
     </>
   );
 }

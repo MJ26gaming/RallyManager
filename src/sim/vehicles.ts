@@ -1,3 +1,4 @@
+import { letGo, pastOf, remember } from './story';
 import { quietListing } from './works';
 import { CARS, CAR_BY_ID, COMP, COMPS, type CarModel, type CompKey } from '../data/cars';
 import { CITIES, cityOf, crow } from '../data/geo';
@@ -72,8 +73,9 @@ export function newListing(g: GameState, m: CarModel): Listing {
   const price = Math.round((carValue(c) * range(g, 0.9, 1.16) * (c.cert ? 1 : 0.94)) / 100) * 100;
   const how = level > 74 ? 'Fresh and sorted. Drive it to scrutineering.' : level > 60 ? 'Ran its last event without drama. Needs the usual.' : 'Honest project-grade car. Priced to go.';
   const twistNote = c.twist > 14 ? ' Has had "a small off", straightened.' : '';
-  c.history.push({ day: g.day, text: `Logbook shows ${int(g, 3, 24)} events before you.` });
+  const events = int(g, 3, 24); c.history.push({ day: g.day, text: `Logbook shows ${events} events before you.` });
   if (c.twist > 14) c.history.push({ day: g.day, text: 'Previous front-end crash repair noted in the logbook.' });
+  pastOf(g, c, events);
   return { id: uid(g, 'ad'), car: c, price, city: `${place.name}, ${place.state}`, miles, haul: Math.round(120 + miles * 0.62), blurb: how + twistNote + (c.swap ? ` ${SWAP_BY_ID[c.swap].name}, and yes, it is loud.` : ''), seller: `Seller ${pick(g, SELLERS)}.`, expires: g.day + int(g, 18, 55), inspected: false };
 }
 export function refreshMarket(g: GameState) {
@@ -133,7 +135,7 @@ export function buyCar(g: GameState, id: string) {
   if (l.car.totalled) mail(g, 'The seller', 'Bring a big trailer', `The ${model(l.car).short} should be in your driveway around ${fmtDay(l.car.readyDay)}. The glass is mostly in the footwells.`, 'good');
   else if (l.car.project) mail(g, 'The seller', 'No refunds', `The ${model(l.car).short} should be in your driveway around ${fmtDay(l.car.readyDay)}. You are going to do what with it?`, 'good');
   else mail(g, l.seller.replace('Seller ', 'The seller, who ').replace(/\.$/, ''), 'It is yours', `The ${model(l.car).short} should be in your driveway around ${fmtDay(l.car.readyDay)}. I threw in the worn tires that were in the garage.`, 'good');
-  g.cars.push(l.car); g.activeCar = l.car.id;
+  remember(l.car); g.cars.push(l.car); g.activeCar = l.car.id;
   g.market = g.market.filter((x) => x.id !== id); g.finds = g.finds?.filter((x) => x.id !== id);
   g.milestones.firstCar ??= g.day;
 }
@@ -175,7 +177,7 @@ export function removeCar(g: GameState, id: string) {
 export function sellTo(g: GameState, c: Car, amt: number, memo: string) {
   post(g, 'Car sale', amt, memo, { car: c.id });
   if (c.coOwner) post(g, 'Car sale', -amt * c.coOwner.share, `${g.people.find((p) => p.id === c.coOwner!.person)?.name ?? 'Your co-owner'}'s share of the ${model(c).short}`, { car: c.id });
-  removeCar(g, c.id);
+  letGo(g, c, Math.round(amt * (1 - (c.coOwner?.share ?? 0)))); removeCar(g, c.id);
 }
 export function sellNow(g: GameState, id: string) {
   atHome(g);

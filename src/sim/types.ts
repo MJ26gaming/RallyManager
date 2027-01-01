@@ -1,3 +1,5 @@
+import type { Closing } from './review';
+import type { Gone } from './story';
 import type { StepId, UpId } from '../data/builds';
 import type { ClassKey, CompKey } from '../data/cars';
 import type { Lodging, Transport } from '../data/constants';
@@ -46,6 +48,8 @@ export interface Car {
   /** Things an inspector could object to, and the year the logbook was last signed. */
   faults?: { id: FaultId; known: boolean; due?: boolean }[]; cert?: number; certPaid?: number;
   coOwner?: { person: string; share: number };
+  /** Its life before you, how it was the day you got it, and your hours on it since. */
+  before?: { events: number; owners: number }; fresh?: Record<CompKey | 'twist', number>; worked?: { h: number; from: number };
   /** Last season the belts are accepted, and the day the bottle service runs out. */
   labels?: { belts: number; ext: number };
 }
@@ -204,12 +208,15 @@ export interface GameState {
   /** First season in which events vary from year to year. Older careers finish the plans they had first. */
   vary?: number;
   /** Garage hours so far, and when you were last promoted. */
-  wrenched?: number; promoted?: number; asked?: number;
+  wrenched?: number; wrenchedAt?: number;
+  /** Cars you used to own, and the season whose review is waiting to be read. */
+  gone?: Gone[]; review?: number;
+  promoted?: number; asked?: number;
   /** Street cars worth building. */
   finds?: Listing[];
   people: Person[]; entries: Entry[]; tasks: Task[]; shop: ShopJob[]; sponsors: Sponsor[]; training: Training[]; trainingLog: { day: number; text: string }[];
   promoYear: number; mail: Mail[]; decisions: Decision[]; rally: Rally | null; reports: EventReport[]; rivals: Rival[]; milestones: Record<string, number>;
-  seasons: { year: number; cash: number; events: number; finishes: number; spend: number; miles: number; best: string }[]; over: string | null;
+  seasons: { year: number; cash: number; events: number; finishes: number; spend: number; miles: number; best: string; close?: Closing }[]; over: string | null;
   /** Self-employment and job changes. Missing in careers that never used them. */
   /** Wheel Road's driver program, and the year it last shut itself down. */
   wheel?: { closed?: number; claims: { due: number; pos: number; ahead: string }[] };

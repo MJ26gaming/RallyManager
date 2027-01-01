@@ -1,3 +1,5 @@
+import { closing, review } from './review';
+import { clockIn, seenAgain } from './story';
 import { presence } from './look';
 import { finishBuild } from './build';
 import { K } from '../data/constants';
@@ -81,7 +83,7 @@ function work(g: GameState) {
     const c = t.car ? getCar(g, t.car) : undefined;
     if (t.car && (!c || c.shopUntil > g.day || c.readyDay > g.day)) continue;
     const use = Math.min(h, t.hours - t.done);
-    t.done += use; h -= use; g.wrenched = Math.round(((g.wrenched ?? 0) + use) * 10) / 10;
+    t.done += use; h -= use; g.wrenched = Math.round(((g.wrenched ?? 0) + use) * 10) / 10; if (c) clockIn(g, c, use);
     if (t.done >= t.hours - 0.01) { g.tasks = g.tasks.filter((x) => x !== t); finishTask(g, t); }
   }
 }
@@ -99,7 +101,7 @@ function awayDay(g: GameState, e: Entry, day: number): number {
 function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1), fin = reps.filter((r) => r.result === 'finished');
   const best = fin.length ? fin.reduce((a, b) => (b.pos / b.of < a.pos / a.of ? b : a)) : null;
-  g.seasons.push({ year: y - 1, cash: g.cash, events: reps.length, finishes: fin.length, spend: rallySpend(g, y - 1), miles: reps.reduce((s, r) => s + r.miles, 0), best: best ? `P${best.pos} of ${best.of}, ${best.name}` : '' });
+  g.seasons.push({ year: y - 1, cash: g.cash, events: reps.length, finishes: fin.length, spend: rallySpend(g, y - 1), miles: reps.reduce((s, r) => s + r.miles, 0), best: best ? `P${best.pos} of ${best.of}, ${best.name}` : '', close: closing(g) });
   labelNotice(g, y); rustYear(g); gearNotice(g, y); trailerYear(g, y); settlePacts(g, y); settleCare(g, y);
   if (laid(g)) g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
   else if (boss(g)) {
@@ -112,7 +114,7 @@ function newYear(g: GameState, y: number) {
   const lost = Math.max(0, g.pto - 5); g.pto = Math.min(5, g.pto);
   mail(g, 'Human resources', `Your ${y} statement`, `Your pay changes by ${(raise * 100).toFixed(1)}%, from $${before.toLocaleString('en-US')} to $${g.job.takeHome.toLocaleString('en-US')} a month after tax. Living costs rose about 2%.${lost > 0.2 ? ` ${lost.toFixed(1)} days of PTO over the 5-day rollover limit expired.` : ''}`, raise > 0.02 ? 'good' : 'info');
   }
-  mail(g, g.team, `${y - 1} season in review`, `${reps.length} start${reps.length === 1 ? '' : 's'}, ${fin.length} finish${fin.length === 1 ? '' : 'es'}. Rally cost you $${rallySpend(g, y - 1).toLocaleString()}. ${best ? `Best result: P${best.pos} of ${best.of} at ${best.name}.` : ''}`, 'good');
+  mail(g, g.team, `${y - 1} season in review`, review(g, y - 1).text.join(' '), 'good'); if (reps.length) g.review = y - 1;
   for (const p of g.people) { p.rel = clamp(p.rel + (40 - p.rel) * 0.08); if (p.events === 0 && p.rel < 20) p.rel += 4; }
   closeSeason(g, y - 1); checkGoal(g); rivalWinter(g, y);
 }
@@ -148,6 +150,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     g.standing = clamp(g.standing + (72 - g.standing) * 0.07);
   }
   if (d.d === 1 && d.m === 0) newYear(g, d.y);
+  if (d.w === 1) seenAgain(g);
   if (d.d === 20 && d.m === 4) {
     const cost = Math.round(g.job.living * 0.22 / 10) * 10;
     g.decisions.push({ id: uid(g, 'd'), day: g.day, title: 'The family reunion is this summer', body: 'It is the same week every year. You have missed it before, and it was mentioned.', choices: [

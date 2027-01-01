@@ -14,6 +14,8 @@ export function migrate(g: GameState): GameState | null {
   for (const s of [g.skills, g.rally?.skillsBefore]) if (s) { s.wet ??= Math.round(s.gravel * 0.9); s.stamina ??= 45; s.setup ??= Math.round((s.sympathy + s.consistency) * 0.4); s.judgment ??= Math.round(s.consistency * 0.95); s.adapt ??= Math.round(s.control * 0.9); }
   // Cars from before belts had dates get dates that still have a while to run.
   for (const c of [...g.cars, ...g.market.map((l) => l.car), ...(g.finds ?? []).map((l) => l.car), ...g.entries.flatMap((e) => (e.rental?.car ? [e.rental.car] : []))]) if (!c.labels) stamp(c, g.day);
+  // Garage hours used to be counted for the team. With one car ever owned, they were all spent on it.
+  if (g.cars.length === 1 && !g.cars[0].worked && g.wrenched && !g.ledger.some((t) => t.car && t.car !== g.cars[0].id)) g.cars[0].worked = { h: g.wrenched, from: g.cars[0].bought };
   // Plans already made keep the events they were made for.
   if (g.tow) g.tow.since ??= g.day;
   g.vary ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season)) + 1;
