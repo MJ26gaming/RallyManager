@@ -100,6 +100,15 @@ function awayDay(g: GameState, e: Entry, day: number): number {
   post(g, 'Unpaid leave', -dayRate(g) * (need - paid), `Out of PTO, ${fmtDay(day)}`, { entry: e.id });
   return paid;
 }
+/** Some of every raise is spoken for before it arrives. */
+const creep = (more: number) => Math.max(0, more) * 0.35;
+/** When the pay no longer covers the life it used to, the household cuts back a little each month. */
+export function cutBack(g: GameState) {
+  const j = g.job; if (laid(g) || j.takeHome <= 0 || (boss(g) && g.day - (g.jobSince ?? 0) < 365) || j.living <= j.takeHome * 0.88) return;
+  const aim = j.takeHome * 0.8;
+  if (!g.mail.some((m) => m.subject === 'The household budget' && g.day - m.day < 300)) mail(g, 'Home', 'The household budget', 'We are spending like you still have the old paycheck. The streaming services are gone, the good cheese is gone, and we are looking at a smaller place. It will take a few months to show.', 'info');
+  j.living = Math.round(Math.max(aim, j.living * 0.96) / 5) * 5;
+}
 function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1), fin = reps.filter((r) => r.result === 'finished');
   const best = fin.length ? fin.reduce((a, b) => (b.pos / b.of < a.pos / a.of ? b : a)) : null;
@@ -112,12 +121,14 @@ function newYear(g: GameState, y: number) {
   } else {
   const raise = clamp((g.standing - 40) * 0.0009, 0, 0.05) + 0.006;
   const before = g.job.takeHome;
-  g.job.salary = Math.round(g.job.salary * (1 + raise) / 100) * 100; g.job.takeHome = Math.round(g.job.takeHome * (1 + raise) / 5) * 5; g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
+  g.job.salary = Math.round(g.job.salary * (1 + raise) / 100) * 100; g.job.takeHome = Math.round(g.job.takeHome * (1 + raise) / 5) * 5; g.job.living = Math.round((g.job.living * 1.022 + creep(g.job.takeHome - before * 1.022)) / 5) * 5;
   const lost = Math.max(0, g.pto - 5); g.pto = Math.min(5, g.pto);
-  mail(g, 'Human resources', `Your ${y} statement`, `Your pay changes by ${(raise * 100).toFixed(1)}%, from $${before.toLocaleString('en-US')} to $${g.job.takeHome.toLocaleString('en-US')} a month after tax. Living costs rose about 2%.${lost > 0.2 ? ` ${lost.toFixed(1)} days of PTO over the 5-day rollover limit expired.` : ''}`, raise > 0.02 ? 'good' : 'info');
+  mail(g, 'Human resources', `Your ${y} statement`, `Your pay changes by ${(raise * 100).toFixed(1)}%, from $${before.toLocaleString('en-US')} to $${g.job.takeHome.toLocaleString('en-US')} a month after tax. Living costs rose about 2%${creep(g.job.takeHome - before * 1.022) >= 15 ? ', and the household found a use for some of the rest' : ''}.${lost > 0.2 ? ` ${lost.toFixed(1)} days of PTO over the 5-day rollover limit expired.` : ''}`, raise > 0.02 ? 'good' : 'info');
   }
   mail(g, g.team, `${y - 1} season in review`, review(g, y - 1).text.join(' '), 'good'); if (reps.length) g.review = y - 1;
   for (const p of g.people) { p.rel = clamp(p.rel + (40 - p.rel) * 0.08); if (p.events === 0 && p.rel < 20) p.rel += 4; }
+  // A name fades a little every winter, unless there is not much of one yet.
+  g.rep = clamp(g.rep - Math.max(0, g.rep - 30) * 0.1);
   closeSeason(g, y - 1); checkGoal(g); rivalWinter(g, y);
 }
 export const RALLY_CATS = ['Car purchase', 'Tow rig', 'Safety & license', 'Entry fee', 'Towing', 'Lodging', 'Food', 'Rally fuel', 'Crew', 'Tires', 'Spares', 'Repairs', 'Build', 'Car rental', 'Training', 'Event sundries', 'Medical', 'Unpaid leave'];
@@ -143,7 +154,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   if (d.d === 1) {
     payday(g); jobWeather(g);
     if (g.lender && g.lender.mood < 65) moodLender(g, 1.5);
-    post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
+    cutBack(g); post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
     if (rentNow(g)) post(g, 'Workshop', -rentNow(g), `Rent, ${where(g).name.toLowerCase()}`);
     if (storage(g)) post(g, 'Workshop', -storage(g), g.tow?.truck === 'tractor' ? 'Somewhere to park the truck' : 'Trailer storage lot');
     payLoan(g); payRig(g);
@@ -284,7 +295,7 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
     if (f.t === 'twist') { const c = getCar(g, f.car); if (c) { c.twist = clamp(c.twist + f.d, 0, 60); c.history.push({ day: g.day, text: 'Put on an alignment rack by a friendly shop.' }); } }
     if (f.t === 'delay') { const t = g.tasks.find((x) => x.id === f.task); if (t) t.ready += f.d; }
     if (f.t === 'lodging') { const e = g.entries.find((x) => x.id === f.entry); if (e && e.status === 'entered') { e.lodging = f.to; e.bookedDay = g.day; } }
-    if (f.t === 'raise') { const j = g.job; j.salary = Math.round((j.salary * f.k) / 100) * 100; j.takeHome = Math.round((j.takeHome * f.k) / 5) * 5; j.flex = f.flex; g.promoted = g.day; }
+    if (f.t === 'raise') { const j = g.job; j.salary = Math.round((j.salary * f.k) / 100) * 100; const had = j.takeHome; j.takeHome = Math.round((j.takeHome * f.k) / 5) * 5; j.living = Math.round((j.living + creep(j.takeHome - had)) / 5) * 5; j.flex = f.flex; g.promoted = g.day; }
     if (f.t === 'job') takeJob(g, f.job);
     if (f.t === 'tires') addTires(g, f.n, f.kind, 'used', f.tread, 0);
     if (f.t === 'claim') fileClaim(g, f.pos, f.ahead);

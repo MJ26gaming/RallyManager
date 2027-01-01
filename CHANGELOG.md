@@ -1,5 +1,9 @@
 # What changed
 
+## v0.32
+
+Ten years of it. Entry fees rise a little each year, and some of every raise is spoken for before it arrives, so a long career stays a matter of choosing which rallies to skip. Lose a good job and take a smaller one, and the household cuts back over a few months instead of paying for the old life until the bank calls. A well-known name fades a little each winter.
+
 ## v0.31
 
 Decisions that lead somewhere. A co-driver drops out two weeks before a rally, and a stranger will do it for $750. A rival sells you a transmission for half price if you help with their differential tonight, and remembers it. A manager who turned down your days off may trade them for a Saturday next month, which will be the weekend of something. Lend out the truck, park the wreck outside a sponsor, or hand a student a broom and see who they are in two years.

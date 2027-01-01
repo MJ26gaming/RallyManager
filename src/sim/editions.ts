@@ -56,7 +56,7 @@ function edition(g: World, base: RallyEvent, season: number): RallyEvent {
   }
   ev.transit = Math.round(base.transit * (0.4 + 0.6 * ev.regional.miles / base.regional.miles));
   if (!first) {
-    const fee = range(h, 0.95, 1.08), price = (r: Route): Route => ({ ...r, fee: near5(r.fee * fee), late: near5(r.late * fee) });
+    const fee = range(h, 0.95, 1.08) * 1.025 ** Math.max(0, season - 2027), price = (r: Route): Route => ({ ...r, fee: near5(r.fee * fee), late: near5(r.late * fee) });
     ev.regional = price(ev.regional); if (ev.national) ev.national = price(ev.national);
     if (chance(h, 0.18)) {
       const w = eventDates(base, season), by = chance(h, 0.5) ? 7 : -7;

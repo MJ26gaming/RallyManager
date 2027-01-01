@@ -157,7 +157,7 @@ const EVENTS: LifeEvent[] = [
     w: (g) => (!boss(g) && !laid(g) && g.job.id !== 'student' && g.standing > 74 && g.day - Math.max(g.promoted ?? -999, g.jobSince ?? -250) > 420 ? 1.2 : 0),
     run: (g) => {
       const k = range(g, 1.07, 1.12), up = Math.round((g.job.takeHome * (k - 1)) / 5) * 5, less = g.job.flex === 'High' ? 'Moderate' : 'Low';
-      decide(g, 'They want to promote you', `About $${up} more a month after tax. You would run a team, and people who run teams do not vanish on Thursdays.`, [
+      decide(g, 'They want to promote you', `About $${up} more a month after tax, before the household hears about it. You would run a team, and people who run teams do not vanish on Thursdays.`, [
         { label: 'Take it', note: g.job.flex === less ? 'More money' : `More money, ${less.toLowerCase()} flexibility`, fx: [{ t: 'raise', k, flex: less }] },
         { label: 'Say you like what you do', note: 'You keep your Thursdays', fx: [{ t: 'standing', d: -3 }, { t: 'raise', k: 1, flex: g.job.flex }] },
       ]);
