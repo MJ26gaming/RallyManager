@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { fmtDay, fmtShort, yearOf } from '../../sim/dates';
 import { careerStats } from '../../sim/forecast';
 import type { Skill } from '../../sim/types';
-import { act, toast, useGame } from '../store';
-import { Bar, Empty, money, num, Panel, Stat } from '../bits';
+import { records, tally } from '../../sim/records';
+import { act, set, toast, useGame } from '../store';
+import { Bar, Empty, money, CardTable, num, Panel, Seg, Stat } from '../bits';
 import { Reports } from './Rally';
 
 const GOALS: [string, string, string][] = [['firstCar', 'Buy a rally car', 'It begins'], ['finish', 'Finish a stage rally', 'The only goal that matters the first time'], ['podium', 'Class podium', 'Four or more starters'], ['firstSponsor', 'Land a sponsor', 'Somebody else believes in this'], ['ownBoss', 'Be your own boss', 'Nobody to ask for a Friday off'], ['abroad', 'Finish across the border', 'With all your paperwork'], ['national', 'Finish a national entry', 'Needs two finishes first'], ['school', 'Graduate from rally school', 'The expensive way to get faster'], ['win', 'Win your class', 'Four or more starters'], ['champPodium', 'Championship top three', 'At the end of a season'], ['title', 'Win a championship', 'Any class, any series']];
@@ -40,13 +41,24 @@ function Work() {
     </Panel>
   );
 }
+function RecordBook() {
+  const g = useGame(), [by, setBy] = useState<'records' | 'event' | 'car' | 'codriver'>('records');
+  if (!g.reports.length) return null;
+  const rows = by === 'records' ? [] : tally(g, by);
+  return (
+    <Panel title="Record book" side={<Seg label="Record book" value={by} options={[{ id: 'records', label: 'Records' }, { id: 'event', label: 'Rallies' }, { id: 'car', label: 'Cars' }, { id: 'codriver', label: 'Co-drivers' }]} onChange={setBy} />}>
+      {by === 'records' ? <div className="scroll"><table><tbody>{records(g).map((r) => <tr key={r.what}><td>{r.what}</td><td><b>{r.value}</b></td><td className="r"><button type="button" className="quiet" onClick={() => set({ report: r.report })}>{r.where}</button></td></tr>)}</tbody></table></div>
+        : <div className="scroll"><table><thead><tr><th>{{ event: 'Rally', car: 'Car', codriver: 'Co-driver' }[by]}</th><th className="r">Starts</th><th className="r">Finishes</th><th className="r hm">Podiums</th><th>Best in class</th><th className="r hm">Stage miles</th><th className="r">{by === 'car' ? 'Spent on the car' : 'Weekend costs'}</th><th className="r hm">Last</th></tr></thead><tbody>{rows.map((r) => <tr key={r.key}><td>{r.name}</td><td className="r">{r.starts}</td><td className="r">{r.fin}</td><td className="r hm">{r.podiums}</td><td>{r.best}</td><td className="r hm">{num(r.miles)}</td><td className="r">{money(r.spent)}</td><td className="r hm">{r.last}</td></tr>)}</tbody></table></div>}
+    </Panel>
+  );
+}
 export function Career() {
-  const g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g);
+  const g = useGame(), st = careerStats(g), skills = Object.keys(SKILL_NAME) as Skill[], ops = trainingOptions(g), [tab, setTab] = useState<'you' | 'work' | 'history'>('you');
   return (
     <>
-      <div className="head"><div><h1>Career</h1><p>{g.driver}, {g.job.title.toLowerCase()} on {boss(g) ? 'about ' : ''}{money(g.job.salary)} a year. {boss(g) ? <>Customers: {clientWord(g.clients ?? 0).toLowerCase()}.</> : <>Your manager's patience: {g.standing > 75 ? 'plenty' : g.standing > 55 ? 'fine' : g.standing > 35 ? 'wearing thin' : 'nearly gone'}.</>}</p></div></div>
-      <Panel><div className="stats"><Stat label="Starts" value={st.entered} /><Stat label="Finishes" value={st.finished} note={st.entered ? `${Math.round((st.finished / st.entered) * 100)}%` : undefined} /><Stat label="Class podiums" value={st.podiums} /><Stat label="Class wins" value={st.wins} /><Stat label="Stage miles" value={num(st.miles)} /><Stat label="Hours on stage" value={num(st.hours, 1)} note={st.hours ? `${money(st.lifetime / st.hours)} an hour` : undefined} /><Stat label="Spent on rally" value={money(st.lifetime)} /><Stat label="PTO spent" value={num(st.pto, 1)} /><Stat label="Reputation" value={Math.round(g.rep)} /></div></Panel>
-      <div className="cols c11">
+      <div className="head"><div><h1>Career</h1><p>{g.driver}, {g.job.title.toLowerCase()} on {boss(g) ? 'about ' : ''}{money(g.job.salary)} a year. {boss(g) ? <>Customers: {clientWord(g.clients ?? 0).toLowerCase()}.</> : <>Your manager's patience: {g.standing > 75 ? 'plenty' : g.standing > 55 ? 'fine' : g.standing > 35 ? 'wearing thin' : 'nearly gone'}.</>}</p></div><Seg label="Career section" value={tab} options={[{ id: 'you', label: 'Driver' }, { id: 'work', label: 'Work and sponsors' }, { id: 'history', label: 'History' }]} onChange={setTab} /></div>
+      {tab !== 'work' && <Panel><div className="stats"><Stat label="Starts" value={st.entered} /><Stat label="Finishes" value={st.finished} note={st.entered ? `${Math.round((st.finished / st.entered) * 100)}%` : undefined} /><Stat label="Class podiums" value={st.podiums} /><Stat label="Class wins" value={st.wins} /><Stat label="Stage miles" value={num(st.miles)} /><Stat label="Hours on stage" value={num(st.hours, 1)} note={st.hours ? `${money(st.lifetime / st.hours)} an hour` : undefined} /><Stat label="Spent on rally" value={money(st.lifetime)} /><Stat label="PTO spent" value={num(st.pto, 1)} /><Stat label="Reputation" value={Math.round(g.rep)} /></div></Panel>}
+      {tab === 'you' && <div className="cols c11">
         <div className="stack">
           <Panel title="Skills"><table><tbody>{skills.map((k) => <tr key={k}><td>{SKILL_NAME[k]}</td><td style={{ width: '48%' }}><Bar plain v={g.skills[k]} /></td><td className="r">{num(g.skills[k])}</td></tr>)}</tbody></table><small>Stage miles build these. Gains shrink as you improve.</small></Panel>
           <Panel title="Goals">{g.goal && <div className={`note ${g.goal.done === null ? 'board' : ''}`}><b>{g.goal.text}.</b> {g.goal.done === null ? 'This is why you started.' : `Done, ${fmtShort(g.goal.done)}, ${yearOf(g.goal.done)}.`}</div>}<ul className="list steps">{GOALS.map(([k, t, n]) => <li key={k}><span className={`mark ${g.milestones[k] !== undefined ? 'y' : ''}`} aria-hidden="true">{g.milestones[k] !== undefined ? '✓' : ''}</span><span>{t}<br /><small>{n}</small></span><small>{g.milestones[k] !== undefined ? `${fmtShort(g.milestones[k])}, ${yearOf(g.milestones[k])}` : ''}</small></li>)}</ul></Panel>
@@ -58,14 +70,16 @@ export function Career() {
               <p>{o.where}. {o.detail}</p><small>{boss(g) ? (o.pto ? `Shop closed ${o.pto} days. ` : '') : o.pto ? `${g.job.flex === 'High' ? o.pto - 0.5 : o.pto} days of PTO. ` : 'No PTO. '}{o.block ? `${o.block.replace(/\.$/, '')}.` : (d >= 0 ? `Next date ${fmtDay(d)}.` : 'No free dates soon.')} Improves {(Object.entries(o.gains) as [Skill, number][]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => SKILL_NAME[k].toLowerCase()).join(', ')}.</small></li>); })}</ul>
           {g.trainingLog.length > 0 && <details><summary>Past training</summary><ul className="list">{g.trainingLog.map((t, i) => <li key={i}>{t.text} <small>{fmtShort(t.day)}</small></li>)}</ul></details>}
         </Panel>
-      </div>
-      <Work />
+      </div>}
+      {tab === 'work' && <><Work />
       <Panel title="Local businesses"><p>Most say no. Each proposal takes five hours from your evenings, and every visit makes the next one easier.</p>
-        <div className="scroll"><table><thead><tr><th>Business</th><th>Could offer</th><th>Cares about</th><th>Your case</th><th>Status</th></tr></thead><tbody>{g.sponsors.map((s) => { const o = pitchOdds(g, s), working = g.tasks.some((t) => t.kind === 'pitch' && t.ref === s.id); return (
+        <CardTable><thead><tr><th>Business</th><th>Could offer</th><th>Cares about</th><th>Your case</th><th>Status</th></tr></thead><tbody>{g.sponsors.map((s) => { const o = pitchOdds(g, s), working = g.tasks.some((t) => t.kind === 'pitch' && t.ref === s.id); return (
           <tr key={s.id} className={s.deal ? 'you' : ''}><td style={{ minWidth: 220 }}><b>{s.name}</b><br /><small>{s.type}. {s.pitch}</small></td><td>{{ parts: 'Parts discount', labor: 'Cheaper shop labor', tires: 'Tire discount', cash: 'A little cash' }[s.kind]}</td><td>{{ community: 'Showing up locally', results: 'Finishing well', exposure: 'Being seen' }[s.wants]}</td><td><small>{o.reasons.join('. ')}.</small></td>
-            <td style={{ minWidth: 200 }}>{s.deal ? <span>{dealText(s)}<br /><small>{s.deal.events} of {s.deal.needEvents} starts{s.deal.needShows ? `, ${s.deal.shows} of ${s.deal.needShows} appearance` : ''}. Until {fmtShort(s.deal.until)}, {yearOf(s.deal.until)}</small></span> : s.cooldown > g.day + 2000 ? <small>Closed for good</small> : <span className="row"><button type="button" className="small" disabled={working || s.cooldown > g.day} onClick={() => act((x) => pitch(x, s.id))}>{working ? 'On the work list' : 'Prepare a proposal'}</button><small>{s.cooldown > g.day ? `Try again after ${fmtShort(s.cooldown)}` : `${Math.round(o.p * 100)}% chance`}</small></span>}</td></tr>); })}</tbody></table></div></Panel>
+            <td style={{ minWidth: 200 }}>{s.deal ? <span>{dealText(s)}<br /><small>{s.deal.events} of {s.deal.needEvents} starts{s.deal.needShows ? `, ${s.deal.shows} of ${s.deal.needShows} appearance` : ''}. Until {fmtShort(s.deal.until)}, {yearOf(s.deal.until)}</small></span> : s.cooldown > g.day + 2000 ? <small>Closed for good</small> : <span className="row"><button type="button" className="small" disabled={working || s.cooldown > g.day} onClick={() => act((x) => pitch(x, s.id))}>{working ? 'On the work list' : 'Prepare a proposal'}</button><small>{s.cooldown > g.day ? `Try again after ${fmtShort(s.cooldown)}` : `${Math.round(o.p * 100)}% chance`}</small></span>}</td></tr>); })}</tbody></CardTable></Panel>
+      </>}
+      {tab === 'history' && <><RecordBook />
       <Panel title="Every rally"><Reports g={g} /></Panel>
-      <Panel title="Seasons">{g.seasons.length ? <div className="scroll"><table><thead><tr><th>Year</th><th className="r">Starts</th><th className="r">Finishes</th><th className="r">Stage miles</th><th className="r">Rally spending</th><th className="r">Savings at year end</th><th>Best result</th></tr></thead><tbody>{g.seasons.map((s) => <tr key={s.year}><td>{s.year}</td><td className="r">{s.events}</td><td className="r">{s.finishes}</td><td className="r">{num(s.miles)}</td><td className="r">{money(s.spend)}</td><td className="r">{money(s.cash)}</td><td>{s.best || 'No finishes'}</td></tr>)}</tbody></table></div> : <Empty>Your first season summary arrives on January 1.</Empty>}</Panel>
+      <Panel title="Seasons">{g.seasons.length ? <div className="scroll"><table><thead><tr><th>Year</th><th className="r">Starts</th><th className="r">Finishes</th><th className="r hm">Stage miles</th><th className="r">Rally spending</th><th className="r hm">Savings at year end</th><th>Best result</th></tr></thead><tbody>{g.seasons.map((s) => <tr key={s.year}><td>{s.year}</td><td className="r">{s.events}</td><td className="r">{s.finishes}</td><td className="r hm">{num(s.miles)}</td><td className="r">{money(s.spend)}</td><td className="r hm">{money(s.cash)}</td><td>{s.best || 'No finishes'}</td></tr>)}</tbody></table></div> : <Empty>Your first season summary arrives on January 1.</Empty>}</Panel></>}
     </>
   );
 }

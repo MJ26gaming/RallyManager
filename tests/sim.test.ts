@@ -1,3 +1,6 @@
+import { records, tally } from '../src/sim/records';
+import { buyTool, canWeld, rent, sellTool, where } from '../src/sim/workshop';
+import type { CompKey } from '../src/data/cars';
 import type { MediaKind } from '../src/data/media';
 import { bookMedia, MEDIA_COVERS, mediaDay, payMedia } from '../src/sim/media';
 import { checkDeals, signDeal } from '../src/sim/career';
@@ -13,14 +16,14 @@ import { scroungeOdds } from '../src/sim/rally';
 import { CITIES, road } from '../src/data/geo';
 import { COMPS } from '../src/data/cars';
 import { dayFrom, eventDates, fmtDay, isWorkday, toDay, yearOf, ymd } from '../src/sim/dates';
-import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
+import { DEFAULT_SETUP, newGame, type Setup } from '../src/sim/newgame';
 import { borrowed, buyTrailer, buyTruck, finishFavor, hasBunk, lender, loans, sellRig, serviceRig, tow, towMpg, towTrouble, wearRig } from '../src/sim/towing';
 import { addPlan, changeTrip, checkTrip, draft, estimate, register, setLevel, withdraw } from '../src/sim/plan';
-import { buyCar, buyTires, tireResale, failChance, finishRepair, makeCar, sellNow } from '../src/sim/vehicles';
+import { orderRepair, quotes, buyCar, buyTires, tireResale, failChance, finishRepair, makeCar, sellNow } from '../src/sim/vehicles';
 import { CAR_BY_ID, CARS } from '../src/data/cars';
 import { careerStats, forecast } from '../src/sim/forecast';
 import { JOBS } from '../src/data/constants';
-import { boss } from '../src/sim/core';
+import { boss, disposable, rentNow } from '../src/sim/core';
 import { apply, openShop, resolveApply, SHOP, shopBlock, takeJob } from '../src/sim/work';
 import { advanceTime, resolveDecision, tick } from '../src/sim/tick';
 import * as R from '../src/sim/rally';
@@ -371,6 +374,36 @@ describe('media', () => {
   it('is offered on entry, free to cancel, and paid on departure', () => {
     for (let i = 0; i < 20; i++) { const g = newGame({ ...DEFAULT_SETUP, seed: `md${i}`, savings: 60000 }); buyCar(g, g.market[0].id); g.cars[0].readyDay = 0; const e = addPlan(g, 'acre', 2027, 'regional'); g.day = e.start - 50; register(g, e); if (!e.media) continue;
       const o = e.media.offers[0], cash = g.cash, before = estimate(g, e).lines.reduce((s, l) => s + l.amt, 0); bookMedia(e, o.kind); expect(g.cash).toBe(cash); expect(estimate(g, e).lines.reduce((s, l) => s + l.amt, 0) - before).toBe(o.price); payMedia(g, e); expect(g.cash).toBe(cash - o.price); expect(g.ledger.at(-1)!.cat).toBe('Media'); bookMedia(e, null); payMedia(g, e); expect(g.cash).toBe(cash - o.price); }
+  });
+});
+
+describe('workshop', () => {
+  const at = (over: Partial<Setup> = {}) => { const g = newGame({ ...DEFAULT_SETUP, seed: 'bay', savings: 60000, ...over }); buyCar(g, g.market.find((l) => l.car.model === 'jetta')!.id); g.cars[0].readyDay = 0; g.day = 120; return g; };
+  const hours = (g: GameState, k: CompKey = 'engine') => quotes(g, g.cars[0], k).find((q) => q.method === 'new')!.hours;
+  it('makes work slower in a driveway, slower still in winter, and faster with tools', () => {
+    const g = at({ place: 'driveway' }), a = hours(g); g.day = 20; expect(hours(g)).toBeGreaterThan(a); g.day = 120; buyTool(g, 'hoist'); expect(hours(g)).toBeLessThan(a); rent(g, 'unit'); expect(hours(g)).toBeLessThan(a * 0.7); expect(hours(at())).toBeLessThan(a);
+  });
+  it('needs a welder for chassis work, or a friend who is one', () => {
+    const g = at(), dis = () => quotes(g, g.cars[0], 'chassis').find((q) => q.method === 'new')!.disabled; g.people.forEach((p) => { p.rel = 20; }); expect(dis()).toMatch(/welder/); g.people[0].job = 'Welder'; g.people[0].rel = 70; expect(dis()).toBeUndefined(); g.people[0].rel = 20; buyTool(g, 'welder'); expect(dis()).toBeUndefined();
+    const f = at({ place: 'apartment' }); buyTool(f, 'welder'); expect(quotes(f, f.cars[0], 'chassis')[2].disabled).toMatch(/parking space/); expect(() => buyCar(f, f.market[0].id)).toThrow(/only room for one/);
+  });
+  it('charges rent monthly and returns the deposit', () => {
+    const g = at(), c0 = g.cash, d0 = disposable(g); rent(g, 'shared'); const r = rentNow(g); expect(c0 - g.cash).toBe(2 * r); expect(d0 - disposable(g)).toBe(r); const n = g.ledger.length; while (ymd(g.day).d !== 1 || g.ledger.length === n) { tick(g); g.decisions = []; } expect(g.ledger.filter((t) => t.memo.startsWith('Rent, shared'))).toHaveLength(1);
+    const c = g.cash; rent(g, null); expect(g.cash - c).toBe(r); expect(() => rent(g, null)).toThrow(); expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash); buyTool(g, 'scan'); const t = g.cash; sellTool(g, 'scan'); expect(g.cash - t).toBeLessThan(290);
+  });
+  it('friends add hours on Saturday, and mind being asked for nothing', () => {
+    const go = (job: boolean) => { const g = at(); const p = g.people.find((x) => x.role === 'crew')!; p.rel = 80; p.skill = 80; g.day = 121; g.helpers = [{ id: p.id, day: g.day + 1, yes: true }]; if (job) orderRepair(g, g.cars[0].id, 'engine', 'service'); g.tasks.forEach((t) => { t.hours = 40; }); tick(g); return { g, p }; };
+    const a = go(true), b = go(false); expect(a.g.tasks[0].done).toBeGreaterThan(7); expect(a.p.rel).toBeGreaterThan(80); expect(a.g.helpers).toEqual([]); expect(b.p.rel).toBeLessThan(80);
+  });
+  it('takes the campus shop away with the degree', () => { const sc = SCENARIOS.find((s) => s.id === 'student')!, g = newGame({ ...DEFAULT_SETUP, ...sc.setup, seed: 'grad', scenario: 'student' }); expect(where(g).id).toBe('campus'); takeJob(g, { ...g.job, id: 'engineer' }); expect(where(g).id).toBe('apartment'); });
+  it('leaves old careers as they were', () => { const g = at(); delete g.place; expect(where(g).id).toBe('garage'); expect(canWeld(g)).toBe(true); });
+});
+
+describe('record book', () => {
+  it('adds up to the career it describes', () => {
+    const g = career({ seed: 'book' }, {}, 3), st = careerStats(g); expect(records(newGame({ ...DEFAULT_SETUP, seed: 'none' }))).toEqual([]);
+    for (const by of ['event', 'car', 'codriver'] as const) { const t = tally(g, by); expect(t.reduce((s, x) => s + x.starts, 0)).toBe(st.entered); expect(t.reduce((s, x) => s + x.podiums, 0)).toBe(st.podiums); }
+    const r = records(g); expect(r.length).toBeGreaterThan(5); for (const x of r) expect(g.reports.some((y) => y.id === x.report)).toBe(true); expect(r.find((x) => x.what === 'Most expensive weekend')!.value).toBe(`$${Math.max(...g.reports.map((x) => x.total)).toLocaleString()}`);
   });
 });
 

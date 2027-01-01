@@ -4,7 +4,7 @@ import { country } from '../../sim/core';
 import { dayFrom, eventDates, fmtDay, fmtSpan, holidayOn, isWeekend, isWorkday, MONTHS, ymd } from '../../sim/dates';
 import { deadlines, estimate, eventOf, live } from '../../sim/plan';
 import { go, set, useGame, useUi } from '../store';
-import { Empty, money, num, Panel, Seg } from '../bits';
+import { jump, Empty, money, num, Panel, Seg } from '../bits';
 import { CostTable, TripEditor } from '../Trip';
 import { WorkList } from '../WorkList';
 
@@ -41,13 +41,13 @@ export function CalendarScreen() {
               </div>);
           })}
         </div>
-        <div className="row"><span className="tag race" style={{ width: 'auto' }}>Competition</span><span className="tag pto" style={{ width: 'auto' }}>Workday you need off</span><span className="tag trip" style={{ width: 'auto' }}>Travel on your own time</span><span className="tag train" style={{ width: 'auto' }}>Training</span></div>
+        <div className="row"><span className="tag race" style={{ width: 'auto' }}>Competition</span><span className="tag pto" style={{ width: 'auto' }}>Workday you need off</span><span className="tag trip" style={{ width: 'auto' }}>Travel on your own time</span><span className="tag train" style={{ width: 'auto' }}>Training</span><small className="neg">● Entry deadline</small></div>
       </Panel>
       <div className="cols c32">
-        <div className="stack">
+        <div className="stack" id="trip">
           {sel ? <Panel key={sel.id} title={`${EVENT_BY_ID[sel.event].name}, ${fmtSpan(sel.start, sel.end)}`} side={<small>{sel.start - g.day} days away</small>}><TripEditor g={g} e={sel} /></Panel> : <Panel title="No trips planned"><Empty>Pick a rally on the event map and add it to your plan.</Empty><div><button type="button" className="go" onClick={() => go('map')}>Open event map</button></div></Panel>}
           <Panel title="Planned trips">
-            {plans.length ? <div className="scroll"><table><thead><tr><th>Event</th><th>Status</th><th>Leave</th><th>Home</th><th className="r">PTO</th><th className="r">Still to spend</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e); return <tr key={e.id} className={e === sel ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => set({ plan: e.id })}>{eventOf(e).name}</button></td><td>{e.status === 'entered' ? 'Entered' : e.status === 'active' ? 'Under way' : 'Planned'}</td><td className="nowrap">{fmtDay(e.depart)}</td><td className="nowrap">{fmtDay(e.back)}</td><td className="r">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td></tr>; })}</tbody></table></div> : <Empty>Nothing planned.</Empty>}
+            {plans.length ? <div className="scroll"><table><thead><tr><th>Event</th><th className="hm">Status</th><th>Leave</th><th className="hm">Home</th><th className="r hm">PTO</th><th className="r">Still to spend</th></tr></thead><tbody>{plans.map((e) => { const x = estimate(g, e); return <tr key={e.id} className={e === sel ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { set({ plan: e.id }); jump('trip'); }}>{eventOf(e).name}</button></td><td className="hm">{e.status === 'entered' ? 'Entered' : e.status === 'active' ? 'Under way' : 'Planned'}</td><td className="nowrap">{fmtDay(e.depart)}</td><td className="nowrap hm">{fmtDay(e.back)}</td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.cash)}</td></tr>; })}</tbody></table></div> : <Empty>Nothing planned.</Empty>}
           </Panel>
         </div>
         <div className="stack">{sel && <Panel title="Expected cost"><CostTable g={g} e={sel} /></Panel>}<WorkList /></div>

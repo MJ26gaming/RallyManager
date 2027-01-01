@@ -21,6 +21,9 @@ import { Standings } from './screens/Standings';
 
 const NAV: [Screen, string][] = [['dashboard', 'Dashboard'], ['calendar', 'Calendar'], ['map', 'Event map'], ['garage', 'Garage'], ['team', 'Team'], ['finances', 'Finances'], ['rally', 'Rally weekend'], ['standings', 'Standings'], ['career', 'Career']];
 
+/** What fits in the bar at the bottom of a phone. The rest is under More. */
+const MAIN: Screen[] = ['dashboard', 'calendar', 'garage', 'rally'];
+
 export function App() {
   const ui = useUi();
   return (
@@ -31,7 +34,8 @@ export function App() {
   );
 }
 function Play() {
-  const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false);
+  const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [more, setMore] = useState(false);
+  useEffect(() => { scrollTo(0, 0); }, [ui.screen]);
   const todo = outstanding(g).length;
   const rep = ui.report ? g.reports.find((r) => r.id === ui.report) : null;
   const d = g.decisions[0];
@@ -42,10 +46,11 @@ function Play() {
         <div className="team">{g.team}</div>
         <nav aria-label="Main">
           {NAV.map(([id, label]) => (
-            <button key={id} type="button" aria-current={ui.screen === id ? 'page' : undefined} onClick={() => go(id)}>
-              {label}{id === 'dashboard' && todo > 0 && <span className="count" aria-label={`${todo} outstanding`}>{todo}</span>}{id === 'rally' && (g.rally || departing(g)) && <span className="count">Live</span>}
+            <button key={id} type="button" className={MAIN.includes(id) ? '' : 'extra'} aria-current={ui.screen === id ? 'page' : undefined} onClick={() => go(id)}>
+              {id === 'rally' ? <span>Rally<span className="lg"> weekend</span></span> : label}{id === 'dashboard' && todo > 0 && <span className="count" aria-label={`${todo} outstanding`}>{todo}</span>}{id === 'rally' && (g.rally || departing(g)) && <span className="count">Live</span>}
             </button>
           ))}
+          <button type="button" className="more" aria-current={MAIN.includes(ui.screen) ? undefined : 'page'} aria-haspopup="dialog" onClick={() => setMore(true)}>More</button>
         </nav>
         <button type="button" className="menu" onClick={() => setMenu(true)}>Save and menu</button>
       </div>
@@ -65,6 +70,12 @@ function Play() {
           {ui.screen === 'career' && <Career />}
         </main>
       </div>
+      {more && (
+        <Modal title="Go to" onClose={() => setMore(false)}>
+          <div className="goto">{NAV.filter(([id]) => !MAIN.includes(id)).map(([id, label]) => <button key={id} type="button" aria-current={ui.screen === id ? 'page' : undefined} onClick={() => { setMore(false); go(id); }}>{label}</button>)}
+            <button type="button" onClick={() => { setMore(false); setMenu(true); }}>Save and menu</button></div>
+        </Modal>
+      )}
       {menu && (
         <Modal title="Save and menu" onClose={() => setMenu(false)}>
           <p>The game saves itself in this browser after every action.</p>
@@ -98,22 +109,22 @@ function TopBar() {
   };
   useEffect(() => { document.title = `${g.team}, ${fmtDay(g.day)} ${yearOf(g.day)}`; }, [g.day, g.team]);
   return (
-    <div className="top">
+    <div className={`top ${useUi().screen === 'dashboard' ? 'full' : ''}`}>
       <div className="date">{atRally ? fmtSpan(atRally.start, atRally.end) : fmtFull(g.day)}<small>{g.rally ? 'At the rally' : dep ? 'Departure day' : `Fatigue ${Math.round(g.fatigue)}`}</small></div>
       <dl>
         <div><dt>Cash</dt><dd className={g.cash < 0 ? 'neg' : ''}>{money(g.cash)}</dd></div>
-        <div><dt>Left each month</dt><dd className={disposable(g) < 0 ? 'neg' : ''}>{money(disposable(g))}</dd></div>
+        <div className="lo"><dt>Left each month</dt><dd className={disposable(g) < 0 ? 'neg' : ''}>{money(disposable(g))}</dd></div>
         {boss(g) ? <div><dt>A day off costs</dt><dd>{money(dayRate(g))}</dd></div> : <div><dt>PTO{held ? ', after booked' : ''}</dt><dd>{num(g.pto, 1)}{held ? ` → ${num(g.pto - held, 1)}` : ''}</dd></div>}
-        <div><dt>Next event</dt><dd>{g.rally ? eventOf(g.entries.find((e) => e.id === g.rally!.entry)!).name : next ? `${eventOf(next).name}, ${next.depart > g.day ? `${next.depart - g.day}d` : 'now'}` : 'None planned'}</dd></div>
+        <div className="lo next"><dt>Next event</dt><dd>{g.rally ? eventOf(g.entries.find((e) => e.id === g.rally!.entry)!).name : next ? `${eventOf(next).name}, ${next.depart > g.day ? `${next.depart - g.day}d` : 'now'}` : 'None planned'}</dd></div>
         <div><dt>Car</dt><dd className={ready === null ? '' : { ok: 'pos', warn: 'amb', bad: 'neg' }[tone(ready)]}>{ready === null ? 'None' : ready === 0 ? 'Not fit' : `${ready}% ready`}</dd></div>
-        <div><dt>To do</dt><dd>{todo || 'Clear'}</dd></div>
+        <div className="lo"><dt>To do</dt><dd>{todo || 'Clear'}</dd></div>
       </dl>
       <div className="adv">
-        {dep && !g.rally ? <button type="button" className="go" onClick={() => go('rally')}>Go to rally weekend</button> : (
+        {dep && !g.rally ? <button type="button" className="go" onClick={() => go('rally')}>Go to rally<span className="lg"> weekend</span></button> : (
           <>
             <button type="button" disabled={blocked} onClick={() => adv(1, false)}>1 day</button>
             <button type="button" disabled={blocked} onClick={() => adv(7, false)}>1 week</button>
-            <button type="button" className="go" disabled={blocked} onClick={() => adv(60, true)} title="Advance until something needs your attention">Next decision</button>
+            <button type="button" className="go" disabled={blocked} onClick={() => adv(60, true)} title="Advance until something needs your attention">Next<span className="lg"> decision</span></button>
           </>
         )}
       </div>

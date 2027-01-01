@@ -6,6 +6,7 @@ import { brand, type BrandId } from '../data/tires';
 import { brandOf, brandPrice } from './tires';
 import { atHome, car as getCar, dealFactor, mail, pay, post, refuse, uid } from './core';
 import { fmtDay, yearOf } from './dates';
+import { hasTool, jobHours, weldBlock, where } from './workshop';
 import { expose, usedFaults } from './tech';
 import { chance, clamp, hash, int, pick, range } from './rng';
 import type { Car, Comp, GameState, Listing, Method, Tire } from './types';
@@ -63,7 +64,7 @@ export function inspectListing(g: GameState, id: string) {
 export function buyCar(g: GameState, id: string) {
   atHome(g);
   const l = g.market.find((x) => x.id === id) ?? refuse('That car has been sold.');
-  if (g.cars.length >= 3) refuse('You have no room for a fourth car.');
+  if (g.cars.length >= where(g).cars) refuse(`There is only room for ${where(g).cars === 1 ? 'one car' : `${where(g).cars} cars`} where you work.`);
   pay(g, 'Car purchase', l.price, `${carName(l.car)} from ${l.city}`, { car: l.car.id });
   post(g, 'Car purchase', -l.haul, `Fetching the ${model(l.car).short}, ${l.miles} miles away`, { car: l.car.id });
   l.car.paid = l.price; l.car.bought = g.day;
@@ -112,12 +113,13 @@ export function quotes(g: GameState, c: Car, k: CompKey): Quote[] {
   const ch = k === 'chassis';
   const cap = Math.round(70 + g.skills.mechanic * 0.14 - (1 - Math.min(1, c.comps[k].quality)) * 60);
   const dead = c.totalled && ch ? 'The shell is finished. It needs a new one.' : undefined;
+  const weld = ch ? weldBlock(g) : undefined;
   const r50 = (x: number) => Math.max(10, Math.round(x / 5) * 5);
   const top = Math.round(82 + g.skills.mechanic * 0.15);
   return [
-    { method: 'service', label: ch ? 'Straighten and weld at home' : 'Service and adjust', cost: r50(base * (ch ? 0.16 : 0.13)), hours: Math.round(info.hours * 0.35 * slow * 2) / 2, days: 0, result: `Up to +16, no higher than ${cap}`, disabled: dead ?? (c.comps[k].known >= cap - 1 ? 'Servicing will not improve it further' : undefined) },
-    { method: 'used', label: ch ? 'Graft in cut sections' : 'Fit used parts', cost: r50(base * 0.42), hours: Math.round(info.hours * slow * 2) / 2, days: Math.round(((m.partsDays[0] + m.partsDays[1]) / 2) * usedWait(m)) + 2, result: '55 to 84, luck of the draw', disabled: dead },
-    { method: 'new', label: ch ? 'New sections and seam weld' : 'Fit new parts', cost: r50(base), hours: Math.round(info.hours * slow * 2) / 2, days: m.partsDays[1], result: `About ${top - 6} to ${Math.min(100, top + 4)}`, disabled: dead },
+    { method: 'service', label: ch ? 'Straighten and weld at home' : 'Service and adjust', cost: r50(base * (ch ? 0.16 : 0.13)), hours: jobHours(g, info.hours * 0.35 * slow, k), days: 0, result: `Up to +16, no higher than ${cap}`, disabled: dead ?? weld ?? (c.comps[k].known >= cap - 1 ? 'Servicing will not improve it further' : undefined) },
+    { method: 'used', label: ch ? 'Graft in cut sections' : 'Fit used parts', cost: r50(base * 0.42), hours: jobHours(g, info.hours * slow, k), days: Math.round(((m.partsDays[0] + m.partsDays[1]) / 2) * usedWait(m)) + 2, result: '55 to 84, luck of the draw', disabled: dead ?? weld },
+    { method: 'new', label: ch ? 'New sections and seam weld' : 'Fit new parts', cost: r50(base), hours: jobHours(g, info.hours * slow, k), days: m.partsDays[1], result: `About ${top - 6} to ${Math.min(100, top + 4)}`, disabled: dead ?? weld },
     { method: 'pro', label: ch ? 'Frame rack and certified welding' : 'Rally shop rebuild', cost: r50(base * 1.1 + info.hours * 0.8 * K.shopRate * dealFactor(g, 'labor')), hours: 0, days: Math.round(7 + info.hours * 0.55), result: ch ? '93 to 99, straightened' : '93 to 99', disabled: dead },
   ];
 }
@@ -143,7 +145,7 @@ export function finishRepair(g: GameState, c: Car, k: CompKey, method: Method) {
   x.miles = method === 'service' ? x.miles : 0;
   if (method === 'pro') { x.cond = range(g, 93, 99); x.quality = 1.06; x.known = x.cond; x.err = 2; }
   else {
-    const botch = method !== 'service' && chance(g, clamp((58 - mech) / 230, 0.015, 0.25));
+    const botch = method !== 'service' && chance(g, clamp((58 - mech) / 230, 0.015, 0.25) * (hasTool(g, 'scan') ? 0.65 : 1));
     if (method === 'service') { const cap = 70 + mech * 0.14 - (1 - Math.min(1, x.quality)) * 60; x.cond = Math.max(x.cond, Math.min(cap, x.cond + range(g, 9, 16))); x.quality -= 0.035; }
     if (method === 'used') { x.cond = range(g, 55, 84); x.quality = range(g, 0.82, 0.96); }
     if (method === 'new') { x.cond = Math.min(100, range(g, 76, 86) + mech * 0.15); x.quality = range(g, 0.9, 1.04); }
@@ -151,12 +153,14 @@ export function finishRepair(g: GameState, c: Car, k: CompKey, method: Method) {
     if (botch) { x.cond -= range(g, 14, 26); x.quality -= 0.12; }
     g.skills.mechanic = clamp(mech + (method === 'service' ? 0.25 : 0.7) * (1 - mech / 100) * 1.6);
   }
+  if (method !== 'pro' && (k === 'suspension' || k === 'steering') && hasTool(g, 'align')) x.cond = x.known = Math.min(100, x.cond + 4);
   x.known = clamp(x.known, 5, 100);
   if (k === 'chassis') {
     const before = c.twist;
     if (method === 'pro') c.twist = Math.min(c.twist, int(g, 0, 4));
     else if (method === 'service') c.twist = Math.round(c.twist + range(g, -4, 8 - mech / 14));
     else c.twist = Math.round(c.twist * (1 - clamp(mech / 130, 0.1, 0.7)));
+    if (hasTool(g, 'align')) c.twist = Math.min(c.twist, before);
     c.twist = clamp(c.twist, 0, 60);
     if (c.hold && x.cond >= 60) {
       c.hold = false;
@@ -179,6 +183,7 @@ export function addTask(g: GameState, kind: 'inspect' | 'prep' | 'practice' | 's
     practice: { title: 'Pace note and simulator practice', hours: 6 },
     side: { title: 'Side work for cash', hours: 8 },
   }[kind];
+  if (needsCar) def.hours = jobHours(g, def.hours);
   g.tasks.push({ id: uid(g, 'task'), kind, ...def, done: 0, ready: Math.max(g.day, needsCar ? c!.readyDay : g.day), car: needsCar ? c!.id : undefined });
 }
 export function proInspect(g: GameState) {

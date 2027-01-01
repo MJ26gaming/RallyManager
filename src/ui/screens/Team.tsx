@@ -5,7 +5,7 @@ import { ask, eventOf } from '../../sim/plan';
 import { personOf, uninvite, willing } from '../../sim/people';
 import type { Person } from '../../sim/types';
 import { act, go, set, useGame, useUi } from '../store';
-import { Bar, Empty, money, Panel, Seg } from '../bits';
+import { Bar, CardTable, Empty, money, Panel, Seg } from '../bits';
 
 const word = (v: number, w: [string, string, string, string]) => w[v < 35 ? 0 : v < 55 ? 1 : v < 72 ? 2 : 3];
 const payText = (p: Person) => p.pay === 'dayrate' ? `${money(p.rate)} a day` : p.pay === 'expenses' ? `${money(p.rate)} travel money` : 'Food and a bed';
@@ -30,7 +30,7 @@ export function Team() {
         ) : <Empty>Plan a rally first, then ask people to come. <button type="button" className="quiet" onClick={() => go('map')}>Open event map</button></Empty>}
       </Panel>
       <Panel title={role === 'crew' ? 'People with tools' : 'People who can read in a moving car'}>
-        <div className="scroll"><table>
+        <CardTable>
           <thead><tr><th>Name</th><th>{role === 'crew' ? 'Mechanical skill' : 'Pace notes'}</th><th>Organized</th><th>Reliable</th><th>Schedule</th><th>Wants</th><th style={{ minWidth: 110 }}>Relationship</th><th>{e ? 'This trip' : ''}</th></tr></thead>
           <tbody>{people.map(({ p, w }) => { const inv = e?.invites[p.id], booked = e && (e.codriver === p.id || e.crew.includes(p.id)); return (
             <tr key={p.id} className={booked ? 'you' : ''}>
@@ -41,7 +41,7 @@ export function Team() {
               <td><Bar plain v={p.rel} /><br /><small>{word(p.rel, ['Knows your name', 'Friendly', 'Good friend', 'Would do anything'])}{p.events ? `, ${p.events} event${p.events > 1 ? 's' : ''}` : ''}</small></td>
               <td style={{ minWidth: 170 }}>{e && w && (booked ? <span className="row"><b className="pos">Coming</b><button type="button" className="small" onClick={() => act((s) => uninvite(s, s.entries.find((x) => x.id === e.id)!, p.id))}>Uninvite</button></span> : inv?.state === 'asked' ? <span className="soft">Waiting for an answer</span> : inv?.state === 'no' ? <span className="soft">Said no. {inv.why}</span> : <span className="row"><button type="button" className="small" disabled={w.p === 0 || (role === 'codriver' && !!e.codriver) || (role === 'crew' && e.crew.length >= 5)} aria-label={`Ask ${p.name}`} onClick={() => act((s) => ask(s, s.entries.find((x) => x.id === e.id)!, p.id))}>Ask</button><small>{w.p === 0 ? '' : w.p > 0.72 ? 'Very likely. ' : w.p > 0.48 ? 'Probably. ' : w.p > 0.25 ? 'Maybe. ' : 'Unlikely. '}{w.why}</small></span>)}</td>
             </tr>); })}</tbody>
-        </table></div>
+        </CardTable>
       </Panel>
     </>
   );

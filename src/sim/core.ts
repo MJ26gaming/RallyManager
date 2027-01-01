@@ -1,3 +1,4 @@
+import { PLACES } from '../data/workshop';
 import { K, COST_INDEX } from '../data/constants';
 import { cityOf } from '../data/geo';
 import type { Car, GameState, LedgerCat, Mail } from './types';
@@ -20,7 +21,9 @@ export const costIndex = (g: GameState) => COST_INDEX[cityOf(g.home).state] ?? 1
 export const spendable = (g: GameState) => g.cash + K.creditLimit;
 export const canPay = (g: GameState, amt: number) => spendable(g) >= amt;
 export const car = (g: GameState, id = g.activeCar): Car | undefined => g.cars.find((c) => c.id === id);
-export const disposable = (g: GameState) => g.job.takeHome - g.job.living;
+/** This month's workshop rent. */
+export const rentNow = (g: GameState) => { const r = g.place?.rent; return r && !boss(g) ? Math.round((PLACES[r].rent * (0.4 + 0.6 * costIndex(g))) / 5) * 5 : 0; };
+export const disposable = (g: GameState) => g.job.takeHome - g.job.living - rentNow(g);
 export const dayRate = (g: GameState) => Math.round((g.job.takeHome * 12) / 260);
 /** True when the player runs their own shop, so nobody approves or pays for days off. */
 export const boss = (g: GameState) => g.job.id === 'shop';
@@ -29,7 +32,7 @@ export const refuse = (msg: string): never => { throw new Refusal(msg); };
 /** Garage work and car deals wait until the team is home. */
 export const atHome = (g: GameState) => { if (g.rally) refuse('You are at the rally. The garage can wait until you are home.'); };
 export function pay(g: GameState, cat: LedgerCat, amt: number, memo: string, ref: { entry?: string; car?: string } = {}) {
-  if (!canPay(g, amt)) refuse(`That costs more than your savings and ${K.creditLimit.toLocaleString()} credit line can cover.`);
+  if (!canPay(g, amt)) refuse(`That costs more than your savings and $${K.creditLimit.toLocaleString()} credit line can cover.`);
   post(g, cat, -amt, memo, ref);
 }
 /** Convert an amount in an event's own currency to US dollars. */

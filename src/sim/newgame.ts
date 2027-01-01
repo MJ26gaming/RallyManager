@@ -8,13 +8,14 @@ import { seedRivals } from './rivals';
 import { applyScenario } from './goals';
 import { SCENARIO_BY_ID } from '../data/scenarios';
 import { SAVE_VERSION } from './migrate';
+import type { HomePlace } from '../data/workshop';
 import { hash } from './rng';
 import type { GameState, Skill } from './types';
 
 export type Level = 'novice' | 'intermediate' | 'experienced';
 export interface Setup {
   driver: string; team: string; home: string; job: string; salary: number; takeHome: number; living: number; pto: number; flex: 'Low' | 'Moderate' | 'High';
-  savings: number; driving: Level; wrench: Level; rig: boolean; friends: number; difficulty: 'relaxed' | 'realistic' | 'brutal'; seed: string; scenario?: string;
+  savings: number; driving: Level; wrench: Level; rig: boolean; place?: HomePlace; friends: number; difficulty: 'relaxed' | 'realistic' | 'brutal'; seed: string; scenario?: string;
 }
 export const DIFFICULTY = {
   relaxed: { label: 'Relaxed', risk: 0.7, cost: 0.7, note: 'Fewer accidents, kinder bills' },
@@ -46,6 +47,7 @@ export function newGame(s: Setup): GameState {
     market: [], marketDay: 0, people: [], entries: [], tasks: [], shop: [], sponsors: [], training: [], trainingLog: [], promoYear: 0, mail: [], decisions: [], rally: null, reports: [], rivals: [],
     milestones: {}, seasons: [], over: null, lifeDay: 38, rounds: [], titles: [], goal: null,
   };
+  g.place = { home: s.place ?? 'garage', rent: null, tools: s.wrench === 'novice' ? [] : s.wrench === 'intermediate' ? ['impact'] : ['impact', 'welder', 'scan'] };
   post(g, 'Opening balance', s.savings, 'Savings');
   seedPeople(g, s.friends);
   seedRivals(g);

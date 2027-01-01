@@ -80,7 +80,7 @@ export function Dashboard() {
             ) : <Empty>Open the event map to see what each rally would cost from {g.home.split('|')[0]}.</Empty>}
           </Panel>
           <Panel title="To do">
-            {todo.length ? <ul className="list">{todo.map((t, i) => <li key={i} className="row sb"><span className={t.urgent ? 'neg' : ''}>{t.text}</span><button type="button" className="small" onClick={() => go(t.to, t.plan ? { plan: t.plan } : {})}>Go</button></li>)}</ul> : <Empty>All caught up.</Empty>}
+            {todo.length ? <ul className="list">{todo.map((t, i) => <li key={i} className="row sb" style={{ flexWrap: 'nowrap' }}><span className={t.urgent ? 'neg' : ''}>{t.text}</span><button type="button" className="small" onClick={() => go(t.to, t.plan ? { plan: t.plan } : {})}>Go</button></li>)}</ul> : <Empty>All caught up.</Empty>}
           </Panel>
           <Inbox />
         </div>

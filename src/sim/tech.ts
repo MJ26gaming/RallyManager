@@ -7,6 +7,7 @@ import { eventOf } from './plan';
 import { chance, clamp, type HasRng } from './rng';
 import { nationalWeekend } from './tires';
 import { model } from './vehicles';
+import { canWeld, jobHours } from './workshop';
 import type { Car, Entry, GameState, Rally } from './types';
 
 /* ---------- The car ---------- */
@@ -48,8 +49,9 @@ export function orderFix(g: GameState, id: string, fault: FaultId, fit = false) 
   if (g.tasks.some((t) => t.car === id && t.ref?.endsWith(`:${fault}`))) refuse('That is already on the list.');
   if (fit === has(c, fault)) refuse(fit ? 'It already has that.' : 'That is already sorted.');
   if (fit && (f.kind !== 'class' || !applies(f, model(c).cls))) refuse('That would not help in your class.');
-  pay(g, 'Repairs', fit ? f.fit! : f.cost, `${fit ? 'Parts nobody needs to know about' : `To fix: ${f.name.toLowerCase()}`}, ${model(c).short}`, { car: id });
-  g.tasks.push({ id: uid(g, 'task'), kind: 'comply', title: fit ? `Quiet work on the ${model(c).short}` : `${f.name}, ${model(c).short}`, hours: f.hours, done: 0, ready: g.day, car: id, ref });
+  const out = fault === 'cage' && !canWeld(g);
+  pay(g, 'Repairs', fit ? f.fit! : f.cost + (out ? 380 : 0), `${fit ? 'Parts nobody needs to know about' : `To fix: ${f.name.toLowerCase()}`}, ${model(c).short}`, { car: id });
+  g.tasks.push({ id: uid(g, 'task'), kind: 'comply', title: fit ? `Quiet work on the ${model(c).short}` : `${f.name}, ${model(c).short}`, hours: out ? 2 : jobHours(g, f.hours), done: 0, ready: g.day + (out ? 9 : 0), car: id, ref });
 }
 export function finishFix(g: GameState, c: Car, ref: string) {
   const [how, id] = ref.split(':') as ['fix' | 'fit', FaultId];

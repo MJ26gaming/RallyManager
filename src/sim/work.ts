@@ -1,3 +1,4 @@
+import { jobMoved } from './workshop';
 import { JOBS, type Job } from '../data/constants';
 import { boss, costIndex, dayRate, mail, post, refuse, uid } from './core';
 import { chance, clamp, norm, range } from './rng';
@@ -42,6 +43,7 @@ export function takeJob(g: GameState, job: GameState['job']) {
   g.job = { ...job }; g.pto = 2; g.standing = 60; g.standingWarn = 0; g.jobSince = g.day;
   for (const e of g.entries) if (e.status === 'planned' || e.status === 'entered') e.pto = 'none';
   mail(g, 'Human resources', 'Welcome aboard', 'Your laptop, badge and parking pass are ready. Time off is requested through the portal.', 'good');
+  jobMoved(g);
 }
 
 /* ---------- Your own shop ---------- */
@@ -62,7 +64,7 @@ export function openShop(g: GameState) {
   g.clients = 18; g.closed = 0; g.jobSince = g.day; g.pto = 0; g.standingWarn = 0; g.standing = 72; g.milestones.ownBoss ??= g.day;
   g.tasks = g.tasks.filter((t) => t.kind !== 'apply');
   g.job = { id: 'shop', title: 'Self-employed fabricator', salary: 0, takeHome: 0, living: g.job.living, pto: 0, flex: 'High', overtime: 0 };
-  price(g);
+  price(g); jobMoved(g);
   mail(g, 'You', 'Open for business', 'The sign is crooked and the phone has not rung yet. Nobody can tell you no when you ask for a Friday off. Nobody will pay you for it either.', 'good');
 }
 const price = (g: GameState) => { g.job.takeHome = expected(g); g.job.salary = Math.round((g.job.takeHome * 12) / 0.76 / 500) * 500; };

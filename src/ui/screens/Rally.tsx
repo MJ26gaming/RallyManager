@@ -2,7 +2,7 @@ import { FAULT } from '../../data/faults';
 import { fixAtRally, moveUp, nightHours, openUp, plead, pleadable, pleadOdds, siteCost, strictness, strictWord, weekendClass } from '../../sim/tech';
 import { brand } from '../../data/tires';
 import { atRally, matched } from '../../sim/tires';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { K } from '../../data/constants';
 import { CLASS_NAME, COMP, COMPS, type CompKey } from '../../data/cars';
 import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
@@ -13,10 +13,10 @@ import { leaveDays, personOf } from '../../sim/people';
 import { SKILL_NAME } from '../../sim/career';
 import * as R from '../../sim/rally';
 import { departing, goHome, startWeekend } from '../../sim/tick';
-import { bestTires, tirePrice, model } from '../../sim/vehicles';
+import { bestTires, tirePrice } from '../../sim/vehicles';
 import type { Aggro, EventReport, GameState, Skill, Surf } from '../../sim/types';
 import { act, go, set, toast, useGame } from '../store';
-import { Bar, Empty, money, num, Panel, Seg, Stat, days } from '../bits';
+import { Bar, CardTable, Empty, money, num, Panel, Seg, Stat, days } from '../bits';
 import { TireCard } from './Garage';
 import { ptoWord } from '../Trip';
 
@@ -55,10 +55,12 @@ function Before({ g }: { g: GameState }) {
 }
 const STEPS = ['loadout', 'tech', 'recce', 'loop'] as const;
 function Live({ g }: { g: GameState }) {
+  // On a narrow screen the result of a button press is above it, so go back up to read it.
+  useEffect(() => { if (innerWidth <= 860) scrollTo(0, 0); }, [g.rally!.phase, g.rally!.next]);
   const r = g.rally!, e = R.entryOf(g), ev = eventOf(e), c = car(g, e.car)!, racing = !STEPS.slice(0, 3).includes(r.phase as 'loadout'), i = STEPS.indexOf(r.phase as 'loop');
   return (
     <>
-      <div className="head"><div><h1>{ev.name}</h1><p>{fmtSpan(e.start, e.end)}, {ev.town}, {ev.state}. {e.level === 'national' ? 'National' : 'Regional'} entry, {CLASS_NAME[model(c).cls]}, with {r.codriver.name || 'nobody in the right seat'}.</p></div>{racing ? r.phase !== 'finish' && <Retire /> : <small>Step {i + 1} of 3 before the first stage</small>}</div>
+      <div className="head"><div><h1>{ev.name}</h1><p>{fmtSpan(e.start, e.end)}, {ev.town}, {ev.state}. {e.level === 'national' ? 'National' : 'Regional'} entry, {CLASS_NAME[weekendClass(g)]}, with {r.codriver.name || 'nobody in the right seat'}.</p></div>{racing ? r.phase !== 'finish' && <Retire /> : <small>Step {i + 1} of 3 before the first stage</small>}</div>
       <div className="rally">
         <Panel title="Route"><Ladder g={g} /></Panel>
         <div className="stack">
@@ -198,9 +200,9 @@ function Service({ g }: { g: GameState }) {
         <p><b>{R.donors(g).length ? `${R.donors(g).length} other ${R.donors(g).length === 1 ? 'team runs a car' : 'teams run cars'} that share${R.donors(g).length === 1 ? 's' : ''} parts with yours` : 'Nobody else here runs a car like yours'}</b>{R.donors(g).some((x) => x.out) ? `, and ${R.donors(g).filter((x) => x.out).length} of them ${R.donors(g).filter((x) => x.out).length === 1 ? 'is' : 'are'} already out` : ''}. Asking around for a part works about {Math.round(R.scroungeOdds(g) * 100)}% of the time.</p>
         <div className="timeline">{plan.map(({ w, ts, total }) => <div key={w.id}><span>{w.name}</span><div className="tl" role="img" aria-label={`${total} of ${s.minutes} minutes`}>{ts.map((t) => <i key={t.id} className={total > s.minutes ? 'over' : ''} style={{ width: `${(R.taskMinutes(t, w) / scale) * 100}%` }} title={t.label}>{t.label}</i>)}<span style={{ position: 'absolute', left: `${(s.minutes / scale) * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--red)' }} /></div><span className={`r ${total > s.minutes ? 'neg' : ''}`}>{total} min</span></div>)}</div>
         <div className="row"><button type="button" onClick={() => act(R.autoAssign)}>Suggest a plan</button><button type="button" className="quiet" onClick={() => act((x) => { for (const t of x.rally!.svc!.tasks) t.who = null; })}>Clear</button></div>
-        <div className="scroll"><table><thead><tr><th>Job</th><th>Condition</th><th>Spares</th><th>Who</th></tr></thead><tbody>{s.tasks.map((t) => { const n = t.comp ? r.spares[t.comp] ?? 0 : 0; return (
+        <CardTable><thead><tr><th>Job</th><th>Condition</th><th>Spares</th><th>Who</th></tr></thead><tbody>{s.tasks.map((t) => { const n = t.comp ? r.spares[t.comp] ?? 0 : 0; return (
           <tr key={t.id}><td>{t.label}<br /><small>{t.min} minutes of steady work</small></td><td>{t.comp && <Bar v={c.comps[t.comp].known} err={c.comps[t.comp].err} />}</td><td>{t.spare ? (n ? `${n} kit${n > 1 ? 's' : ''}` : <button type="button" className="small" disabled={s.asked.includes(t.comp as CompKey)} onClick={() => act((x) => R.scrounge(x, t.comp!))}>{s.asked.includes(t.comp as CompKey) ? 'None around' : 'Ask around, 3 min'}</button>) : 'Not needed'}</td>
-            <td style={{ minWidth: 170 }}><select aria-label={`Who does: ${t.label}`} value={t.who ?? ''} disabled={t.spare && !n} onChange={(x) => act((y) => R.assign(y, t.id, x.target.value || null))}><option value="">Nobody</option>{(t.kind === 'rest' ? ws.filter((w) => w.id === 'you') : ws).map((w) => <option key={w.id} value={w.id}>{w.name}, {R.taskMinutes(t, w)} min</option>)}</select></td></tr>); })}</tbody></table></div>
+            <td style={{ minWidth: 170 }}><select aria-label={`Who does: ${t.label}`} value={t.who ?? ''} disabled={t.spare && !n} onChange={(x) => act((y) => R.assign(y, t.id, x.target.value || null))}><option value="">Nobody</option>{(t.kind === 'rest' ? ws.filter((w) => w.id === 'you') : ws).map((w) => <option key={w.id} value={w.id}>{w.name}, {R.taskMinutes(t, w)} min</option>)}</select></td></tr>); })}</tbody></CardTable>
         <div className="row sb"><div className="row"><span>If a job runs over:</span><Seg label="If a job runs over" value={s.overrun} options={[{ id: 'leave', label: 'Leave it unfinished' }, { id: 'penalty', label: 'Finish it, 10 s a minute' }]} onChange={(v) => act((x) => { x.rally!.svc!.overrun = v; })} /></div><button type="button" className="go" onClick={() => act(R.doService)}>{over ? 'Start anyway' : plan.some((p) => p.ts.length) ? 'Start work' : 'Skip service'}</button></div>
       </Panel>
     </>
@@ -212,7 +214,7 @@ function Finish({ g }: { g: GameState }) {
 }
 export function resultText(r: EventReport) { return r.result === 'finished' ? `P${r.pos} of ${r.of}` : { crashed: 'Crashed', broke: 'Mechanical', retired: 'Retired', dns: 'Did not start', dq: 'Excluded', finished: '' }[r.result]; }
 export function Reports({ g }: { g: GameState }) {
-  return g.reports.length ? <div className="scroll"><table><thead><tr><th>Event</th><th>Car</th><th>Class result</th><th className="r">Stage miles</th><th className="r">Cost</th><th className="r">PTO</th></tr></thead><tbody>{[...g.reports].reverse().map((r) => <tr key={r.id}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => set({ report: r.id })}>{r.name} {r.season}</button></td><td>{r.carName}</td><td className={r.result === 'finished' ? '' : 'neg'}>{resultText(r)}</td><td className="r">{num(r.miles)}</td><td className="r">{money(r.total)}</td><td className="r">{num(r.pto, r.pto % 1 ? 1 : 0)}</td></tr>)}</tbody></table></div> : <Empty>No rallies yet.</Empty>;
+  return g.reports.length ? <div className="scroll"><table><thead><tr><th>Event</th><th className="hm">Car</th><th>Class result</th><th className="r hm">Stage miles</th><th className="r">Cost</th><th className="r hm">PTO</th></tr></thead><tbody>{[...g.reports].reverse().map((r) => <tr key={r.id}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => set({ report: r.id })}>{r.name} {r.season}</button></td><td className="hm">{r.carName}</td><td className={r.result === 'finished' ? '' : 'neg'}>{resultText(r)}</td><td className="r hm">{num(r.miles)}</td><td className="r">{money(r.total)}</td><td className="r hm">{num(r.pto, r.pto % 1 ? 1 : 0)}</td></tr>)}</tbody></table></div> : <Empty>No rallies yet.</Empty>;
 }
 export function ReportView({ r }: { r: EventReport }) {
   return (

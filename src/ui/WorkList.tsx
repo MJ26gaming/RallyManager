@@ -3,6 +3,7 @@ import { fmtShort } from '../sim/dates';
 import { addTask, model } from '../sim/vehicles';
 import { EFFORT, freeHours } from '../sim/tick';
 import { COMP } from '../data/cars';
+import { jobHours } from '../sim/workshop';
 import { act, useGame } from './store';
 import { Bar, Empty, num, Panel, Seg } from './bits';
 
@@ -29,9 +30,10 @@ export function WorkList() {
           {g.shop.map((s) => <li key={s.id}>{COMP[s.comp].name}, {model(g.cars.find((x) => x.id === s.car)!).short}<br /><small>At the rally shop until {fmtShort(s.done)}</small></li>)}
         </ul>
       ) : <Empty>Nothing queued. Jobs run top to bottom as days pass.</Empty>}
+      {g.helpers?.filter((h) => h.yes).map((h) => <small key={h.id}><b>{g.people.find((p) => p.id === h.id)?.name}</b> is coming over on {fmtShort(h.day)}.</small>)}
       <div className="row">
-        <button type="button" className="small" disabled={!c || has('inspect')} onClick={() => act((s) => addTask(s, 'inspect'))}>Inspect car, 4 h</button>
-        <button type="button" className="small" disabled={!c || has('prep') || !!c?.prep} onClick={() => act((s) => addTask(s, 'prep'))} title="Cuts mechanical trouble at the next event">{c?.prep ? 'Car prepared' : 'Prepare car, 9 h'}</button>
+        <button type="button" className="small" disabled={!c || has('inspect')} onClick={() => act((s) => addTask(s, 'inspect'))}>Inspect car, {num(jobHours(g, 4), 1)} h</button>
+        <button type="button" className="small" disabled={!c || has('prep') || !!c?.prep} onClick={() => act((s) => addTask(s, 'prep'))} title="Cuts mechanical trouble at the next event">{c?.prep ? 'Car prepared' : `Prepare car, ${num(jobHours(g, 9), 1)} h`}</button>
         <button type="button" className="small" disabled={has('practice')} onClick={() => act((s) => addTask(s, 'practice'))}>Practice notes, 6 h</button>
         <button type="button" className="small" disabled={has('side')} onClick={() => act((s) => addTask(s, 'side'))}>Side work, 8 h</button>
       </div>

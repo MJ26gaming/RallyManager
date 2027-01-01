@@ -6,7 +6,7 @@ import { project, MAP_VIEW } from '../../data/projection';
 import { fmtSpan, yearOf, ymd } from '../../sim/dates';
 import { addPlan, deadlines, draft, estimate, live } from '../../sim/plan';
 import { act, go, set, useGame, useUi } from '../store';
-import { days, Modal, money, num, Panel, Seg, toggle } from '../bits';
+import { jump, days, Modal, money, num, Panel, Seg, toggle } from '../bits';
 import { CostTable, EventFacts, entryOf, surfaceText, TripEditor } from '../Trip';
 
 type Sort = 'date' | 'miles' | 'total' | 'pto' | 'permile';
@@ -33,21 +33,21 @@ export function MapScreen() {
           <Seg label="Season" value={String(season)} options={[yr, yr + 1].map((v) => ({ id: String(v), label: String(v) }))} onChange={(v) => setSeason(Number(v))} />
           <Seg label="Sanctioning body" value={series} options={[{ id: 'all' as const, label: 'All' }, ...(['ARA', 'NRS', 'CRC'] as const).map((id) => ({ id, label: SERIES_CODE[id], title: SERIES_NAME[id] }))]} onChange={setSeries} />
         </div></div>
-      <div className="cols c32">
-        <div className="stack">
+      <div className="cols c32 mapcols">
+        <div className="stack first">
           <MapView rows={rows} sel={selId} onPick={(id) => set({ event: id })} />
-          <Panel title="Compare events" side={<button type="button" disabled={cmp.length < 2} onClick={() => setComparing(true)}>{cmp.length < 2 ? 'Tick two or more to compare' : `Compare ${cmp.length} side by side`}</button>}>
+          <Panel title="Compare events" side={<button type="button" disabled={cmp.length < 2} onClick={() => setComparing(true)}>{cmp.length < 2 ? 'Tick two to compare' : `Compare ${cmp.length} side by side`}</button>}>
             <div className="scroll" style={{ maxHeight: 900 }} tabIndex={0} aria-label="Event list"><table>
-              <thead><tr><th><span className="soft">Pick</span></th><th>Event</th><th><Th k="date">Date</Th></th><th>Surface</th><th className="r"><Th k="miles">Tow, round trip</Th></th><th className="r"><Th k="pto">PTO</Th></th><th className="r"><Th k="total">Total</Th></th><th className="r"><Th k="permile">Per stage mile</Th></th></tr></thead>
+              <thead><tr><th><span className="soft">Pick</span></th><th>Event</th><th><Th k="date">Date</Th></th><th className="hm">Surface</th><th className="r hm"><Th k="miles">Tow, round trip</Th></th><th className="r hm"><Th k="pto">PTO</Th></th><th className="r"><Th k="total">Total</Th></th><th className="r hm"><Th k="permile">Per stage mile</Th></th></tr></thead>
               <tbody>{rows.map(({ ev: v, e: d, x, mine: m, closed: cl, rep: rr, permile }) => (
                 <tr key={v.id} className={v.id === selId ? 'you' : ''}>
                   <td><input type="checkbox" aria-label={`Compare ${v.name}`} checked={cmp.includes(v.id)} disabled={!cmp.includes(v.id) && cmp.length >= 4} onChange={() => setCmp(toggle(cmp, v.id))} /></td>
-                  <td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => set({ event: v.id })}>{v.name}</button>{(m || rr || cl) && <small> {rr ? 'Done' : m ? (m.status === 'planned' ? 'Planned' : 'Entered') : 'Closed'}</small>}</td>
-                  <td className="nowrap">{fmtSpan(d.start, d.end)}</td><td>{surfaceText(v)}</td><td className="r">{num(x.roundTrip)}</td><td className="r">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.total)}</td><td className="r">{money(permile)}</td>
+                  <td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { set({ event: v.id }); jump('event'); }}>{v.name}</button>{(m || rr || cl) && <small> {rr ? 'Done' : m ? (m.status === 'planned' ? 'Planned' : 'Entered') : 'Closed'}</small>}</td>
+                  <td className="nowrap">{fmtSpan(d.start, d.end)}</td><td className="hm">{surfaceText(v)}</td><td className="r hm">{num(x.roundTrip)}</td><td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td><td className="r">{money(x.total)}</td><td className="r hm">{money(permile)}</td>
                 </tr>))}</tbody></table></div>
           </Panel>
         </div>
-        <div className="stack">
+        <div className="stack" id="event">
           <Panel title={ev.name} side={<small>{ev.region}</small>}>
             <p className="soft">{ev.town}, {ev.state}. {SERIES_NAME[ev.series]}.</p>
             {!mine && ev.national && <Seg label="Entry level" value={lv} options={[{ id: 'regional', label: 'Regional' }, { id: 'national', label: 'National' }]} onChange={setLevel} />}

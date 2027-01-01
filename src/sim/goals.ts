@@ -19,6 +19,7 @@ export function applyScenario(g: GameState, sc: Scenario) {
     g.cars.push(c); g.activeCar = c.id; g.milestones.firstCar = g.day;
   }
   if (sc.gear !== undefined) g.gear = sc.gear;
+  if (sc.place) g.place = structuredClone(sc.place);
   if (sc.tow) g.tow = { ...sc.tow };
   if (sc.rep !== undefined) g.rep = sc.rep;
   for (const t of sc.tires ?? []) addTires(g, t.n, 'gravel', t.tread > 95 ? 'new' : 'used', t.tread, 0);

@@ -1,6 +1,7 @@
 import type { ClassKey, CompKey } from '../data/cars';
 import type { Lodging, Transport } from '../data/constants';
 import type { Cat, ChampId } from '../data/championships';
+import type { HomePlace, ToolId } from '../data/workshop';
 import type { MediaKind } from '../data/media';
 import type { FaultId } from '../data/faults';
 import type { BrandId } from '../data/tires';
@@ -10,7 +11,7 @@ import type { GoalId } from '../data/scenarios';
 export type LedgerCat =
   | 'Opening balance' | 'Paycheck' | 'Living' | 'Unpaid leave' | 'Side work' | 'Bonus' | 'Household' | 'Interest' | 'Sponsor' | 'Car sale' | 'Tire sale'
   | 'Car purchase' | 'Tow rig' | 'Safety & license' | 'Entry fee' | 'Refund' | 'Towing' | 'Lodging' | 'Food' | 'Rally fuel' | 'Crew'
-  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical' | 'Media';
+  | 'Shop' | 'Tires' | 'Spares' | 'Repairs' | 'Training' | 'Event sundries' | 'Medical' | 'Media' | 'Workshop';
 export interface Txn { id: number; day: number; cat: LedgerCat; memo: string; amt: number; bal: number; entry?: string; car?: string }
 
 export interface Comp { cond: number; known: number; err: number; quality: number; miles: number }
@@ -113,6 +114,9 @@ export interface GameState {
   /** Self-employment and job changes. Missing in careers that never used them. */
   /** Wheel Road's driver program, and the year it last shut itself down. */
   wheel?: { closed?: number; claims: { due: number; pos: number; ahead: string }[] };
+  /** Where you wrench, what you rent, and the tools you own. */
+  place?: { home: HomePlace; rent: 'shared' | 'unit' | 'campus' | null; tools: ToolId[] };
+  helpers?: { id: string; day: number; yes: boolean }[];
   /** Photos and video still being edited. */
   footage?: { due: number; kind: MediaKind; who: string; event: string; result: EventReport['result']; podium: boolean; national: boolean; stages: number }[];
   /** Times caught cheating, and the last day of any ban from national entries. */

@@ -11,6 +11,7 @@ import { boss } from '../src/sim/core';
 import { openShop, SHOP } from '../src/sim/work';
 import type { FaultId } from '../src/data/faults';
 import { certified, certify, faultsOf, fixAtRally, moveUp, orderFix, plead } from '../src/sim/tech';
+import { buyTool, weldBlock } from '../src/sim/workshop';
 import { joinWheel } from '../src/sim/tires';
 import type { BrandId } from '../src/data/tires';
 import type { Aggro, Entry, GameState } from '../src/sim/types';
@@ -75,8 +76,9 @@ export function step(g: GameState, p: Policy) {
     if (!p.gamble && !certified(c, yearOf(g.day)) && !g.tasks.some((t) => t.kind === 'comply')) attempt(() => certify(g, c.id));
     const next = g.entries.find((e) => e.status === 'entered');
     if (!c.totalled && (!next || next.depart - g.day > 24)) for (const k of COMPS) if (c.comps[k].known < (c.hold && k === 'chassis' ? 62 : p.maintain) && g.cash > 2200) {
+      if (k === 'chassis' && weldBlock(g) && g.cash > 2600) attempt(() => buyTool(g, 'welder'));
       const q = quotes(g, c, k).filter((x) => !x.disabled);
-      const pick = q.find((x) => x.method === (c.comps[k].known > p.maintain - 14 ? 'service' : g.cash > 6000 ? 'new' : 'used')) ?? q.find((x) => x.method === 'used');
+      const pick = q.find((x) => x.method === (c.comps[k].known > p.maintain - 14 ? 'service' : g.cash > 6000 ? 'new' : 'used')) ?? q.find((x) => x.method === 'used') ?? (g.cash > 5000 ? q[0] : undefined);
       if (pick) attempt(() => orderRepair(g, c.id, k, pick.method));
     }
     if (bestTires(g, 'gravel', 9).filter((t) => t.tread > 38).length < 6 && g.cash > 1500) { if (p.tire === 'wheel') attempt(() => joinWheel(g)); if (p.tire) buyTires(g, 'new', 4, 1, p.tire); else { buyTires(g, 'new', 2); buyTires(g, 'used', 2); } }

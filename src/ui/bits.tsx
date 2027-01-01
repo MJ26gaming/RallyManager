@@ -25,6 +25,17 @@ export function Panel({ title, side, children, className = '' }: { title?: React
     </section>
   );
 }
+/** A table that turns into cards on a phone, labelling each value with its column heading. */
+export function CardTable({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const t = ref.current!, heads = [...t.querySelectorAll('thead th')].map((h) => h.textContent ?? '');
+    for (const r of t.querySelectorAll('tbody tr')) [...r.children].forEach((c, i) => c.setAttribute('data-l', heads[i] ?? ''));
+  });
+  return <div className="scroll"><table className="cards" ref={ref}>{children}</table></div>;
+}
+/** On narrow screens details sit below the list, so bring them into view after a pick. */
+export const jump = (id: string) => { if (innerWidth <= 1180) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' })); };
 export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string; title?: string; disabled?: boolean }[]; onChange: (v: T) => void; label: string }) {
   return (
     <div className="seg" role="group" aria-label={label}>

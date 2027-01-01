@@ -1,5 +1,5 @@
 import { K } from '../data/constants';
-import { boss, car as getCar, dayRate, country, disposable, mail, post, refuse, uid } from './core';
+import { boss, car as getCar, dayRate, country, disposable, mail, post, refuse, uid, rentNow } from './core';
 import { isWeekend, isWorkday, fmtDay, ymd, holidayOn, yearOf } from './dates';
 import { checkDeals, gain, resolvePitch, runTraining, signDeal, SKILL_NAME } from './career';
 import { leaveDays, processInvites, tripWorkdays } from './people';
@@ -7,6 +7,7 @@ import { deadlines, eventOf, processPto, ptoCost, withdraw } from './plan';
 import { beginRally, closeRally } from './rally';
 import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo } from './vehicles';
 import { dropRig, finishFavor, moodLender, rigValue } from './towing';
+import { hasTool, helpToday, where } from './workshop';
 import { mediaDay } from './media';
 import { ageCars, clean, finishFix } from './tech';
 import { fileClaim, tireDay } from './tires';
@@ -33,7 +34,7 @@ export function freeHours(g: GameState, day: number): number {
 function finishTask(g: GameState, t: Task) {
   const c = t.car ? getCar(g, t.car) : undefined;
   if (t.kind === 'repair' && c) { finishRepair(g, c, t.comp!, t.method!); mail(g, 'Garage', `Done: ${t.title}`, `The ${model(c).short} is back together.`, 'good'); }
-  if (t.kind === 'inspect' && c) { reveal(g, c, Math.max(3, 9 - g.skills.mechanic / 14)); gain(g, 'mechanic', 0.25); mail(g, 'Garage', 'Inspection finished', 'You have a much better idea of what the car needs.', 'good'); }
+  if (t.kind === 'inspect' && c) { reveal(g, c, Math.max(3, 9 - g.skills.mechanic / 14) * (hasTool(g, 'scan') ? 0.6 : 1)); gain(g, 'mechanic', 0.25); mail(g, 'Garage', 'Inspection finished', 'You have a much better idea of what the car needs.', 'good'); }
   if (t.kind === 'prep' && c) { c.prep = 1; mail(g, 'Garage', 'Preparation finished', 'Every fastener marked, every line checked. Mechanical trouble is less likely at the next event.', 'good'); }
   if (t.kind === 'practice') { gain(g, 'notes', 0.9); gain(g, 'consistency', 0.3); mail(g, 'Practice', 'Evening session done', `${SKILL_NAME.notes} now ${g.skills.notes.toFixed(0)}.`); }
   if (t.kind === 'side') { const a = Math.round((110 + g.skills.mechanic * 1.3) / 5) * 5; post(g, 'Side work', a, 'Side job'); g.fatigue = clamp(g.fatigue + 4); }
@@ -50,7 +51,7 @@ function finishTask(g: GameState, t: Task) {
   }
 }
 function work(g: GameState) {
-  let h = freeHours(g, g.day);
+  let h = freeHours(g, g.day) + helpToday(g, g.tasks.some((t) => t.car && t.ready <= g.day));
   for (const t of [...g.tasks]) {
     if (h <= 0) break;
     if (t.ready > g.day) continue;
@@ -105,6 +106,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     payday(g);
     if (g.lender && g.lender.mood < 65) moodLender(g, 1.5);
     post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
+    if (rentNow(g)) post(g, 'Workshop', -rentNow(g), `Rent, ${where(g).name.toLowerCase()}`);
     if (g.cash < 0) post(g, 'Interest', Math.min(-1, g.cash * K.creditMonthly), 'Credit card interest');
     g.pto = Math.round((g.pto + g.job.pto / 12) * 100) / 100;
     g.standing = clamp(g.standing + (72 - g.standing) * 0.07);

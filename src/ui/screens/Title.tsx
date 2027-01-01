@@ -1,3 +1,5 @@
+import { PLACES, type HomePlace } from '../../data/workshop';
+import { HOMES } from '../../sim/workshop';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { JOBS, COST_INDEX } from '../../data/constants';
 import { CITIES, cityOf, road } from '../../data/geo';
@@ -100,6 +102,7 @@ function Create({ onBack }: { onBack: () => void }) {
       <div className="cols c11">
         <Panel title="Starting position">
           <div className="fields">{n('savings', 'Savings', 500000)}<label className="f">Career seed, optional<input value={s.seed} maxLength={24} placeholder="Random" onChange={(e) => up({ seed: e.target.value })} /></label></div>
+          {!sc && <label className="f">Where you wrench<select value={s.place ?? 'garage'} onChange={(e) => up({ place: e.target.value as HomePlace })}>{HOMES.map((h) => <option key={h} value={h}>{PLACES[h].name}</option>)}</select></label>}
           <label className="check"><input type="checkbox" checked={s.rig} onChange={(e) => up({ rig: e.target.checked })} />You own a truck and trailer</label>
           <small>Without one you borrow or rent.{sc ? '' : ' You start without a rally car either way.'}</small>
         </Panel>
