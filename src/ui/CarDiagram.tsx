@@ -18,6 +18,8 @@ const SHAPE: Record<
     extra?: { d: string; fill: string }[];
     ends?: [number, number];
     cage?: number;
+    /** How far down the roof is, for a car you climb down into. */
+    low?: number;
     vent?: number;
   }
 > = {
@@ -184,6 +186,77 @@ const SHAPE: Record<
     glass: ['M198 99 L246 60 Q256 55 300 55 L300 97 Z', 'M310 55 L406 56 L406 97 L310 97 Z', 'M416 56 L508 58 L526 96 L416 97 Z'],
     extra: [{ d: 'M40 138 L558 138 L558 158 L40 158 Z', fill: '#b9ad8c' }],
   },
+  brz: {
+    paint: '#2a7fb8',
+    vent: 11,
+    body: 'M34 160 Q24 134 48 123 Q110 106 200 102 L262 58 Q276 51 312 51 Q384 52 470 94 L530 98 Q556 102 557 126 L555 160 Z',
+    glass: ['M216 101 L270 63 Q282 59 320 59 L320 98 Z', 'M330 59 Q382 62 434 92 L330 98 Z'],
+    extra: [{ d: 'M488 97 L500 86 L556 84 L556 92 L510 95 L504 100 Z', fill: '#20262a' }],
+  },
+  golf2: {
+    paint: '#b02a3a',
+    ends: [45, 521],
+    body: 'M44 160 L42 118 Q43 108 56 107 L176 101 L228 50 Q234 44 248 44 L440 45 Q452 46 458 56 L492 104 L522 106 Q533 108 533 118 L535 160 Z',
+    glass: ['M192 100 L236 55 L300 54 L300 98 Z', 'M310 54 L424 55 L450 94 L310 98 Z'],
+    extra: [
+      { d: 'M462 62 L474 60 L500 102 L488 103 Z', fill: '#20262a' },
+      { d: 'M44 146 L534 146 L534 153 L44 153 Z', fill: '#20262a' },
+    ],
+  },
+  is250: {
+    paint: '#a89a80',
+    body: 'M32 160 Q24 130 46 118 Q108 104 186 100 L242 53 Q256 45 296 45 L378 48 Q406 53 450 91 L540 95 Q564 99 564 122 L563 160 Z',
+    glass: ['M202 99 L250 59 Q260 54 302 54 L302 97 Z', 'M312 54 L374 57 Q396 61 430 92 L312 97 Z'],
+    extra: [{ d: 'M26 139 L40 134 L44 152 L28 156 Z', fill: '#20262a' }],
+  },
+  is350: {
+    paint: '#54708f',
+    body: 'M32 160 Q24 130 46 118 Q108 104 186 100 L242 53 Q256 45 296 45 L378 48 Q406 53 450 91 L540 95 Q564 99 564 122 L563 160 Z',
+    glass: ['M202 99 L250 59 Q260 54 302 54 L302 97 Z', 'M312 54 L374 57 Q396 61 430 92 L312 97 Z'],
+    extra: [
+      { d: 'M26 139 L40 134 L44 152 L28 156 Z', fill: '#20262a' },
+      { d: 'M506 94 L514 82 L566 80 L568 88 L526 91 L522 96 Z', fill: '#20262a' },
+    ],
+  },
+  escort: {
+    paint: '#f4f1e8',
+    vent: 15,
+    ends: [33, 540],
+    body: 'M34 158 L31 120 Q33 110 46 109 L198 103 L246 62 Q252 56 266 56 L372 56 Q384 57 390 64 L422 98 L540 104 Q552 105 552 116 L554 158 Z',
+    glass: ['M214 102 L254 67 L304 66 L304 100 Z', 'M314 66 L372 66 L402 97 L314 100 Z'],
+    extra: [
+      { d: 'M36 138 L552 132 L552 142 L36 148 Z', fill: '#2456b8' },
+      { d: 'M24 104 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 Z', fill: '#fff6d5' },
+      { d: 'M44 96 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 Z', fill: '#fff6d5' },
+    ],
+  },
+  crx: {
+    paint: '#e0b400',
+    vent: 8,
+    ends: [57, 500],
+    body: 'M56 160 Q44 134 64 124 Q112 108 190 103 L246 57 Q258 49 292 48 L408 54 Q446 60 476 92 L498 98 Q513 106 513 128 L511 160 Z',
+    glass: ['M206 102 L254 62 Q264 57 306 57 L306 99 Z', 'M317 57 L402 62 Q430 67 456 92 L317 99 Z'],
+  },
+  legacy: {
+    paint: '#8b2f45',
+    vent: 10,
+    body: 'M34 160 L30 130 Q31 119 46 117 L186 102 L238 56 Q246 49 262 49 L386 50 Q398 51 408 62 L442 96 L548 100 Q561 102 561 116 L563 160 Z',
+    glass: ['M202 101 L246 61 L302 59 L302 99 Z', 'M312 59 L384 59 L420 95 L312 99 Z'],
+    extra: [{ d: 'M92 111 L104 101 L150 97 L158 104 Z', fill: '#20262a' }],
+  },
+  amx: {
+    paint: '#3f8f4e',
+    vent: 21,
+    cage: 24,
+    low: 14,
+    ends: [22, 535],
+    body: 'M22 158 L18 124 Q20 112 36 111 L238 102 L284 66 Q290 61 304 61 L352 62 Q382 64 474 99 L530 101 Q545 103 546 115 L549 158 Z',
+    glass: ['M256 101 L293 71 L326 70 L326 99 Z', 'M336 70 L354 71 Q374 73 424 96 L336 99 Z'],
+    extra: [
+      { d: 'M90 110 L98 98 L124 97 L130 108 Z M140 108 L148 96 L174 95 L180 106 Z', fill: '#20262a' },
+      { d: 'M22 143 L548 143 L548 151 L22 151 Z', fill: '#f4f1e8' },
+    ],
+  },
 };
 const SPOT: Record<CompKey, [number, number]> = {
   cooling: [74, 134],
@@ -241,7 +314,7 @@ export function CarDiagram({
   const clip = useId();
   const base = SHAPE[model(car).id],
     s = { ...base, paint: car.paint ?? base.paint },
-    light = ['#efefea', '#d9dfe4', '#d7dbd9', '#f0efe8', '#c9a93b', '#e9e9e4', '#d98aa6'].includes(s.paint);
+    light = ['#efefea', '#f4f1e8', '#e0b400', '#d9dfe4', '#d7dbd9', '#f0efe8', '#c9a93b', '#e9e9e4', '#d98aa6'].includes(s.paint);
   const wheel = (x: number) => (
     <g key={x}>
       <circle cx={x} cy={162} r={35} fill="#e6eae5" />
@@ -277,13 +350,19 @@ export function CarDiagram({
         {!car.project?.includes('cage') && (
           <path
             d="M252 96 L290 58 M352 58 L330 96 M290 58 L352 58"
-            transform={s.cage ? `translate(${s.cage} 0)` : undefined}
+            transform={s.cage || s.low ? `translate(${s.cage ?? 0} ${s.low ?? 0})` : undefined}
             stroke="#c9d3d6"
             strokeWidth="3"
             fill="none"
           />
         )}
-        <path d="M301 52 V156 M206 104 V150 Q206 156 214 156" stroke="#17211c" strokeWidth="1.5" fill="none" opacity=".55" />
+        <path
+          d={`M301 ${52 + (s.low ?? 0)} V156 M206 104 V150 Q206 156 214 156`}
+          stroke="#17211c"
+          strokeWidth="1.5"
+          fill="none"
+          opacity=".55"
+        />
         {!car.project?.length && (
           <>
             <rect x="216" y="108" width="72" height="42" rx="3" fill="#fff" stroke="#17211c" />

@@ -261,6 +261,15 @@ describe('names and entry lists', () => {
       expect(fieldCar(c.short), c.short).toBeDefined();
     }
   });
+  it('has the cars people really bring, and can sell you one', () => {
+    const at = (cls: 'L2WD' | 'O2WD', car: string) => FIELD[cls].find((f) => f[0] === car)?.[1] ?? 0;
+    expect(at('L2WD', 'BRZ')).toBeGreaterThan(at('L2WD', 'Civic'));
+    expect(at('O2WD', 'IS350')).toBeGreaterThan(at('O2WD', 'E30'));
+    expect(at('L2WD', 'Corolla')).toBeLessThan(10);
+    for (const list of Object.values(FIELD)) expect(new Set(list.map((f) => f[0])).size).toBe(list.length);
+    for (const id of ['brz', 'golf2', 'is250', 'is350', 'escort', 'crx', 'legacy', 'amx'])
+      expect(fieldCar(CAR_BY_ID[id].short)![2]).toBe(id);
+  });
   it('fills fields the way real entry lists look', () => {
     const g = newGame({ ...DEFAULT_SETUP, seed: 'mix' });
     while (yearOf(g.day + 1) === 2027) {

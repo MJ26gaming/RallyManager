@@ -261,9 +261,11 @@ describe('places and times', () => {
     r.snag = null;
     r.out = null;
     const res = r.results[0];
+    // In case the stage itself ended in a tree.
     res.time ??= 600;
+    res.place ??= R.standings(g, r.cls).findIndex((x) => x.you) + 1;
     const was = R.standings(g, r.cls).findIndex((x) => x.you) + 1;
-    expect(res.place ?? was).toBe(was);
+    expect(res.place).toBe(was);
     const lost = res.lost ?? 0,
       says = addTime(g, 6000);
     const now = R.standings(g, r.cls).findIndex((x) => x.you) + 1;

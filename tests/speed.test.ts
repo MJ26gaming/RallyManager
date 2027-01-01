@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventFactor, speedFactors, stageFactors } from '../src/sim/rally';
+import { eventFactor, sf, speedFactors, stageFactors } from '../src/sim/rally';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
 import { SENSIBLE, step } from './bot';
 
@@ -36,6 +36,11 @@ describe('speed factor', () => {
     expect(eventFactor([60, 50, 40, 30])).toBe(50);
     expect(eventFactor([60, 50, 40, 30, 20, 10])).toBe(45);
     expect(eventFactor([60, 50, 40, 30, 0, 0, 0, 0])).toBe(50);
+  });
+  it('never writes 0 for a stage that counted', () => {
+    expect(sf(0.03)).toBe('0.1');
+    expect(sf(0)).toBe('0');
+    expect(sf(12.34)).toBe('12.3');
   });
   it('is in the report, for you and for the class', () => {
     const g = newGame({ ...DEFAULT_SETUP, seed: 'w1', savings: 40000 });

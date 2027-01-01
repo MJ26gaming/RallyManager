@@ -78,5 +78,7 @@ export function speedFactors(g: GameState) {
     of = (id: string) => stages.flatMap((s) => s.get(id) ?? []);
   return { stages, event: (id: string) => eventFactor(of(id)) };
 }
+/** To one decimal. 0 means a stage did not count, so one that only just did is never written down as 0. */
+export const tenths = (v: number) => (v > 0 ? Math.max(0.1, Math.round(v * 10) / 10) : 0);
 /** How it is written down. */
-export const sf = (v: number | undefined | null) => (v ? v.toFixed(1) : '0');
+export const sf = (v: number | undefined | null) => (v ? tenths(v).toFixed(1) : '0');

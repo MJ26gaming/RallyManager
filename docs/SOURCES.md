@@ -52,7 +52,11 @@ The rallies and schools in the game are fictional. Their dates, routes, fees and
 
 ## Entry lists
 
-Class and car shares in `src/data/entries.ts`, and field sizes for 16 rallies, were counted from the 2026 results. Of 709 starts, 157 were Limited 4WD, 62 Open 4WD and 61 RC2. Source: the results published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals were kept, no names.
+Class and car shares in `src/data/entries.ts` were counted from the results of 45 American weekends in 2025 and 2026, 1,662 starts, each car once per weekend. Source: the results published by [Sneak Attack Rally](https://sneakattackrally.com/). Only totals were kept, no names. These are results, not entry lists: a car that was entered and never started is not in them.
+
+Limited 4WD had 376 starts, Open 2WD 380, Limited 2WD 333, NA 4WD 270, Open 4WD 179 and RC2 102. Subarus were about 39% of everything. Results give the WRX and STI as one car, so how the game splits those two is an estimate. So are the pace, price, parts and wear of every car.
+
+Field sizes for 16 rallies come from the 2026 results published by [Rally Racing News](https://rallyracingnews.com/ara/).
 
 ## Tires
 
@@ -159,7 +163,7 @@ Fuel use, upkeep, parking, insurance, the driver's pay, the course, season disco
 |---|---|
 | Limited cars may take an engine from the same model range, free cams, any gearbox and a limited-slip diff. Anything further runs in Open | RTR 4.4.15, 4.4.17, 4.6.10 and 4.6.11 |
 | Naturally Aspirated 4WD is an open class, so a bigger engine without a turbo stays in it | RTR 4.1 and 4.3 |
-| Mustangs, Neons, a Camaro, a Geo Metro, a Colorado pickup, 240SXs, Volvo 940s and a V8 Chevrolet Sonic in the field | The same 2026 results as the entry lists. The Crown Victoria, the Outback, the Integra and the Mazda2 were not in them |
+| Mustangs, Neons, a Camaro, a Geo Metro, a Colorado pickup, 240SXs, Volvo 940s, an AMC AMX and a V8 Chevrolet Sonic in the field | The same results as the entry lists. The Crown Victoria and the Outback were not in them |
 | A V8 in a small hatchback is a real thing people rally | [LSX Magazine](https://www.lsxmag.com/?p=1052215), [Car Throttle](https://carthrottle.com/news/ls-v8-chevrolet-sonic-brilliant-rally-madness?page=0) |
 | A 1988 Mustang among the unusual cars at a national rally | [DirtFish](https://dirtfish.com/rally/ara/the-unique-cars-that-turned-up-for-aras-show-me-rally/) |
 | A first build costs roughly $10,000 to $20,000 | [Flow Racers](https://flowracers.com/blog/cost-to-build-a-rally-car/), [NASA Rally Sport](https://nasarallysport.com/main/node/791) |

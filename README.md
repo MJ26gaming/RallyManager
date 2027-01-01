@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.44**: it works without a connection. After one visit the game is stored on your device and opens with no signal, saves and all, and you can install it like an app. With a connection you always get the newest version. Save and menu says whether it is ready, which is worth a look before you leave for the woods. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.45**: the fields are recounted from two full seasons of real results, and eight cars people really bring are in the game: Subaru BRZ, Golf Mk2, Lexus IS250 and IS350, Escort Mk2, Honda CRX, Legacy Turbo and, for somebody with a barn and no sense, an AMC AMX. You will meet fewer Corollas and a surprising number of Lexuses. A stage that only just counted toward your speed factor no longer reads as 0 in the report. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 
