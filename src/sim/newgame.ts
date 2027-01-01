@@ -30,7 +30,7 @@ export interface Setup {
   rig: boolean;
   place?: HomePlace;
   friends: number;
-  difficulty: 'relaxed' | 'realistic' | 'brutal';
+  difficulty: 'relaxed' | 'brutal' | 'realistic';
   seed: string;
   scenario?: string;
   passport?: boolean;
@@ -39,9 +39,11 @@ export interface Setup {
 }
 export const DIFFICULTY = {
   relaxed: { label: 'Relaxed', risk: 0.7, cost: 0.7, note: 'Fewer accidents, kinder bills' },
-  realistic: { label: 'Realistic', risk: 1, cost: 1, note: 'The balance the game is built around' },
-  brutal: { label: 'Brutal', risk: 1.35, cost: 1.35, note: 'The trees are closer' },
+  brutal: { label: 'Brutal', risk: 1, cost: 1, note: 'The balance the game is built around' },
+  realistic: { label: 'Realistic', risk: 1.35, cost: 1.35, note: 'The trees are closer, and so is the bill' },
 };
+/** Read from the numbers, because the top two names have changed places since some careers began. */
+export const difficultyOf = (g: GameState) => Object.values(DIFFICULTY).find((d) => d.risk === g.settings.risk)?.label ?? g.settings.label;
 export const DEFAULT_SETUP: Setup = {
   driver: 'Alex Marlow',
   team: 'Second Gear Rally',
@@ -57,7 +59,7 @@ export const DEFAULT_SETUP: Setup = {
   wrench: 'intermediate',
   rig: true,
   friends: 30,
-  difficulty: 'realistic',
+  difficulty: 'brutal',
   seed: '',
 };
 const DRIVE: Record<Level, Record<Exclude<Skill, 'mechanic'>, number>> = {

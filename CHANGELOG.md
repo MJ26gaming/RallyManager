@@ -1,5 +1,9 @@
 # What changed
 
+## v0.36.1
+
+Realistic is now the hardest difficulty, above Brutal. Only the names changed places: a new career starts on the same balance as before, and careers under way keep theirs.
+
 ## v0.36
 
 A quieter start. A new career opens with a car to find, a rally to pick, a job and the people who help. Standings, sponsors, upgrades, season deals, protests and the rest turn up as they start to matter, two at a time, with a line saying why now. Anything you need today does not wait: lose your job and the other jobs are there. Nothing hides again once it has arrived, careers already under way are unchanged, and one button shows everything from the start.

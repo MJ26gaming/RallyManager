@@ -16,6 +16,7 @@ import { Fresh, ShowAll } from './Later';
 import { isOpen } from '../sim/unfold';
 import type { GameState } from '../sim/types';
 import { setTips, teaching } from '../sim/intro';
+import { difficultyOf } from '../sim/newgame';
 import { RivalView } from './RivalCard';
 import { Modal, money, num, tone, days } from './bits';
 import { Title } from './screens/Title';
@@ -290,7 +291,7 @@ function Play() {
             </div>
           </details>
           <small>
-            Difficulty: {g.settings.label}. Career seed {g.seed >>> 0}. All money is in US dollars.
+            Difficulty: {difficultyOf(g)}. Career seed {g.seed >>> 0}. All money is in US dollars.
           </small>
         </Modal>
       )}

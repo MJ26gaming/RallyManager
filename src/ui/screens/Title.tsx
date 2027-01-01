@@ -397,7 +397,7 @@ function Create({ onBack }: { onBack: () => void }) {
           <Seg
             label="Difficulty"
             value={s.difficulty}
-            options={(['relaxed', 'realistic', 'brutal'] as const).map((id) => ({ id, label: DIFFICULTY[id].label }))}
+            options={(['relaxed', 'brutal', 'realistic'] as const).map((id) => ({ id, label: DIFFICULTY[id].label }))}
             onChange={(v) => up({ difficulty: v })}
           />
           <p>{DIFFICULTY[s.difficulty].note}.</p>
