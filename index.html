@@ -6,6 +6,19 @@
     <meta name="theme-color" content="#1c2b24" />
     <link rel="icon" href="./icon.svg" />
     <title>Privateer</title>
+    <script>
+      // Right after an update the page can arrive a moment before its script does. Try again instead of staying blank.
+      var retrying = false;
+      addEventListener('error', function (e) {
+        var n = e.target && e.target.tagName;
+        if (retrying || (n !== 'SCRIPT' && !(n === 'LINK' && e.target.rel === 'stylesheet'))) return;
+        retrying = true;
+        var k = 'privateer-retry', c = 0;
+        try { c = Number(sessionStorage.getItem(k)) || 0; sessionStorage.setItem(k, String(c + 1)); } catch (x) { return; }
+        if (c < 6) setTimeout(function () { location.reload(); }, 1500);
+        else document.body.textContent = 'The game did not load. Check your connection and reload the page. Your saves are safe.';
+      }, true);
+    </script>
   </head>
   <body>
     <div id="root"></div>
