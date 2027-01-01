@@ -2,6 +2,7 @@ import { RALLY2, WORKS } from '../data/entries';
 import { EVENTS } from '../data/events';
 import { eventDates, yearOf } from './dates';
 import { carFor, record, simulateRound } from './rivals';
+import { stamp } from './labels';
 import { refreshFinds } from './vehicles';
 import { clamp, hash, int } from './rng';
 import type { GameState } from './types';
@@ -11,6 +12,8 @@ export const SAVE_VERSION = 2;
 /** Bring an older save up to date in place. Returns null when it is from a newer or unknown version. */
 export function migrate(g: GameState): GameState | null {
   for (const s of [g.skills, g.rally?.skillsBefore]) if (s) { s.wet ??= Math.round(s.gravel * 0.9); s.stamina ??= 45; s.setup ??= Math.round((s.sympathy + s.consistency) * 0.4); s.judgment ??= Math.round(s.consistency * 0.95); s.adapt ??= Math.round(s.control * 0.9); }
+  // Cars from before belts had dates get dates that still have a while to run.
+  for (const c of [...g.cars, ...g.market.map((l) => l.car), ...(g.finds ?? []).map((l) => l.car), ...g.entries.flatMap((e) => (e.rental?.car ? [e.rental.car] : []))]) if (!c.labels) stamp(c, g.day);
   // Plans already made keep the events they were made for.
   if (g.tow) g.tow.since ??= g.day;
   g.vary ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season)) + 1;

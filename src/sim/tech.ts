@@ -3,6 +3,7 @@ import { K } from '../data/constants';
 import { FAULT, FAULTS, type Fault, type FaultId } from '../data/faults';
 import { atHome, car as getCar, mail, pay, post, refuse, uid } from './core';
 import { dayFrom, yearOf } from './dates';
+import { lapse, relabel } from './labels';
 import { eventOf } from './plan';
 import { chance, clamp, type HasRng } from './rng';
 import { nationalWeekend } from './tires';
@@ -28,9 +29,6 @@ export function usedFaults(g: HasRng, c: Car, level: number): NonNullable<Car['f
 }
 /** Look a car over closely. Illegal parts are harder to notice than old belts. */
 export function expose(g: GameState, c: Car) { for (const f of faultsOf(c)) if (chance(g, FAULT[f.id].kind === 'class' ? 0.75 : 0.95)) f.known = true; }
-/** Belts and bottles expire over the winter. */
-export function ageCars(g: GameState) { for (const c of g.cars) for (const [id, p] of [['belts', 0.28], ['ext', 0.3]] as const) { const hit = chance(g, p); if (hit && !has(c, id) && !c.totalled) c.faults = [...faultsOf(c), { id, known: false }]; } }
-
 /* ---------- At home ---------- */
 const ready = (g: GameState, id: string) => { atHome(g); const c = getCar(g, id) ?? refuse('No such car.'); if (c.readyDay > g.day) refuse('The car has not arrived yet.'); if (c.totalled) refuse('There is nothing left to inspect.'); if (c.project?.length) refuse('It is still a street car. Finish building it first.'); return c; };
 export const certFee = (g: GameState, c: Car) => (c.certPaid === yearOf(g.day) ? 0 : K.certify);
@@ -38,7 +36,7 @@ export function certify(g: GameState, id: string) {
   const c = ready(g, id), y = yearOf(g.day), fee = certFee(g, c);
   if (certified(c, y)) refuse(`Already signed off for ${y}.`);
   if (fee) pay(g, 'Safety & license', fee, `Annual inspection, ${model(c).short}`, { car: c.id });
-  c.certPaid = y; expose(g, c);
+  c.certPaid = y; lapse(c, g.day); expose(g, c);
   const bad = faultsOf(c).filter((f) => f.known && inForce(f.id, g.day));
   if (bad.length) { mail(g, 'Technical inspector', 'Not this time', `Before I sign: ${bad.map((f) => FAULT[f.id].name.toLowerCase()).join('; ')}. Bring it back when that is done. No charge for the second look.`, 'bad'); return false; }
   c.cert = y; c.history.push({ day: g.day, text: `Passed the ${y} annual inspection.` });
@@ -56,8 +54,8 @@ export function orderFix(g: GameState, id: string, fault: FaultId, fit = false) 
   g.tasks.push({ id: uid(g, 'task'), kind: 'comply', title: fit ? `Quiet work on the ${model(c).short}` : `${f.name}, ${model(c).short}`, hours: out ? 2 : jobHours(g, f.hours), done: 0, ready: g.day + (out ? 9 : 0), car: id, ref });
 }
 export function finishFix(g: GameState, c: Car, ref: string) {
-  const [how, id] = ref.split(':') as ['fix' | 'fit', FaultId];
-  clean(c, id);
+  const [how, id] = ref.split(':') as ['fix' | 'fit' | 'two' | 'service', FaultId];
+  clean(c, id); relabel(c, id, g.day, how === 'two' ? 2 : undefined);
   if (how === 'fit') { c.faults!.push({ id, known: true }); mail(g, 'Garage', 'It is done', `The ${model(c).short} is about ${FAULT[id].gain}% quicker. You closed the garage door to do it.`); }
   else mail(g, 'Garage', `Sorted: ${FAULT[id].name.toLowerCase()}`, certified(c, yearOf(g.day)) ? 'One less thing for an inspector to find.' : 'One less thing between you and a signed logbook.', 'good');
 }
@@ -70,6 +68,7 @@ export const weekendClass = (g: GameState): ClassKey => g.rally!.cls ?? model(ge
 /** The check before the start. Returns what has to be right before you get a sticker. */
 export function scrutineer(g: GameState, e: Entry, c: Car): { must: FaultId[]; noted: FaultId[] } {
   const s = strictness(g, e), full = !certified(c, yearOf(e.start)), must: FaultId[] = [], noted: FaultId[] = [];
+  lapse(c, e.start);
   for (const x of faultsOf(c)) {
     const f = FAULT[x.id];
     if (f.kind === 'class' && !applies(f, model(c).cls)) continue;
@@ -92,7 +91,7 @@ export function fixAtRally(g: GameState, id: FaultId) {
   if (f.hours > nightHours(r)) refuse('There is not enough night left.');
   pay(g, 'Repairs', siteCost(id), `At scrutineering: ${f.name.toLowerCase()}`, { entry: r.entry, car: c.id });
   r.nightUsed = (r.nightUsed ?? 0) + f.hours; g.fatigue = clamp(g.fatigue + f.hours * 2 / (1 + r.crew.length));
-  clean(c, id); r.mustFix = r.mustFix!.filter((x) => x !== id);
+  clean(c, id); relabel(c, id, g.day); r.mustFix = r.mustFix!.filter((x) => x !== id);
   log(r, `${f.name}: fixed in the service park.`, 'good');
 }
 const soft = (c: Car, id: FaultId) => !FAULT[id].must && FAULT[id].kind === 'safety' && !faultsOf(c).find((f) => f.id === id)?.due;

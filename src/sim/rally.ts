@@ -2,6 +2,7 @@ import { rentalPlan } from '../data/rentals';
 import { strain } from './cargo';
 import { gearCheck } from './gear';
 import { an, calm, KNACK, knack, overrun, QUICK, type Knack } from './knack';
+import { relabel } from './labels';
 import { shelf, usedUp } from './reckon';
 import { pulledOver, weakSpot } from './trailer';
 import { transitTrouble } from './transit';
@@ -423,7 +424,7 @@ export function runStage(g: GameState, aggro: Aggro) {
     if (crash === 1) { const s = range(g, 7, 38); time += s; lines.push(pick(g, [`A half spin at a junction cost about ${s.toFixed(0)} seconds.`, `Overshot a tight right and had to find reverse. Around ${s.toFixed(0)} seconds gone.`, `Ran wide through the grass and collected a ditch reflector. ${s.toFixed(0)} seconds.`])); if (chance(g, 0.4)) damage(c, 'chassis', range(g, 0.5, 2)); }
     if (crash === 2) { const s = range(g, 45, 330); time += s; damage(c, 'chassis', range(g, 1, 4)); damage(c, pick(g, ['steering', 'suspension', 'cooling'] as CompKey[]), range(g, 4, 13)); lines.push(sk === 'snow' ? `Buried in a snowbank for ${clock(s)} until spectators pushed you out.` : `Off into the ditch on the ${side}. ${clock(s)} lost before spectators had you back on the road. Cosmetic damage, mostly.`); }
     if (crash === 3) { const s = range(g, 60, 420); time += s; const hit = pick(g, [['suspension', 'steering'], ['cooling', 'suspension'], ['steering', 'brakes']] as CompKey[][]); for (const k of hit) damage(c, k, range(g, 16, 40)); damage(c, 'chassis', range(g, 7, 19)); c.twist = Math.round(clamp(c.twist + range(g, 3, 12), 0, 60)); lines.push(`You hit a bank hard with the ${side}. ${COMP[hit[0]].name.toLowerCase()} and ${COMP[hit[1]].name.toLowerCase()} took the impact, and the car sits crooked.`); }
-    if (crash === 4) { for (const k of COMPS) if (chance(g, 0.6)) damage(c, k, range(g, 18, 48)); damage(c, 'chassis', range(g, 26, 46)); c.twist = Math.round(clamp(c.twist + range(g, 12, 32), 0, 60)); c.hold = c.hold || c.comps.chassis.cond < 48; if (!faultsOf(c).some((f) => f.id === 'belts')) c.faults = [...faultsOf(c), { id: 'belts', known: true }]; lines.push('The harnesses have to be replaced after a hit like that.'); }
+    if (crash === 4) { for (const k of COMPS) if (chance(g, 0.6)) damage(c, k, range(g, 18, 48)); damage(c, 'chassis', range(g, 26, 46)); c.twist = Math.round(clamp(c.twist + range(g, 12, 32), 0, 60)); c.hold = c.hold || c.comps.chassis.cond < 48; if (!faultsOf(c).some((f) => f.id === 'belts')) c.faults = [...faultsOf(c), { id: 'belts', known: true }]; lines.push('The harnesses have to be replaced after a hit like that.'); if (chance(g, 0.3) && !faultsOf(c).some((f) => f.id === 'seat')) c.faults = [...faultsOf(c), { id: 'seat', known: false }]; }
     if (crash === 5) { for (const k of COMPS) damage(c, k, range(g, 12, 50)); c.comps.chassis.cond = 3; c.comps.chassis.known = 5; c.twist = 60; c.totalled = true; c.hold = true; }
     if (crash) { const m = model(c); r.damage = (r.damage ?? 0) + COMPS.reduce((a, k, i) => a + (Math.max(0, sound[i] - c.comps[k].cond) / 100) * m.parts[k], 0) + Math.max(0, c.twist - straight) * 45; }
     if (crash >= 4) {
@@ -825,7 +826,7 @@ export function rejoin(g: GameState) {
   r.rejoined = true; delete r.broke; g.fatigue = clamp(g.fatigue + 18);
   if (!chance(g, o.odds)) { say(r, 'Overnight', 'You worked until three and it still would not move under its own power. That is that.', 'bad'); return; }
   for (const k of o.broken) { c.comps[k].cond = Math.max(c.comps[k].cond, range(g, 38, 56)); c.comps[k].known = c.comps[k].cond; c.comps[k].err = 8; c.comps[k].quality = Math.min(c.comps[k].quality, 0.75); delete r.limp[k]; }
-  if (o.belts) c.faults = faultsOf(c).filter((f) => f.id !== 'belts');
+  if (o.belts) relabel(c, 'belts', g.day);
   for (let i = o.first; i < o.from; i++) {
     if (i < r.results.length) { const x = r.results[i]; if (x.time !== null) r.total -= x.time; x.time = null; x.pos = 0; x.gap = 0; x.note = 'missed'; }
     else { r.next = i; settleStage(g, null, ['You were not there. The car was on stands.'], r.aggro); r.results[i].note = 'missed'; }

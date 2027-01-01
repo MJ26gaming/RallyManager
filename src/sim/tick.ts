@@ -10,7 +10,8 @@ import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo 
 import { dropRig, finishFavor, moodLender, rigValue } from './towing';
 import { hasTool, helpToday, where } from './workshop';
 import { mediaDay } from './media';
-import { ageCars, clean, finishFix } from './tech';
+import { labelNotice } from './labels';
+import { clean, finishFix } from './tech';
 import { fileClaim, tireDay } from './tires';
 import { lockUp, payday, resolveApply, takeJob } from './work';
 import { maybeLife } from './life';
@@ -91,7 +92,7 @@ function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1), fin = reps.filter((r) => r.result === 'finished');
   const best = fin.length ? fin.reduce((a, b) => (b.pos / b.of < a.pos / a.of ? b : a)) : null;
   g.seasons.push({ year: y - 1, cash: g.cash, events: reps.length, finishes: fin.length, spend: rallySpend(g, y - 1), miles: reps.reduce((s, r) => s + r.miles, 0), best: best ? `P${best.pos} of ${best.of}, ${best.name}` : '' });
-  ageCars(g); rustYear(g); gearNotice(g, y); trailerYear(g, y);
+  labelNotice(g, y); rustYear(g); gearNotice(g, y); trailerYear(g, y);
   if (laid(g)) g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
   else if (boss(g)) {
     g.job.living = Math.round(g.job.living * 1.022 / 5) * 5;
@@ -108,11 +109,20 @@ function newYear(g: GameState, y: number) {
   closeSeason(g, y - 1); checkGoal(g); rivalWinter(g, y);
 }
 export const RALLY_CATS = ['Car purchase', 'Tow rig', 'Safety & license', 'Entry fee', 'Towing', 'Lodging', 'Food', 'Rally fuel', 'Crew', 'Tires', 'Spares', 'Repairs', 'Build', 'Car rental', 'Training', 'Event sundries', 'Medical', 'Unpaid leave'];
+const RALLY_BACK = ['Refund', 'Car sale', 'Tire sale', 'Sponsor'];
 /** Net rally spending for a calendar year, after refunds, resale and sponsor cash. */
 export function rallySpend(g: GameState, y: number): number {
-  return -g.ledger.filter((t) => ymd(t.day).y === y && (RALLY_CATS.includes(t.cat) || ['Refund', 'Car sale', 'Tire sale', 'Sponsor'].includes(t.cat))).reduce((s, t) => s + t.amt, 0);
+  return -g.ledger.filter((t) => ymd(t.day).y === y && (RALLY_CATS.includes(t.cat) || RALLY_BACK.includes(t.cat))).reduce((s, t) => s + t.amt, 0);
 }
 
+/** Money in and out by month, newest first. The opening balance is not income. */
+export function flow(g: GameState, n = 12) {
+  const out: { y: number; m: number; pay: number; home: number; rally: number; other: number; net: number }[] = [], now = ymd(g.day);
+  for (let i = 0, y = now.y, m = now.m; i < n && dayFrom(y, m, 1) + 31 > g.startDay; i++) { out.push({ y, m, pay: 0, home: 0, rally: 0, other: 0, net: 0 }); if (--m < 0) { m = 11; y--; } }
+  for (const t of g.ledger) { if (t.cat === 'Opening balance') continue; const d = ymd(t.day), r = out.find((x) => x.y === d.y && x.m === d.m); if (!r) continue;
+    r.net += t.amt; if (RALLY_CATS.includes(t.cat) || RALLY_BACK.includes(t.cat)) r.rally += t.amt; else if (t.cat === 'Paycheck') r.pay += t.amt; else if (t.cat === 'Living' || t.cat === 'Household') r.home += t.amt; else r.other += t.amt; }
+  return out;
+}
 /** Advance exactly one day. `away` is the entry being attended, if any. */
 export function tick(g: GameState, away: Entry | null = null): number {
   g.day++;

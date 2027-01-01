@@ -35,7 +35,7 @@ export function bookRental(g: GameState, e: Entry, kind: RentalKind) {
   pay(g, 'Car rental', half, `Half up front, ${o.who}`, { entry: e.id });
   const c = makeCar(g, CAR_BY_ID[o.model], o.plan.full ? 92 : 76, 4, 3);
   for (const k of COMPS) c.comps[k].cond = Math.max(c.comps[k].cond, 64);
-  Object.assign(c, { twist: 0, cert: yearOf(e.start), novice: true, lights: true, faults: [], prep: 0.8 });
+  Object.assign(c, { twist: 0, cert: yearOf(e.start), novice: true, lights: true, faults: [], prep: 0.8, labels: { belts: yearOf(e.start) + 2, ext: e.start + 200 } });
   e.rental = { kind, who: o.who, price: o.price, paid: half, deposit: o.plan.deposit, cap: o.plan.cap, car: c };
   e.car = c.id; e.transport = 'car';
 }

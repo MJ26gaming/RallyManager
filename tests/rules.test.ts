@@ -50,7 +50,7 @@ describe('2027 rules', () => {
     const { g } = own('wrx'); expect(restricted(g)).toBe(true); g.reports = Array.from({ length: 4 }, () => ({ result: 'finished', milesTotal: 60 })) as typeof g.reports; expect(restricted(g)).toBe(false); g.reports[0].milesTotal = 29; expect(restricted(g)).toBe(true); delete g.prior; expect(restricted(g)).toBe(false);
   });
   it('bans cages without windshield braces from 2028', () => {
-    const { g, c } = own('jetta'); c.cert = undefined; c.faults = [{ id: 'brace', known: true }];
+    const { g, c } = own('jetta'); c.cert = undefined; c.labels = { belts: 2040, ext: 9999 }; c.faults = [{ id: 'brace', known: true }];
     for (let i = 0; i < 30; i++) { g.rng += 7919; expect(scrutineer(g, { event: 'acre', level: 'regional', start: 364 } as Entry, c).must).toEqual([]); }
     expect(certify(g, c.id)).toBe(true); g.day = 370; expect(certify(g, c.id)).toBe(false);
     let n = 0; for (let i = 0; i < 60; i++) { g.rng += 7919; if (scrutineer(g, { event: 'acre', level: 'regional', start: 400 } as Entry, c).must.length) n++; } expect(n).toBeGreaterThan(30);

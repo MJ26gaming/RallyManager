@@ -42,6 +42,8 @@ export interface Car {
   /** Things an inspector could object to, and the year the logbook was last signed. */
   faults?: { id: FaultId; known: boolean; due?: boolean }[]; cert?: number; certPaid?: number;
   coOwner?: { person: string; share: number };
+  /** Last season the belts are accepted, and the day the bottle service runs out. */
+  labels?: { belts: number; ext: number };
 }
 export interface Listing { id: string; car: Car; price: number; city: string; miles: number; haul: number; blurb: string; seller: string; expires: number; inspected: boolean }
 export interface Tire { id: string; kind: 'gravel' | 'winter'; origin: 'new' | 'used' | 'award'; tread: number; status: 'ok' | 'flat' | 'dead'; bought: number; cost: number; promo: boolean; brand?: BrandId;

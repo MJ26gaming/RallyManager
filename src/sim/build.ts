@@ -1,3 +1,4 @@
+import { relabel, stamp } from './labels';
 import { K } from '../data/constants';
 import { STEP, STEPS, SWAP_BY_ID, swapFor, UP, UPS, type StepId, type StepWay, type UpId } from '../data/builds';
 import { CAR_BY_ID, CLASS_NAME } from '../data/cars';
@@ -50,7 +51,8 @@ function stepDone(g: GameState, c: Car, id: StepId, way: string) {
     if (way === 'home' && chance(g, clamp((72 - mech) / 140, 0.06, 0.4))) fault('cage');
     note = way === 'home' ? 'It fits, it is in, and your garage smells like a shipyard.' : 'The cage builder sent photos of every weld. You have looked at them more than once.';
   }
-  if (id === 'safety' && way === 'used') { if (chance(g, 0.4)) fault('belts'); if (chance(g, 0.35)) fault('ext'); if (chance(g, 0.15)) fault('seat'); }
+  if (id === 'safety') { relabel(c, 'belts', g.day); relabel(c, 'ext', g.day); }
+  if (id === 'safety' && way === 'used') { if (chance(g, 0.4)) fault('belts'); if (chance(g, 0.35)) fault('ext'); if (chance(g, 0.15)) fault('seat'); stamp(c, g.day); }
   if (id === 'legs') { const x = c.comps.suspension; x.cond = x.known = clamp(range(g, 84, 94)); x.err = 4; x.miles = 0; x.quality = 1; note = 'It sits two inches higher and looks surprised.'; }
   if (id === 'wiring' && !hasTool(g, 'scan') && chance(g, 0.2)) { c.faults = [...faultsOf(c).filter((f) => f.id !== 'kill'), { id: 'kill', known: false }]; note = 'Everything works. One wire was left over.'; }
   g.skills.mechanic = clamp(mech + (way === 'shop' ? 0.1 : 1.3) * (1 - mech / 100));

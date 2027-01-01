@@ -6,7 +6,7 @@ import { careerStats, forecast, type Forecast } from '../../sim/forecast';
 import { clearLoan, LOAN_MONTHS, loanBlock, loanPayment, loanRate, LOANS, takeLoan } from '../../sim/loan';
 import { estimate, eventOf, live } from '../../sim/plan';
 import { HOUR, season } from '../../sim/reckon';
-import { RALLY_CATS } from '../../sim/tick';
+import { flow, RALLY_CATS } from '../../sim/tick';
 import { act, go, useGame } from '../store';
 import { count, Empty, money, num, Panel, Seg, signed, Stat } from '../bits';
 
@@ -55,6 +55,7 @@ export function Finances() {
           {spend.length ? <table><tbody>{spend.map(([k, v]) => <tr key={k} title={`${k}: ${money(v)}`}><td className="nowrap">{k}</td><td style={{ width: '55%' }}><span style={{ display: 'block', height: 12, width: `${Math.max(1, (v / top) * 100)}%`, background: 'var(--pine2)', borderRadius: '0 3px 3px 0' }} /></td><td className="r">{money(v)}</td></tr>)}</tbody></table> : <Empty>Nothing spent yet this year.</Empty>}
         </Panel>
       </div>
+      <ByMonth />
       <Panel title="Ledger" fold="f-ledger" hint={count(g.ledger.length, 'entry', 'entries')} side={<select aria-label="Category" style={{ width: 'auto' }} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="all">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>}>
         <div className="scroll"><table><thead><tr><th>Date</th><th className="hm">Category</th><th>Details</th><th className="r">Amount</th><th className="r hm">Balance</th></tr></thead><tbody>{rows.slice(0, page * 25).map((t) => <tr key={t.id}><td className="nowrap">{fmtShort(t.day)}<span className="hm">, {yearOf(t.day)}</span></td><td className="hm">{t.cat}</td><td>{t.memo}</td><td className={`r ${t.amt > 0 ? 'pos' : ''}`}>{signed(t.amt)}</td><td className="r hm">{money(t.bal)}</td></tr>)}</tbody></table></div>
         <div className="row sb"><small>{rows.length} transactions totalling {signed(rows.reduce((s, t) => s + t.amt, 0))}. The full ledger adds up to {money(sum)}, {sum === g.cash ? 'matching your savings' : 'which does not match your savings'}.</small>{rows.length > page * 25 && <button type="button" className="small" onClick={() => setPage(page + 1)}>Show more</button>}</div>
@@ -107,5 +108,16 @@ function Chart({ f }: { f: Forecast }) {
       </svg>
       {hover !== null && at && <div className="note" style={{ position: 'absolute', top: 6, left: `${Math.min(70, Math.max(7, (x(hover) / W) * 100 + 1))}%`, pointerEvents: 'none', background: '#fff' }}><b>{money(at.cash)}</b> <small>{fmtFull(hover)}</small>{near.map((q, i) => <div key={i}><small>{q.label}, {money(q.amt)}</small></div>)}</div>}
     </div>
+  );
+}
+/** Where each month went, in four columns. */
+function ByMonth() {
+  const g = useGame(), rows = flow(g), most = Math.max(1, ...rows.map((r) => -r.rally));
+  return (
+    <Panel title="Month by month" fold="f-months" hint={signed(rows[0]?.net ?? 0)}>
+      <table><thead><tr><th>Month</th><th className="r hm">Paycheck</th><th className="r hm">Home</th><th className="hm" style={{ width: '24%' }} aria-hidden="true" /><th className="r">Rallying</th><th className="r hm">Other</th><th className="r">Left over</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={`${r.y}-${r.m}`}><td>{MONTHS[r.m]} {r.y}</td><td className="r hm">{signed(r.pay)}</td><td className="r hm">{signed(r.home)}</td><td className="hm" aria-hidden="true">{r.rally < 0 && <div style={{ height: 8, width: `${Math.max(1, (-r.rally / most) * 100)}%`, background: 'var(--ink)', marginLeft: 'auto' }} />}</td><td className="r">{signed(r.rally)}</td><td className="r hm">{signed(r.other)}</td><td className={`r ${r.net < 0 ? 'neg' : 'pos'}`}>{signed(r.net)}</td></tr>)}</tbody></table>
+      <small>Rallying is net of refunds, sales and sponsors. This month is not over yet.</small>
+    </Panel>
   );
 }

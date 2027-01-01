@@ -6,6 +6,7 @@ import { TRAILERS, TRUCKS } from '../../data/rigs';
 import { borrowsLeft, restricted } from '../../sim/plan';
 import { bent, bodyCost, bodyHours, dent, dentWord, hanging, orderBody, SIDE, SIDES, starved } from '../../sim/body';
 import { orderRust, rot, rustCost, rustHours, rustOf, rustWord, seized, symptomOf, verdict, WELD_AT } from '../../sim/parts';
+import { choices, LABEL_NAME, labelText, LABELS, lapsed, onList, RENEW, renew } from '../../sim/labels';
 import { buyGear, dated, goodUntil, WORN, WORNS } from '../../sim/gear';
 import { cycles, hardness, hardWord } from '../../sim/rubber';
 import { HUBS, kit, newRubber, packHubs, PLATE, renewPlate, rubberCost } from '../../sim/trailer';
@@ -142,11 +143,12 @@ function TireTab() {
   );
 }
 function Logbook({ c }: { c: Car }) {
-  const g = useGame(), y = yearOf(g.day), ok = certified(c, y), known = faultsOf(c).filter((f) => f.known), fee = certFee(g, c), off = c.readyDay > g.day || c.totalled || c.shopUntil > g.day, cls = model(c).cls;
+  const g = useGame(), y = yearOf(g.day), ok = certified(c, y), known = faultsOf(c).filter((f) => f.known && f.id !== 'belts' && f.id !== 'ext'), fee = certFee(g, c), off = c.readyDay > g.day || c.totalled || c.shopUntil > g.day, cls = model(c).cls;
   const busy = (id: string) => g.tasks.some((t) => t.car === c.id && t.ref?.endsWith(`:${id}`)), mods = FAULTS.filter((f) => f.kind === 'class' && (!f.cls || f.cls.includes(cls)) && !known.some((k) => k.id === f.id));
   return (
     <Panel title="Logbook" fold={known.length || !ok ? undefined : 'g-log'} hint={`Signed for ${y}`} side={ok ? <span className="pos">Signed for {y}</span> : <span className="neg">Not signed for {y}</span>}>
       {!ok && <div className="row sb"><span>Get it signed here, or let the next rally do the full inspection and hope.</span><button type="button" disabled={off} onClick={() => act((s) => { certify(s, c.id); return true; }) && toast('The inspector wrote to you')}>{fee ? `Annual inspection, ${money(fee)}` : 'Bring it back, free'}</button></div>}
+      <ul className="list">{LABELS.map((l) => { const bad = lapsed(c, l, g.day) || faultsOf(c).some((f) => f.id === l && f.known), on = onList(g, c, l); return <li key={l} className="row sb"><div><b>{LABEL_NAME[l]}</b><br /><small className={bad ? 'neg' : ''}>{labelText(c, l, g.day)}.</small></div><div className="row">{on ? <span>On the work list</span> : choices(g, c, l).map((w) => <button key={w} type="button" className="small" disabled={off} onClick={() => act((s) => { renew(s, c.id, w); return true; }) && toast('Added to the work list')}>{RENEW[w].name}, {money(RENEW[w].cost)}</button>)}</div></li>; })}</ul>
       {known.length > 0 && <ul className="list">{known.map((k) => { const f = FAULT[k.id]; return <li key={k.id} className="row sb" style={{ flexWrap: 'nowrap' }}><div><b>{f.name}</b>{FAULT[k.id].from && FAULT[k.id].from! > g.day && <span className="amb"> Needed by {fmtShort(FAULT[k.id].from!)}, {yearOf(FAULT[k.id].from!)}</span>}{k.due && <span className="neg"> Due before your next rally</span>}<br /><small>{f.detail} {f.gain ? `Worth ${f.gain}%. ` : ''}{f.hours} hour{f.hours === 1 ? '' : 's'}.</small></div><button type="button" style={{ whiteSpace: 'nowrap' }} disabled={off || busy(k.id)} onClick={() => act((s) => { orderFix(s, c.id, k.id); return true; }) && toast('Added to the work list')}>{busy(k.id) ? 'Queued' : `${f.gain ? 'Make legal' : 'Fix'}, ${money(f.cost)}`}</button></li>; })}</ul>}
       <details><summary>Bend the rules</summary>
         <p>Small events rarely check a finished car. National events put podium cars on scales and take them apart. Get caught on purpose and you lose the result and some reputation. A second time costs your SRU license for the rest of the season, and a third time costs the license.</p>
@@ -269,7 +271,7 @@ function Market({ onBuy }: { onBuy: () => void }) {
             {swap && !l.car.swap && <tr><td>Engine swap people do</td><td className="r" style={{ whiteSpace: 'normal' }}>{swap.name}</td></tr>}
             {(l.car.swap || l.car.kit?.length) && <tr><td>Already fitted</td><td className="r" style={{ whiteSpace: 'normal' }}>{[...(l.car.swap ? [SWAP_BY_ID[l.car.swap].name] : []), ...(l.car.kit ?? []).map((u) => UP[u].name)].join('; ')}</td></tr>}
             {!raw && <><tr><td>Logbook</td><td className="r">{certified(l.car, yearOf(g.day)) ? `Signed for ${yearOf(g.day)}` : <span className="neg">Lapsed, needs an inspection</span>}</td></tr>
-            <tr><td>Inspection problems</td><td className="r" style={{ whiteSpace: 'normal' }}>{l.inspected ? faultsOf(l.car).filter((f) => f.known).map((f) => FAULT[f.id].name).join('; ') || 'None found' : 'Unknown until you look'}</td></tr></>}
+            {l.inspected && !l.car.project?.length && <tr><td>Dates</td><td className="r" style={{ whiteSpace: 'normal' }}>{LABELS.map((x) => `${LABEL_NAME[x]}: ${labelText(l.car, x, g.day).toLowerCase()}`).join('. ')}</td></tr>}<tr><td>Inspection problems</td><td className="r" style={{ whiteSpace: 'normal' }}>{l.inspected ? faultsOf(l.car).filter((f) => f.known).map((f) => FAULT[f.id].name).join('; ') || 'None found' : 'Unknown until you look'}</td></tr></>}
             <tr><td>Running cost per 100 stage miles</td><td className="r">{money(wear + tires + fuel)}</td></tr>
             <tr><td><small>Parts, tires, fuel</small></td><td className="r"><small>{money(wear)}, {money(tires)}, {money(fuel)}</small></td></tr>
             <tr><td>Bring it home</td><td className="r">{money(l.haul)}, {num(l.miles)} mi</td></tr>

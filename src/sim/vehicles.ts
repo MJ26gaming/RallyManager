@@ -12,6 +12,7 @@ import { brandOf, brandPrice } from './tires';
 import { atHome, car as getCar, dealFactor, mail, pay, post, refuse, uid } from './core';
 import { fmtDay, yearOf } from './dates';
 import { hasTool, jobHours, weldBlock, where } from './workshop';
+import { stamp } from './labels';
 import { expose, usedFaults } from './tech';
 import { chance, clamp, hash, int, pick, range } from './rng';
 import type { Car, Comp, GameState, Listing, Method, Tire } from './types';
@@ -42,7 +43,8 @@ function comp(g: GameState, cond: number, err: number): Comp {
 export function makeCar(g: GameState, m: CarModel, level: number, spread = 16, err = 18): Car {
   const comps = Object.fromEntries(COMPS.map((k) => [k, comp(g, level + range(g, -spread, spread) - ((m.weak[k] ?? 1) - 1) * 20, err)])) as Car['comps'];
   const twist = Math.max(0, Math.round(range(g, -12, 26 - level / 5)));
-  return { id: uid(g, 'car'), model: m.id, year: int(g, m.years[0], m.years[1]), nick: '', comps, twist, totalled: false, hold: false, prep: 0, stageMiles: 0, paid: 0, bought: g.day, shopUntil: 0, readyDay: g.day, history: [], saleListed: null };
+  const c: Car = { id: uid(g, 'car'), model: m.id, year: int(g, m.years[0], m.years[1]), nick: '', comps, twist, totalled: false, hold: false, prep: 0, stageMiles: 0, paid: 0, bought: g.day, shopUntil: 0, readyDay: g.day, history: [], saleListed: null };
+  stamp(c, g.day); return c;
 }
 /** Value on the open market, using true condition. */
 export function carValue(c: Car): number {
@@ -63,7 +65,7 @@ export function newListing(g: GameState, m: CarModel): Listing {
   let place = pick(g, CITIES);
   for (let i = 0; i < 6; i++) { const p = pick(g, CITIES); if (crow(home.lat, home.lon, p.lat, p.lon) < crow(home.lat, home.lon, place.lat, place.lon)) place = p; if (chance(g, 0.25)) break; }
   const miles = Math.round(crow(home.lat, home.lon, place.lat, place.lon));
-  weather(c, place.state); c.faults = usedFaults(g, c, level); if (chance(g, level > 74 ? 0.85 : 0.5)) c.cert = yearOf(g.day);
+  weather(c, place.state); c.faults = usedFaults(g, c, level); stamp(c, g.day); if (chance(g, level > 74 ? 0.85 : 0.5)) c.cert = yearOf(g.day);
   for (const u of UPS) if (u.fits(m) && chance(g, level > 74 ? 0.16 : 0.07)) (c.kit ??= []).push(u.id);
   const sw = swapFor(m.id); if (sw && chance(g, m.odd ? 0.18 : 0.05)) c.swap = sw.id;
   const price = Math.round((carValue(c) * range(g, 0.9, 1.16) * (c.cert ? 1 : 0.94)) / 100) * 100;
@@ -98,7 +100,7 @@ export function refreshFinds(g: GameState) {
   if (!g.finds.some((l) => l.car.project && l.car.project.length < STEPS.length)) {
     const m = pick(g, CARS.filter((x) => DONOR[x.id])), c = makeCar(g, m, range(g, 45, 75)), n = int(g, 2, 4); c.twist = int(g, 0, 8);
     c.project = STEPS.slice(n).map((s) => s.id); c.comps.chassis.cond = Math.max(c.comps.chassis.cond, 64);
-    c.faults = ([['cage', 0.35], ['firewall', 0.4], ['brace', 0.3], ...(n > 2 ? [['belts', 0.5], ['ext', 0.5]] : [])] as [FaultId, number][]).filter(([, p]) => chance(g, p)).map(([id]) => ({ id, known: false }));
+    c.faults = ([['cage', 0.35], ['firewall', 0.4], ['brace', 0.3], ...(n > 2 ? [['belts', 0.5], ['ext', 0.5]] : [])] as [FaultId, number][]).filter(([, p]) => chance(g, p)).map(([id]) => ({ id, known: false })); stamp(c, g.day);
     const d = DONOR[m.id].price;
     g.finds.push({ id: uid(g, 'find'), car: c, price: Math.round((d * 0.7 + (m.price - d) * 0.14 * n) * range(g, 0.85, 1.15) / 50) * 50, ...at(), blurb: pick(g, ['90% done, 90% to go.', 'Lost interest. Lost the bolts too, but they are in a coffee can.', 'I know what I have. I also know what my spouse said.', 'Started in 2019. Life happened.']), seller: 'Unfinished project.', expires: g.day + int(g, 25, 70), inspected: false });
   }
