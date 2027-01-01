@@ -178,3 +178,11 @@ The scoring follows the public standings page, https://www.sneakattackrally.com/
 Safety equipment counts as $3,000, or half the value of a car worth under $6,000, which is the usual practice as we understand it.
 
 Made up for the game: the game working out your car's value instead of you choosing it. No real competitor is named.
+
+## Speed factor
+
+The calculation follows the public seeding procedure, https://sneakattackrally.com/seedingProcedure.pdf (updated 2023-01-25). `src/sim/rally/speed.ts` was then run on the published stage times of 45 rallies from 2025 and 2026 and compared with the published raw event speed factors. 1,408 of 1,671 drivers matched to two decimals, and in 31 rallies everybody did. In seven more the only differences were a few drivers with a published 0. In the other seven most of the numbers were different, and the reason was not found.
+
+The published numbers differ from the written procedure in two places, and the game does what the numbers do: the cutoff for slow times is two standard deviations from the mean, not the median, and the best 75% is taken from the stages that counted, not every stage completed. The standard deviation is the sample one.
+
+Event speed factors in the game are raw. Scaling for regional rallies, and the official and alternative speed factors used for seeding, are not done.

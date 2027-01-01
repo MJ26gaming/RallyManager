@@ -429,7 +429,9 @@ export interface EventReport {
   real?: { tires: number; wear: number; hours: number; mine: number; crew: number; pto: number };
   /** The prep shop that looked after the car. */
   hired?: CareId;
-  standings: { name: string; car: string; time: number | null; you: boolean }[];
+  standings: { name: string; car: string; time: number | null; you: boolean; sf?: number }[];
+  /** Speed factor, by stage and for the rally. Missing from reports written before v0.38. */
+  speed?: { stages: (number | null)[]; event: number };
   points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
   /** What the car was worth on the way there. */
   worth?: number;

@@ -392,6 +392,7 @@ function Ladder({ g }: { g: GameState }) {
   const r = g.rally!,
     e = R.entryOf(g),
     ev = eventOf(g, e),
+    quick = R.speedFactors(g),
     out: React.ReactNode[] = [];
   r.stages.forEach((s, i) => {
     if (i && r.stages[i - 1].loop !== s.loop) {
@@ -431,7 +432,10 @@ function Ladder({ g }: { g: GameState }) {
               <>
                 {R.clock(x.time)}
                 <br />
-                <small>{x.note === 'given' ? 'Given' : `P${x.pos}`}</small>
+                <small>
+                  {x.note === 'given' ? 'Given' : `P${x.pos}`}
+                  {x.note === 'given' ? '' : `, SF ${R.sf(quick.stages[i]?.get('you'))}`}
+                </small>
               </>
             )
           ) : (
@@ -450,46 +454,86 @@ function Ladder({ g }: { g: GameState }) {
 }
 function Standings({ g }: { g: GameState }) {
   const r = g.rally!,
-    [all, setAll] = useState(false),
-    rows = R.standings(g, all ? undefined : weekendClass(g)),
+    [view, setView] = useState<'cls' | 'all' | 'stage'>('cls'),
+    quick = R.speedFactors(g),
+    k = r.results.length - 1,
+    stage = view === 'stage' && k >= 0,
+    every = R.standings(g, view === 'cls' ? weekendClass(g) : undefined),
+    on = new Map<string, number | null>([...r.field.map((x) => [x.id, x.times[k] ?? null] as const), ['you', r.results[k]?.time ?? null]]),
+    // The last stage is everybody who got through it, quickest first. The rest of the time it is the rally.
+    rows = stage
+      ? every
+          .map((x) => ({ ...x, time: on.get(x.id) ?? null }))
+          .filter((x) => x.time !== null)
+          .sort((a, b) => a.time! - b.time!)
+      : every,
     me = rows.findIndex((x) => x.you),
     lead = rows[0]?.time ?? 0;
-  const show = rows.map((x, i) => ({ x, i })).filter(({ i }) => i < 5 || Math.abs(i - me) <= 2);
+  const show = rows.map((x, i) => ({ x, i })).filter(({ i }) => i < 5 || (me >= 0 && Math.abs(i - me) <= 2)),
+    fast = (id: string) => (stage ? quick.stages[k].get(id) : quick.event(id)),
+    some = rows.some((x) => fast(x.id));
   return (
     <>
       <Seg
         label="Standings"
-        value={all ? 'all' : 'cls'}
+        value={view}
         options={[
           { id: 'cls', label: 'Class' },
           { id: 'all', label: 'Overall' },
+          ...(k >= 0 ? [{ id: 'stage' as const, label: `SS${r.results[k].n}` }] : []),
         ]}
-        onChange={(v) => setAll(v === 'all')}
+        onChange={(v) => setView(v as typeof view)}
       />
       {r.results.length ? (
-        <table>
-          <tbody>
-            {show.map(({ x, i }) => (
-              <tr key={x.name + i} className={x.you ? 'you' : ''}>
-                <td>{x.time === null ? '' : i + 1}</td>
-                <td>
-                  <Who g={g} id={x.id} name={x.name} />
-                  <br />
-                  <small>{x.car}</small>
-                </td>
-                <td className="r">
-                  {x.time === null ? (x.dq ? 'Excluded' : 'Out') : i === 0 ? R.clock(x.time) : `+${R.clock(x.time - lead)}`}
-                </td>
+        rows.length ? (
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Driver</th>
+                {some && (
+                  <th className="r">
+                    <abbr title="Speed factor">SF</abbr>
+                  </th>
+                )}
+                <th className="r">Time</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {show.map(({ x, i }) => (
+                <tr key={x.name + i} className={x.you ? 'you' : ''}>
+                  <td>{x.time === null ? '' : i + 1}</td>
+                  <td>
+                    <Who g={g} id={x.id} name={x.name} />
+                    <br />
+                    <small>{x.car}</small>
+                  </td>
+                  {some && <td className="r">{fast(x.id) ? R.sf(fast(x.id)) : ''}</td>}
+                  <td className="r">
+                    {x.time === null ? (x.dq ? 'Excluded' : 'Out') : i === 0 ? R.clock(x.time) : `+${R.clock(x.time - lead)}`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <Empty>Nobody got through it.</Empty>
+        )
       ) : (
         <Empty>
-          {rows.length} starters in {all ? 'the rally' : 'your class'}.
+          {rows.length} starters in {view === 'all' ? 'the rally' : 'your class'}.
         </Empty>
       )}
-      {r.penalties > 0 && <small>Includes {r.penalties} seconds of road penalties.</small>}
+      {k >= 0 && (
+        <small>
+          {some
+            ? 'SF is speed factor: 50 is the average of everybody here, in any class.'
+            : stage
+              ? 'No speed factors for this stage. It was too short, or everybody was given a time.'
+              : 'Speed factors for the rally start after four stages that count.'}
+        </small>
+      )}
+      {r.penalties > 0 && !stage && <small>Includes {r.penalties} seconds of road penalties.</small>}
     </>
   );
 }
@@ -889,7 +933,8 @@ function StageCard({ g }: { g: GameState }) {
   const r = g.rally!,
     x = r.results[r.results.length - 1];
   if (!x) return null;
-  const s = r.stages[x.n - 1],
+  const quick = R.speedFactors(g),
+    s = r.stages[x.n - 1],
     left = R.loopStages(r).filter((y) => y.n > x.n).length;
   const run = r.results.slice(r.ranFrom ?? r.results.length - 1, -1);
   return (
@@ -904,7 +949,7 @@ function StageCard({ g }: { g: GameState }) {
                 </b>
                 {y.time !== null && (
                   <span>
-                    {R.clock(y.time)}, P{y.pos}
+                    {R.clock(y.time)}, P{y.pos}, SF {R.sf(quick.stages[y.n - 1]?.get('you'))}
                   </span>
                 )}
               </div>
@@ -926,6 +971,15 @@ function StageCard({ g }: { g: GameState }) {
           <span className="big">{R.clock(x.time)}</span>
           <span>
             P{x.pos} in class{x.gap > 0.05 ? `, ${R.clock(x.gap)} off the best` : ', fastest in class'}
+            <br />
+            <small>
+              Speed factor {R.sf(quick.stages[x.n - 1]?.get('you'))}
+              {quick.stages[x.n - 1]?.get('you')
+                ? ''
+                : [...quick.stages[x.n - 1].values()].some((v) => v)
+                  ? ', too far off the average to count'
+                  : ', because this stage counts for nobody'}
+            </small>
           </span>
         </div>
       )}
@@ -1564,6 +1618,7 @@ export function Reports({ g }: { g: GameState }) {
             <th>Event</th>
             <th className="hm">Car</th>
             <th>Class result</th>
+            <th className="r hm">Speed factor</th>
             <th className="r hm">Stage miles</th>
             <th className="r">Cost</th>
             <th className="r hm">PTO</th>
@@ -1579,6 +1634,7 @@ export function Reports({ g }: { g: GameState }) {
               </td>
               <td className="hm">{r.carName}</td>
               <td className={r.result === 'finished' ? '' : 'neg'}>{resultText(r)}</td>
+              <td className="r hm">{r.speed?.event ? R.sf(r.speed.event) : ''}</td>
               <td className="r hm">{num(r.miles)}</td>
               <td className="r">{money(r.total)}</td>
               <td className="r hm">{num(r.pto, r.pto % 1 ? 1 : 0)}</td>
@@ -1591,6 +1647,9 @@ export function Reports({ g }: { g: GameState }) {
     <Empty>No rallies yet.</Empty>
   );
 }
+/** Under any speed factor. */
+const SF_WHAT =
+  '50 is the average of everybody there, in any class. It is the best three quarters of the stages that counted for you, and it takes four. A very slow stage scores 0, and so does one under two minutes.';
 export function ReportView({ r }: { r: EventReport }) {
   return (
     <div className="stack">
@@ -1614,11 +1673,17 @@ export function ReportView({ r }: { r: EventReport }) {
           {r.points.map((p) => `${p.pts} ${p.cat === 'overall' ? 'overall' : `in ${CAT_NAME[p.cat]}`}`).join(', ')}.
         </p>
       )}
+      {r.speed && r.result !== 'dns' && (
+        <p>
+          <b>Speed factor.</b> {r.speed.event ? `${R.sf(r.speed.event)} for the rally, before any scaling. ` : 'None for the rally. '}
+          <small>{SF_WHAT}</small>
+        </p>
+      )}
       <WhaleLine r={r} />
       {r.award && <p className="note board">{r.award}</p>}
       <details>
         <summary>Stage by stage</summary>
-        {r.fight && <StageTable f={r.fight} />}
+        {r.fight && <StageTable f={r.fight} sf={r.speed?.stages} />}
         <ul className="list">
           {r.log.map((l, i) => (
             <li key={i}>{l}</li>
@@ -1628,12 +1693,24 @@ export function ReportView({ r }: { r: EventReport }) {
       <details>
         <summary>Class results</summary>
         <table>
+          {r.speed && (
+            <thead>
+              <tr>
+                <th></th>
+                <th>Driver</th>
+                <th>Car</th>
+                <th className="r">Speed factor</th>
+                <th className="r">Time</th>
+              </tr>
+            </thead>
+          )}
           <tbody>
             {r.standings.map((x, i) => (
               <tr key={i} className={x.you ? 'you' : ''}>
                 <td>{x.time === null ? '' : i + 1}</td>
                 <td>{x.name}</td>
                 <td>{x.car}</td>
+                {r.speed && <td className="r">{x.sf ? R.sf(x.sf) : ''}</td>}
                 <td className="r">{x.time === null ? 'DNF' : R.clock(x.time)}</td>
               </tr>
             ))}

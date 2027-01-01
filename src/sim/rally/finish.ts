@@ -22,6 +22,7 @@ import type { EventReport, GameState, Skill } from '../types';
 import { carName, carValue, model } from '../vehicles';
 import { entryOf, rcar } from './base';
 import { fightOf } from './fight';
+import { speedFactors } from './speed';
 import { standings } from './stage';
 
 /* The end, and the report. */
@@ -48,6 +49,8 @@ export function buildReport(g: GameState): EventReport {
     if (why) r.out = { result: 'dq', why };
   }
   const result: EventReport['result'] = r.out?.result ?? 'finished';
+  const quick = speedFactors(g),
+    tenth = (v: number) => Math.round(v * 10) / 10;
   const cls = standings(g, k),
     all = standings(g),
     pos = cls.findIndex((x) => x.you) + 1,
@@ -171,7 +174,11 @@ export function buildReport(g: GameState): EventReport {
     pto: 0,
     fight: fightOf(g),
     worth: r.worth ?? carValue(c),
-    standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
+    standings: cls.slice(0, 12).map(({ name, car, time, you, id }) => ({ name, car, time, you, sf: tenth(quick.event(id)) })),
+    speed: {
+      stages: quick.stages.map((x) => (x.has('you') ? tenth(x.get('you')!) : null)),
+      event: tenth(quick.event('you')),
+    },
   };
   c.history.push({
     day: g.day,

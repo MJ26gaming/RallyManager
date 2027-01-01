@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.37.2**: the MudWhale Super Champio now works the way the real one does. You send in what your car is worth, every rally gives you a WhaleFactor, and the season is all of them added up. Co-drivers and crew get what their car got, and there is a Codriver Champio. Volunteers get the best WhaleFactor of any car at each rally they work. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.38**: speed factor. Every stage and every rally now shows how quick you were against everybody there, whatever they were driving, worked out the way real seeding does it. 50 is average. It is on the stage card, the route, the standings and the rally report, and the standings have a view of the last stage on its own. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

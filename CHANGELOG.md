@@ -1,5 +1,9 @@
 # What changed
 
+## v0.38
+
+Speed factor. Every stage and every rally now shows how quick you were against everybody there, whatever they were driving, worked out the way real seeding does it. 50 is average. It is on the stage card, the route, the standings and the rally report, and the standings have a view of the last stage on its own.
+
 ## v0.37.2
 
 Safety equipment in the MudWhale Super Champio now comes off the usual way: $3,000, or half the value of a car worth under $6,000.

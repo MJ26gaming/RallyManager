@@ -129,7 +129,7 @@ export function Places({ f, of }: { f: NonNullable<EventReport['fight']>; of: nu
   );
 }
 /** The same numbers as the chart, for anybody who would sooner read them or cannot point at it. */
-export const StageTable = ({ f }: { f: NonNullable<EventReport['fight']> }) => (
+export const StageTable = ({ f, sf }: { f: NonNullable<EventReport['fight']>; sf?: (number | null)[] }) => (
   <table>
     <thead>
       <tr>
@@ -137,6 +137,7 @@ export const StageTable = ({ f }: { f: NonNullable<EventReport['fight']> }) => (
         <th className="r">Time</th>
         <th className="r">On the stage</th>
         <th className="r">In class after</th>
+        {sf && <th className="r">Speed factor</th>}
       </tr>
     </thead>
     <tbody>
@@ -146,6 +147,7 @@ export const StageTable = ({ f }: { f: NonNullable<EventReport['fight']> }) => (
           <td className="r">{t === null ? 'None' : R.clock(t)}</td>
           <td className="r">{pos ? `P${pos}` : ''}</td>
           <td className="r">{place ? `P${place}` : ''}</td>
+          {sf && <td className="r">{sf[i] === null || sf[i] === undefined ? '' : R.sf(sf[i])}</td>}
         </tr>
       ))}
     </tbody>
