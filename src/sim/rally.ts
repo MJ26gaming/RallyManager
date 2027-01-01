@@ -9,6 +9,7 @@ import { meetPeople, personOf } from './people';
 import { checkTrip, estimate, eventOf, haulCost, route } from './plan';
 import { bestTires, buyTires, addTires, carName, model, wearRate } from './vehicles';
 import { chance, clamp, int, norm, pick, rand, range } from './rng';
+import { benchMinutes, borrowed, hasBunk, towTrouble, wearRig, wreckLoan } from './towing';
 import { fieldFor, mainGround, recordPlayer, rivalPace } from './rivals';
 import { pointsEarned } from './champ';
 import type { Aggro, Car, Entry, EventReport, GameState, Racer, Rally, Skill, Stage, SvcTask, Surf, Tire } from './types';
@@ -122,10 +123,10 @@ export function driveOut(g: GameState) {
   if (!r.codriver.name) refuse('Nobody is sitting next to you. Find a co-driver first.');
   if (r.taken.filter((id) => g.tires.some((t) => t.id === id && t.status === 'ok')).length < 4) refuse('Load at least four usable tires.');
   const est = estimate(g, { ...e, crew: r.crew }), chk = checkTrip(g, e), ref = { entry: e.id };
-  const haul = haulCost(ev, chk.miles, est.nights + 1, e.transport, country(g));
+  const haul = haulCost(g, ev, chk.miles, est.nights + 1, e.transport);
   post(g, 'Towing', -haul.fuel / 2 * range(g, 0.95, 1.08), `Tow fuel to ${ev.town}, ${chk.miles} mi`, ref);
   if (e.transport !== 'owned') post(g, 'Towing', -haul.rig, e.transport === 'rented' ? 'Truck and trailer rental' : 'Thanks for the borrowed rig', ref);
-  if (e.transport === 'borrowed') g.borrows.push(g.day);
+  if (e.transport === 'borrowed') { g.borrows.push(g.day); borrowed(g); }
   const line = (k: string) => est.lines.filter((l) => l.key === k && l.amt > 0).reduce((s, l) => s + l.amt, 0);
   post(g, 'Lodging', -line('lodging') * range(g, 0.94, 1.1), `${est.nights} nights, ${ev.town}`, ref);
   post(g, 'Food', -line('food') * range(g, 0.9, 1.15), `Food for ${est.people}`, ref);
@@ -133,10 +134,11 @@ export function driveOut(g: GameState) {
   g.fatigue = clamp(g.fatigue + chk.fatigueOut);
   say(r, 'Travel', `${chk.miles} miles to ${ev.town}, about ${chk.hours.toFixed(0)} hours with the trailer. ${chk.drivers > 1 ? `${chk.drivers} people shared the driving.` : 'You drove all of it.'}`);
   if (ev.country !== country(g)) say(r, 'Border', chance(g, 0.3) ? 'Two hours at the border explaining what a co-driver is.' : 'Border crossing without trouble. They asked if it was fast.');
-  const trouble = (chk.miles / 1000) * (e.transport === 'owned' ? 0.13 : e.transport === 'borrowed' ? 0.16 : 0.05);
+  const trouble = (chk.miles / 1000) * towTrouble(g, e.transport);
   if (chance(g, trouble)) {
     const [t, cost, f] = pick(g, [['A trailer tire let go on the interstate. One hour on the shoulder.', 190, 4], ['A trailer wheel bearing failed. You found the last parts store open in the county.', 260, 7], ['The truck went into limp mode on a long grade. A sensor and a prayer fixed it.', 320, 6]] as [string, number, number][]);
     post(g, 'Towing', -cost, 'Roadside breakdown', ref); g.fatigue = clamp(g.fatigue + f); say(r, 'Breakdown', t, 'bad');
+    if (e.transport === 'owned') wearRig(g, 0, 3); if (e.transport === 'borrowed') wreckLoan(g);
   }
   r.late = chk.late || chance(g, chk.slack < 2 && trouble > 0 ? 0.08 : 0);
   if (r.late) say(r, 'Arrival', 'You arrived after recce opened. There is only time for one hurried pass.', 'bad');
@@ -178,7 +180,7 @@ export function doRecce(g: GameState, k: Recce) {
   if (r.late && k !== 'once') refuse('You arrived too late for more than one pass.');
   const x = RECCE[k];
   r.notesQ = clamp(x.q * 0.5 + (g.skills.notes / 100) * 0.22 + (r.codriver.notes / 100) * 0.24 + (r.codriver.chem / 100) * 0.12 - (r.late ? 0.1 : 0), 0.08, 1);
-  g.fatigue = clamp(g.fatigue + x.tired + ({ camp: 4, truck: 7, motel: 0, hotel: -4 }[e.lodging]) - 6);
+  g.fatigue = clamp(g.fatigue + x.tired + ({ camp: 4, truck: hasBunk(g, e) ? 2 : 7, motel: 0, hotel: -4 }[e.lodging]) - 6);
   gain(g, 'notes', 0.5);
   say(r, 'Recce', `${x.name}. ${r.notesQ > 0.7 ? 'You both trust these notes.' : r.notesQ > 0.5 ? 'Usable notes with a few question marks.' : 'Thin notes. Leave some margin.'}`);
   presetTires(g, defaultKind(g));
@@ -436,7 +438,7 @@ function openService(g: GameState, idx: number) {
   tasks.push({ id: 'check', label: 'Look the whole car over', kind: 'check', min: 9, spare: false, who: null });
   tasks.push({ id: 'bolt', label: 'Bolt check and fluids', kind: 'bolt', min: 11, spare: false, who: null });
   tasks.push({ id: 'rest', label: 'Eat, hydrate, sit down', kind: 'rest', min: 10, spare: false, who: 'you' });
-  r.svc = { idx, minutes: ev.services[idx], tasks, asked: [], overrun: 'leave' };
+  r.svc = { idx, minutes: ev.services[idx] + benchMinutes(g, entryOf(g)), tasks, asked: [], overrun: 'leave' };
   r.phase = 'service';
 }
 export interface Worker { id: string; name: string; skill: number; speed: number }
@@ -543,7 +545,7 @@ export function buildReport(g: GameState): EventReport {
   for (const s of g.sponsors) if (s.deal) s.deal.events++;
   for (const id of [...r.crew, r.codriver.id]) {
     const p = personOf(g, id); if (!p) continue;
-    const mood = { camp: -2, truck: -7, motel: 1, hotel: 4 }[e.lodging], tired = p.asks.filter((a) => g.day - a < 100).length;
+    const mood = { camp: -2, truck: hasBunk(g, e) ? -2 : -7, motel: 1, hotel: 4 }[e.lodging], tired = p.asks.filter((a) => g.day - a < 100).length;
     p.rel = clamp(p.rel + 4 + mood * (p.note.includes('camping') ? 1.6 : 1) + (result === 'finished' ? 3 : result === 'dns' ? -3 : 0) - Math.max(0, tired - 1) * 3.2);
     p.events++; p.skill = clamp(p.skill + (1 - p.skill / 100) * 2.2);
   }
@@ -576,9 +578,9 @@ export function buildReport(g: GameState): EventReport {
 /** Charge the drive home and close the books on the event. */
 export function closeRally(g: GameState): EventReport {
   const e = entryOf(g), ev = eventOf(e), rep = buildReport(g), chk = checkTrip(g, e), ref = { entry: e.id };
-  const haul = haulCost(ev, chk.miles, e.back - e.depart + 1, e.transport, country(g));
+  const haul = haulCost(g, ev, chk.miles, e.back - e.depart + 1, e.transport);
   post(g, 'Towing', -haul.fuel / 2 * range(g, 0.95, 1.08), `Tow fuel home, ${chk.miles} mi`, ref);
-  if (e.transport === 'owned') post(g, 'Towing', -haul.rig, 'Tow rig upkeep', ref);
+  if (e.transport === 'owned') { post(g, 'Towing', -haul.rig, 'Tow rig upkeep', ref); wearRig(g, chk.miles * 2); }
   g.fatigue = clamp(g.fatigue + chk.fatigueBack * (chk.backTight ? 1.5 : 1));
   if (chk.backTight && chance(g, 0.12)) { post(g, 'Towing', -420, 'Fell asleep, clipped a guardrail, bent the trailer fender', ref); rep.log.push('The overnight drive home nearly went very wrong.'); }
   const met = result(rep) ? meetPeople(g) : null;

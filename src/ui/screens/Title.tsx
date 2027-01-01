@@ -100,7 +100,7 @@ function Create({ onBack }: { onBack: () => void }) {
       <div className="cols c11">
         <Panel title="Starting position">
           <div className="fields">{n('savings', 'Savings', 500000)}<label className="f">Career seed, optional<input value={s.seed} maxLength={24} placeholder="Random" onChange={(e) => up({ seed: e.target.value })} /></label></div>
-          <label className="check"><input type="checkbox" checked={s.rig} onChange={(e) => up({ rig: e.target.checked })} />You own a pickup and an open trailer</label>
+          <label className="check"><input type="checkbox" checked={s.rig} onChange={(e) => up({ rig: e.target.checked })} />You own a truck and trailer</label>
           <small>Without one you borrow or rent.{sc ? '' : ' You start without a rally car either way.'}</small>
         </Panel>
         <Panel title="Difficulty">

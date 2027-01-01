@@ -5,6 +5,7 @@ import { fmtDay } from './dates';
 import { eventOf } from './plan';
 import { chance, int, pick, range } from './rng';
 import { firstName } from './people';
+import { tow } from './towing';
 import { model } from './vehicles';
 import type { Choice, GameState } from './types';
 
@@ -83,7 +84,7 @@ const EVENTS: LifeEvent[] = [
     },
   },
   { // Loose ends on the tow rig.
-    w: (g) => (g.rig && g.reports.length ? 0.7 : 0),
+    w: (g) => (g.rig && g.reports.length ? 1.7 - (tow(g)!.cond / 80) : 0),
     run: (g) => {
       const cost = int(g, 380, 1100);
       decide(g, 'The truck is shifting oddly', `The transmission flares between second and third. The shop wants $${cost} for a proper fix.`, [

@@ -6,6 +6,7 @@ import { boss, car as getCar, dayRate, canPay, country, mail, pay, post, refuse,
 import { eventDates, fmtDay, isWorkday, yearOf } from './dates';
 import { invite, leaveDays, personOf, tripWorkdays } from './people';
 import { chance, clamp } from './rng';
+import { lender, loans, towMpg, upkeep } from './towing';
 import { model, wearRate } from './vehicles';
 import type { Entry, GameState } from './types';
 
@@ -70,10 +71,11 @@ export const ptoCost = (g: GameState, workdays: number) => (boss(g) ? 0 : g.job.
 export function lodgingNight(l: Lodging, people: number): number {
   return l === 'truck' ? 0 : l === 'camp' ? K.campNight : l === 'motel' ? Math.ceil(people / 3) * K.motelRoom : people * K.hotelRoom;
 }
-export function haulCost(ev: RallyEvent, miles: number, days: number, t: Transport, home: 'US' | 'CA') {
+export function haulCost(g: GameState, ev: RallyEvent, miles: number, days: number, t: Transport) {
+  const home = country(g);
   const price = ev.country === home ? K.fuel[home] : (K.fuel.US + K.fuel.CA) / 2;
-  const fuel = Math.round((miles * 2 / K.towMpg[t]) * price);
-  const rig = Math.round(t === 'owned' ? miles * 2 * K.rigUpkeepPerMile : t === 'borrowed' ? K.borrowThanks : days * K.rentPerDay + miles * 2 * K.rentPerMile);
+  const fuel = Math.round((miles * 2 / towMpg(g, t)) * price);
+  const rig = Math.round(t === 'owned' ? miles * 2 * upkeep(g) : t === 'borrowed' ? K.borrowThanks : days * K.rentPerDay + miles * 2 * K.rentPerMile);
   return { fuel, rig };
 }
 export function estimate(g: GameState, e: Entry): Estimate {
@@ -83,7 +85,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
   const people = 2 + crew.length;
   const nights = e.back - e.depart, days = nights + 1;
   const workdays = leaveDays(g, e), shut = boss(g) ? tripWorkdays(g, e) : 0;
-  const haul = haulCost(ev, check.miles, days, e.transport, country(g));
+  const haul = haulCost(g, ev, check.miles, days, e.transport);
   const surge = e.depart - g.day < 14 && e.status !== 'active' ? 1.2 : 1;
   const lodge = Math.round(lodgingNight(e.lodging, people) * nights * surge);
   const food = people * days * K.foodPerDay;
@@ -98,7 +100,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
   const maintenance = c && m ? Math.round(COMPS.reduce((s, k) => s + (wearRate(c, k, { rough: ev.rough, sand: ev.surface.sand }) * r.miles / 100 / 100) * m.parts[k], 0)) : Math.round(r.miles * 4);
   const lines: CostLine[] = [
     { key: 'entry', label: 'Entry fee', amt: fee, detail: e.paidDay >= 0 ? 'Paid' : g.day >= deadlines(ev, e.start).late ? 'Late rate' : 'Early rate' },
-    { key: 'fuel', label: 'Towing fuel', amt: haul.fuel, detail: `${(check.miles * 2).toLocaleString()} mi at ${K.towMpg[e.transport]} mpg` },
+    { key: 'fuel', label: 'Towing fuel', amt: haul.fuel, detail: `${(check.miles * 2).toLocaleString()} mi at ${towMpg(g, e.transport)} mpg` },
     { key: 'rig', label: e.transport === 'rented' ? 'Truck and trailer rental' : e.transport === 'borrowed' ? 'Thanks for the loan' : 'Tow rig upkeep', amt: haul.rig, detail: e.transport === 'rented' ? `${days} days plus mileage` : e.transport === 'borrowed' ? 'Full tank and a case of beer' : 'Tires, oil, bearings' },
     { key: 'lodging', label: 'Lodging', amt: lodge, detail: `${nights} night${nights === 1 ? '' : 's'}, ${people} people` },
     { key: 'food', label: 'Food', amt: food, detail: `${people} people, ${days} days` },
@@ -227,13 +229,14 @@ export function changeTrip(g: GameState, e: Entry, patch: Partial<Pick<Entry, 'd
   const next = { ...e, ...patch };
   if (next.depart < g.day) refuse('That day has passed.');
   if (next.transport === 'owned' && !g.rig) refuse('You do not own a truck and trailer.');
-  if (next.transport === 'borrowed' && borrowsLeft(g, yearOf(e.start), e.id) <= 0) refuse('You have used up your truck favours for that year.');
+  if (next.transport === 'borrowed' && borrowsLeft(g, e.id) <= 0) refuse(`${lender(g).name.split(' ')[0]} is not lending you the truck again any time soon.`);
   if (!isWorkday(next.depart, country(g))) next.afterWork = false;
   Object.assign(e, next);
   if ((patch.depart !== undefined || patch.back !== undefined || patch.afterWork !== undefined) && tripWorkdays(g, e) !== was && e.pto !== 'none') e.pto = 'none';
 }
-export const borrowsLeft = (g: GameState, year: number, except?: string) =>
-  K.borrowsPerYear - g.borrows.filter((d) => yearOf(d) === year).length - g.entries.filter((x) => x.id !== except && x.transport === 'borrowed' && yearOf(x.start) === year && (x.status === 'planned' || x.status === 'entered')).length;
+/** Loans the truck's owner still has patience for, after the ones already planned. */
+export const borrowsLeft = (g: GameState, except?: string) =>
+  loans(g) - g.entries.filter((x) => x.id !== except && x.transport === 'borrowed' && (x.status === 'planned' || x.status === 'entered')).length;
 export function ask(g: GameState, e: Entry, id: string) {
   if (e.invites[id]) refuse('You already asked.');
   if (!live(e)) refuse('That trip is over.');

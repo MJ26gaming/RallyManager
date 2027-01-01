@@ -7,7 +7,8 @@ import { CITIES, road } from '../src/data/geo';
 import { COMPS } from '../src/data/cars';
 import { dayFrom, eventDates, fmtDay, isWorkday, toDay, yearOf, ymd } from '../src/sim/dates';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
-import { addPlan, checkTrip, draft, estimate, register, setLevel, withdraw } from '../src/sim/plan';
+import { borrowed, buyTrailer, buyTruck, finishFavor, hasBunk, lender, loans, sellRig, serviceRig, tow, towMpg, towTrouble, wearRig } from '../src/sim/towing';
+import { addPlan, changeTrip, checkTrip, draft, estimate, register, setLevel, withdraw } from '../src/sim/plan';
 import { buyCar, failChance, finishRepair, makeCar, sellNow } from '../src/sim/vehicles';
 import { CAR_BY_ID, CARS } from '../src/data/cars';
 import { careerStats, forecast } from '../src/sim/forecast';
@@ -275,6 +276,24 @@ describe('work', () => {
     expect(hired).toBe(1);
   });
   it('sells the tools when you go back to a job', () => { const g = start('tech'); openShop(g); const cash = g.cash; takeJob(g, { id: 'tech', title: 'Automotive technician', salary: 55000, takeHome: 3650, living: 2700, pto: 10, flex: 'Low', overtime: 34 }); expect(g.cash).toBe(cash + SHOP.resale); expect(g.clients).toBeUndefined(); });
+});
+
+describe('tow rigs', () => {
+  const rig = (over = {}) => { const g = newGame({ ...DEFAULT_SETUP, seed: 'rig', savings: 60000, ...over }); return g; };
+  it('trades trucks and trailers, and respects tow ratings', () => {
+    const g = rig(); expect(towMpg(g, 'owned')).toBe(11.5);
+    buyTrailer(g, 'enclosed'); expect(hasBunk(g, { transport: 'owned' })).toBe(true); expect(() => buyTruck(g, 'suv')).toThrow();
+    const before = estimate(g, draft(g, 'acre', 2027)).lines.find((l) => l.key === 'fuel')!.amt; buyTruck(g, 'diesel'); expect(estimate(g, draft(g, 'acre', 2027)).lines.find((l) => l.key === 'fuel')!.amt).toBeLessThan(before);
+    sellRig(g); expect(g.rig).toBe(false); expect(tow(g)).toBeNull(); expect(g.ledger.reduce((s, t) => s + t.amt, 0)).toBe(g.cash);
+  });
+  it('wears out, breaks more, and can be serviced', () => { const g = rig(), fresh = towTrouble(g, 'owned'); wearRig(g, 15000); expect(towTrouble(g, 'owned')).toBeGreaterThan(fresh * 1.3); serviceRig(g); expect(towTrouble(g, 'owned')).toBeLessThan(fresh); });
+  it('cannot be flipped for profit', () => { const g = rig(), cash = g.cash; for (const id of ['diesel', 'gas', 'van', 'diesel', 'suv', 'gas'] as const) buyTruck(g, id); expect(g.cash).toBeLessThan(cash); });
+  it('always has a real person to borrow from', () => { for (let i = 0; i < 300; i++) { const l = lender({ seed: i * 7919 - 1e6, scenario: 'custom', job: { id: 'tech' } } as unknown as GameState); expect(`${l.name} ${l.who}`).not.toContain('undefined'); } });
+  it('lends a truck until patience runs out, and favors bring it back', () => {
+    const g = rig({ rig: false, job: 'student' }); expect(lender(g).who).toBe('roommate'); expect(loans(g)).toBe(3);
+    for (let i = 0; i < 4; i++) borrowed(g); expect(loans(g)).toBe(0); const e = addPlan(g, 'acre', 2027, 'regional'); expect(() => changeTrip(g, e, { transport: 'borrowed' })).toThrow(/not lending/);
+    finishFavor(g); finishFavor(g); expect(loans(g)).toBeGreaterThan(0); changeTrip(g, e, { transport: 'borrowed' }); expect(e.transport).toBe('borrowed');
+  });
 });
 
 describe('scenarios and older saves', () => {

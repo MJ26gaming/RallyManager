@@ -1,3 +1,4 @@
+import type { TrailerId, TruckId } from './rigs';
 import type { CompKey } from './cars';
 import type { Setup } from '../sim/newgame';
 
@@ -8,12 +9,13 @@ export interface Scenario {
   /** Share of the car, the repairs and the entry fee that belongs to your co-driver. */
   coOwner?: number;
   gear?: boolean; tires?: { n: number; tread: number }[]; spares?: CompKey[]; deal?: 'parts' | 'labor'; rep?: number; goal: { id: GoalId; text: string };
+  tow?: { truck: TruckId; trailer: TrailerId; cond: number };
 }
 export type GoalId = 'finish' | 'three' | 'revive' | 'title';
 export const SCENARIOS: Scenario[] = [
   {
     id: 'student', name: 'The student team', tag: 'Corvallis, Oregon', story: 'Four engineering students, one Jetta, and a fabrication shop that closes at ten. Nobody has any money.',
-    has: ['Half of a 1991 Jetta', 'A co-driver who owns the other half', 'Friends who work for food', 'No truck and no trailer'],
+    has: ['Half of a 1991 Jetta', 'A co-driver who owns the other half', 'Friends who work for food', 'A roommate with a truck'],
     setup: { driver: 'Sam Whitlock', team: 'Beaver State Rally', home: 'Corvallis|OR', job: 'student', salary: 24000, takeHome: 1850, living: 1350, pto: 12, flex: 'High', savings: 4200, driving: 'novice', wrench: 'experienced', rig: false, friends: 75 },
     car: { model: 'jetta', year: 1991, level: 62, comps: { chassis: 78, suspension: 50 }, err: 8, text: 'Built by three previous student teams. The cage is beautiful.' }, coOwner: 0.5,
     gear: true, tires: [{ n: 6, tread: 55 }], spares: ['steering'], goal: { id: 'finish', text: 'Finish a stage rally' },
@@ -26,16 +28,16 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'subaru', name: 'The unfinished Subaru', tag: 'Burlington, Vermont', story: 'It won things, once. Then it sat in a barn for twelve years. The dampers cost more than your daily driver, and nobody remembers why the engine was apart.',
-    has: ['A 2002 WRX with superb suspension', 'An engine nobody will vouch for', 'Expired safety gear', 'Not much cash left'],
+    has: ['A 2002 WRX with superb suspension', 'An engine nobody will vouch for', 'Expired safety gear', 'A tired SUV to tow with'],
     setup: { driver: 'Robin Castellano', team: 'Barn Find Motorsport', home: 'Burlington|VT', job: 'tech', salary: 58500, takeHome: 3925, living: 3000, pto: 10, flex: 'Low', savings: 9000, driving: 'intermediate', wrench: 'experienced', rig: true, friends: 25 },
     car: { model: 'wrx', year: 2002, level: 52, comps: { suspension: 94, engine: 26, cooling: 30, brakes: 24, drivetrain: 48, chassis: 74 }, err: 30, text: 'Parked after the 2014 season with "engine noise" written on the windshield.' },
-    gear: false, tires: [{ n: 4, tread: 30 }], spares: ['suspension', 'suspension'], goal: { id: 'revive', text: 'Finish a rally in the WRX' },
+    gear: false, tow: { truck: 'suv', trailer: 'open', cond: 66 }, tires: [{ n: 4, tread: 30 }], spares: ['suspension', 'suspension'], goal: { id: 'revive', text: 'Finish a rally in the WRX' },
   },
   {
     id: 'regional', name: 'The regional regular', tag: 'Duluth, Minnesota', story: 'You have done this for years. The car is sorted, the crew knows where everything is, and the same three people keep beating you.',
     has: ['A well-developed Civic', 'A crew that turns up', 'A parts discount', 'Seasons of experience'],
     setup: { driver: 'Jordan Aho', team: 'North Shore Rally', home: 'Duluth|MN', job: 'engineer', savings: 14000, driving: 'experienced', wrench: 'intermediate', rig: true, friends: 78 },
-    car: { model: 'civic', year: 1999, level: 86, err: 4, text: 'Six seasons with you. You know every bolt.' }, gear: true, rep: 34,
+    car: { model: 'civic', year: 1999, level: 86, err: 4, text: 'Six seasons with you. You know every bolt.' }, gear: true, rep: 34, tow: { truck: 'gas', trailer: 'alum', cond: 78 },
     tires: [{ n: 4, tread: 100 }, { n: 6, tread: 60 }], spares: ['steering', 'brakes', 'cooling'], deal: 'parts', goal: { id: 'title', text: 'Win a regional class championship' },
   },
 ];

@@ -1,3 +1,4 @@
+import { hasBunk, lender } from '../sim/towing';
 import { boss, dayRate } from '../sim/core';
 import { CHAMP_BY_ID, champOf, pointsFor } from '../data/championships';
 import { CLASS_NAME } from '../data/cars';
@@ -48,10 +49,10 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           <select value={e.back} onChange={(v) => ch({ back: Number(v.target.value) })}>{Array.from({ length: 6 }, (_, i) => e.end + i).map((d) => <option key={d} value={d}>{fmtDay(d)}{d === e.end ? ', drive after the finish' : ''}</option>)}</select>
         </label>
         <label className="f">Transport
-          <select value={e.transport} onChange={(v) => ch({ transport: v.target.value as Transport })}>{(Object.keys(TRANSPORT) as Transport[]).map((t) => <option key={t} value={t} disabled={(t === 'owned' && !g.rig) || (t === 'borrowed' && e.transport !== 'borrowed' && borrowsLeft(g, yearOf(e.start), e.id) <= 0)}>{TRANSPORT[t].name}</option>)}</select>
+          <select value={e.transport} onChange={(v) => ch({ transport: v.target.value as Transport })}>{(Object.keys(TRANSPORT) as Transport[]).map((t) => <option key={t} value={t} disabled={(t === 'owned' && !g.rig) || (t === 'borrowed' && e.transport !== 'borrowed' && borrowsLeft(g, e.id) <= 0)}>{t === 'borrowed' ? `Borrow from your ${lender(g).who}` : TRANSPORT[t].name}</option>)}</select>
         </label>
         <label className="f">Lodging
-          <select value={e.lodging} onChange={(v) => ch({ lodging: v.target.value as Lodging })}>{(Object.keys(LODGING) as Lodging[]).map((t) => <option key={t} value={t}>{LODGING[t].name}</option>)}</select>
+          <select value={e.lodging} onChange={(v) => ch({ lodging: v.target.value as Lodging })}>{(Object.keys(LODGING) as Lodging[]).map((t) => <option key={t} value={t}>{t === 'truck' && hasBunk(g, e) ? 'Bunk in your rig' : LODGING[t].name}</option>)}</select>
         </label>
       </div>
       <p>{num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way with {c.drivers === 1 ? 'you driving all of it' : `${c.drivers} drivers`}. {c.impossible ? <b className="neg">You cannot get there in time.</b> : c.late ? <b className="neg">You will miss part of recce.</b> : c.slack < 2 ? <b className="amb">You arrive just before recce.</b> : 'You arrive rested enough for recce.'} {c.backImpossible ? <b className="neg">You cannot be home by then.</b> : c.backTight ? <b className="neg">The drive home runs through the night.</b> : ''} {TRANSPORT[e.transport].note}. {LODGING[e.lodging].note}.</p>

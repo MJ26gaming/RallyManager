@@ -1,6 +1,7 @@
 import type { ClassKey, CompKey } from '../data/cars';
 import type { Lodging, Transport } from '../data/constants';
 import type { Cat, ChampId } from '../data/championships';
+import type { TrailerId, TruckId } from '../data/rigs';
 import type { GoalId } from '../data/scenarios';
 
 export type LedgerCat =
@@ -37,7 +38,7 @@ export interface Entry {
   pto: 'none' | 'asked' | 'approved' | 'denied' | 'unpaid'; ptoAsk: number; bookedDay: number;
 }
 export interface Task {
-  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply';
+  id: string; kind: 'repair' | 'inspect' | 'prep' | 'pitch' | 'practice' | 'side' | 'reshell' | 'appearance' | 'apply' | 'favor';
   title: string; hours: number; done: number; ready: number; car?: string; comp?: CompKey; method?: Method; ref?: string;
 }
 export type Method = 'service' | 'used' | 'new' | 'pro';
@@ -104,6 +105,7 @@ export interface GameState {
   promoYear: number; mail: Mail[]; decisions: Decision[]; rally: Rally | null; reports: EventReport[]; rivals: Rival[]; milestones: Record<string, number>;
   seasons: { year: number; cash: number; events: number; finishes: number; spend: number; miles: number; best: string }[]; over: string | null;
   /** Self-employment and job changes. Missing in careers that never used them. */
+  tow?: { truck: TruckId; trailer: TrailerId; cond: number }; lender?: { name: string; who: string; mood: number };
   clients?: number; closed?: number; jobSince?: number; jobCool?: number;
   lifeDay: number; rounds: Round[]; titles: Title[]; goal: Goal | null;
 }

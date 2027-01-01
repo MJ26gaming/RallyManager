@@ -2,6 +2,7 @@ import { FIRST, LAST } from '../data/names';
 import { CITIES, cityOf, crow } from '../data/geo';
 import { isWorkday } from './dates';
 import { boss, country, mail, uid } from './core';
+import { hasBunk } from './towing';
 import { chance, clamp, int, norm, pick, rand, range } from './rng';
 import type { Entry, GameState, Person } from './types';
 
@@ -52,7 +53,7 @@ export function willing(g: GameState, p: Person, e: Entry): { p: number; why: st
     ['Barely knows you', (p.rel - 40) * 0.009],
     [`${days} days off work`, -days * (0.17 - p.flex * 0.0013)],
     ['You have asked a lot lately', -recent * (p.pay === 'dayrate' ? 0.03 : 0.11)],
-    ['Not keen on sleeping in a truck', e.lodging === 'truck' ? -0.16 : e.lodging === 'camp' ? -0.07 : e.lodging === 'hotel' ? 0.08 : 0],
+    ['Not keen on sleeping in a truck', e.lodging === 'truck' ? (hasBunk(g, e) ? -0.05 : -0.16) : e.lodging === 'camp' ? -0.07 : e.lodging === 'hotel' ? 0.08 : 0],
     ['Short notice', e.depart - g.day < 14 ? -0.15 : e.depart - g.day < 28 ? -0.04 : 0.04],
   ];
   const base = p.pay === 'dayrate' ? 0.82 : p.role === 'codriver' ? 0.76 : 0.7;

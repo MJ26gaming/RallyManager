@@ -6,6 +6,7 @@ import { leaveDays, processInvites, tripWorkdays } from './people';
 import { deadlines, eventOf, processPto, ptoCost, withdraw } from './plan';
 import { beginRally, closeRally } from './rally';
 import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo } from './vehicles';
+import { dropRig, finishFavor, moodLender, rigValue } from './towing';
 import { lockUp, payday, resolveApply, takeJob } from './work';
 import { maybeLife } from './life';
 import { closeSeason } from './champ';
@@ -33,6 +34,7 @@ function finishTask(g: GameState, t: Task) {
   if (t.kind === 'prep' && c) { c.prep = 1; mail(g, 'Garage', 'Preparation finished', 'Every fastener marked, every line checked. Mechanical trouble is less likely at the next event.', 'good'); }
   if (t.kind === 'practice') { gain(g, 'notes', 0.9); gain(g, 'consistency', 0.3); mail(g, 'Practice', 'Evening session done', `${SKILL_NAME.notes} now ${g.skills.notes.toFixed(0)}.`); }
   if (t.kind === 'side') { const a = Math.round((110 + g.skills.mechanic * 1.3) / 5) * 5; post(g, 'Side work', a, 'Side job'); g.fatigue = clamp(g.fatigue + 4); }
+  if (t.kind === 'favor') finishFavor(g);
   if (t.kind === 'apply') resolveApply(g, t.ref!);
   if (t.kind === 'pitch') resolvePitch(g, t.ref!);
   if (t.kind === 'appearance') { const s = g.sponsors.find((x) => x.id === t.ref); if (s?.deal) { s.deal.shows++; g.rep = clamp(g.rep + 0.6); mail(g, s.name, 'Great Saturday', 'Kids loved the car. Thank you.', 'good'); } }
@@ -96,6 +98,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   let used = 0;
   if (d.d === 1) {
     payday(g);
+    if (g.lender && g.lender.mood < 65) moodLender(g, 1.5);
     post(g, 'Living', -g.job.living, 'Rent, food, insurance, everything else');
     if (g.cash < 0) post(g, 'Interest', Math.min(-1, g.cash * K.creditMonthly), 'Credit card interest');
     g.pto = Math.round((g.pto + g.job.pto / 12) * 100) / 100;
@@ -153,7 +156,7 @@ function collapse(g: GameState) {
   const amt = c ? Math.round(carValue(c) * 0.72 / 50) * 50 : 0;
   const choices: Choice[] = [];
   if (c) choices.push({ label: `Sell the ${model(c).short} today for $${amt.toLocaleString()}`, fx: [{ t: 'sellcar', car: c.id, amt }] });
-  if (g.rig) choices.push({ label: `Sell the truck and trailer, $${K.rigResale.toLocaleString()}`, fx: [{ t: 'cash', amt: 0, cat: 'Tow rig', memo: 'rig' }] });
+  if (g.rig) choices.push({ label: `Sell the truck and trailer, $${rigValue(g).toLocaleString()}`, fx: [{ t: 'cash', amt: 0, cat: 'Tow rig', memo: 'rig' }] });
   if (!choices.length && disposable(g) > 0) return;
   choices.push({ label: 'Hang up the helmet', note: 'Ends this career', fx: [{ t: 'endcareer' }] });
   g.decisions.push({ id: uid(g, 'd'), day: g.day, title: 'The bank has called', body: `You are past your $${K.creditLimit.toLocaleString()} credit line. Something has to go.`, choices });
@@ -216,7 +219,7 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
   const d = g.decisions.find((x) => x.id === id)!;
   g.decisions = g.decisions.filter((x) => x !== d);
   for (const f of d.choices[choice].fx) {
-    if (f.t === 'cash') { if (f.cat === 'Tow rig' && f.memo === 'rig') { post(g, 'Tow rig', K.rigResale, 'Forced sale of the truck and trailer'); g.rig = false; for (const e of g.entries) if (e.transport === 'owned' && e.status !== 'done') e.transport = 'rented'; } else post(g, f.cat, f.amt, f.memo); }
+    if (f.t === 'cash') { if (f.cat === 'Tow rig' && f.memo === 'rig') dropRig(g, 'Forced sale of the truck and trailer'); else post(g, f.cat, f.amt, f.memo); }
     if (f.t === 'rel') { const p = g.people.find((x) => x.id === f.id); if (p) p.rel = clamp(p.rel + f.d); }
     if (f.t === 'fatigue') g.fatigue = clamp(g.fatigue + f.d);
     if (f.t === 'standing') g.standing = clamp(g.standing + f.d);

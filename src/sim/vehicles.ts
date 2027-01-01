@@ -231,17 +231,6 @@ export function buySpare(g: GameState, k: CompKey) {
   pay(g, 'Spares', sparePrice(g, getCar(g), k), `Spares: ${COMP[k].spare.toLowerCase()}`);
   g.spares[k]++;
 }
-export function buyRig(g: GameState) {
-  atHome(g);
-  if (g.rig) refuse('You already own a truck and trailer.');
-  pay(g, 'Tow rig', K.rigPrice, 'Used pickup and open trailer'); g.rig = true;
-}
-export function sellRig(g: GameState) {
-  atHome(g);
-  if (!g.rig) refuse('You do not own a rig.');
-  post(g, 'Tow rig', K.rigResale, 'Sold the pickup and trailer'); g.rig = false;
-  for (const e of g.entries) if (['planned', 'entered'].includes(e.status) && e.transport === 'owned') e.transport = 'rented';
-}
 
 /** Chance that a component causes trouble in the next 100 stage miles at normal pace. */
 export function failChance(c: Car, k: CompKey, cond = c.comps[k].known, rough = 5, aggr = 1): number {

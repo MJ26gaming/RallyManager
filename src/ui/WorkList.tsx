@@ -21,7 +21,7 @@ export function WorkList() {
               <div className="row sb"><span>{t.title}</span><span className="row">
                 <button type="button" className="small" aria-label={`Move ${t.title} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
                 <button type="button" className="small" aria-label={`Move ${t.title} down`} disabled={i === g.tasks.length - 1} onClick={() => move(i, 1)}>↓</button>
-                {['inspect', 'prep', 'practice', 'side', 'pitch', 'apply'].includes(t.kind) && <button type="button" className="small" aria-label={`Cancel ${t.title}`} onClick={() => act((s) => { s.tasks = s.tasks.filter((x) => x.id !== t.id); })}>Cancel</button>}
+                {['inspect', 'prep', 'practice', 'side', 'pitch', 'apply', 'favor'].includes(t.kind) && <button type="button" className="small" aria-label={`Cancel ${t.title}`} onClick={() => act((s) => { s.tasks = s.tasks.filter((x) => x.id !== t.id); })}>Cancel</button>}
               </span></div>
               <Bar plain v={(t.done / t.hours) * 100} label={`${Math.round((t.done / t.hours) * 100)}% done`} />
               <small>{t.ready > g.day ? `Waiting until ${fmtShort(t.ready)}` : `${num(t.hours - t.done, 1)} of ${num(t.hours, 1)} hours left`}</small>

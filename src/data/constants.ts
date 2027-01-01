@@ -7,11 +7,8 @@ export const K = {
   towMpg: { owned: 11.5, borrowed: 10.5, rented: 10 },
   rigUpkeepPerMile: 0.11,
   borrowThanks: 120,
-  borrowsPerYear: 3,
   rentPerDay: 148,
   rentPerMile: 0.16,
-  rigPrice: 11500,
-  rigResale: 8000,
   campNight: 28,
   motelRoom: 98,
   hotelRoom: 142,
@@ -52,6 +49,6 @@ export const LODGING: Record<Lodging, { name: string; rest: number; mood: number
 };
 export const TRANSPORT: Record<Transport, { name: string; note: string }> = {
   owned: { name: 'Your truck and trailer', note: 'Fuel plus upkeep' },
-  borrowed: { name: 'Borrowed truck and trailer', note: 'Three favours a year' },
+  borrowed: { name: 'Borrowed truck and trailer', note: 'Depends on how they feel about you' },
   rented: { name: 'Rented truck and trailer', note: 'Daily rate plus mileage' },
 };

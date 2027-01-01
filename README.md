@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.3**: you can now change jobs or open your own fabrication shop. v0.2 added championships, rivals with ongoing careers, four handcrafted starts and twelve cars. It runs entirely in the browser, with no server, account or API key.
+This is **v0.4**: tow rigs with real trade-offs, and someone who lends you a truck until they get tired of it. v0.3 added job changes and opening your own fabrication shop. v0.2 added championships, rivals with ongoing careers, four handcrafted starts and twelve cars. It runs entirely in the browser, with no server, account or API key.
 
 ## Run it
 
@@ -52,7 +52,7 @@ The rallies, rally schools and series are fictional. Their dates, routes, fees a
 
 What people drive comes from real 2026 results: 707 starts at 15 American rally weekends, published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals are kept (`src/data/entries.ts`). Driving a common car pays off: other teams at the event can sell you parts at service, and used parts turn up sooner at home.
 
-Estimated or invented: car prices, wear and failure rates, pace, stage names and individual stage lengths, competitors, sponsors, crew, and any event field marked `*`. Road distances were precomputed with OSRM from OpenStreetMap data. Map shapes come from Natural Earth.
+Estimated or invented: car and tow rig prices, wear and failure rates, pace, stage names and individual stage lengths, competitors, sponsors, crew, and any event field marked `*`. Road distances were precomputed with OSRM from OpenStreetMap data. Map shapes come from Natural Earth.
 
 The three series are fictional too. Their points follow real published rules where I found them, linked in `docs/SOURCES.md`. Power stage points and the minimum spread of regions are left out, and estimated tables are marked with `*`.
 
