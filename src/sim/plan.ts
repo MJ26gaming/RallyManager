@@ -161,12 +161,12 @@ export function draft(g: GameState, eventId: string, season: number, level: Entr
     transport: g.rig ? 'owned' : 'rented', lodging: 'motel', codriver: null, crew: [], invites: {}, pto: 'none', ptoAsk: -1, bookedDay: -1,
   };
 }
-export function addPlan(g: GameState, eventId: string, season: number, level: Entry['level']): Entry {
+export function addPlan(g: GameState, eventId: string, season: number, level: Entry['level'], quiet = false): Entry {
   if (g.entries.some((e) => e.event === eventId && e.season === season && live(e))) refuse('That rally is already in your plan.');
   const e = draft(g, eventId, season, level);
   if (calledOff(g, eventId, season)) refuse('This rally is not running.');
   if (g.day > deadlines(eventOf(g, e), e.start).close) refuse('Entries for this rally have closed.');
-  if (g.entries.some((x) => live(x) && x.depart <= e.back && x.back >= e.depart)) mail(g, 'Calendar', 'Two trips overlap', `${eventOf(g, e).name} overlaps with another plan. You can only start one of them.`, 'bad');
+  if (!quiet && g.entries.some((x) => live(x) && x.depart <= e.back && x.back >= e.depart)) mail(g, 'Calendar', 'Two trips overlap', `${eventOf(g, e).name} overlaps with another plan. You can only start one of them.`, 'bad');
   e.id = uid(g, 'e');
   g.entries.push(e);
   g.entries.sort((a, b) => a.start - b.start);
