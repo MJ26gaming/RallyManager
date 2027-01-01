@@ -8,4 +8,8 @@ import { App } from './ui/App';
 
 createRoot(document.getElementById('root')!).render(<App />);
 // It loaded, so forget any failed tries (see index.html).
-try { sessionStorage.removeItem('privateer-retry'); } catch { /* private window */ }
+try {
+  sessionStorage.removeItem('privateer-retry');
+} catch {
+  /* private window */
+}

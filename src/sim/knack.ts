@@ -11,12 +11,23 @@ export const KNACK: Record<Knack, { name: string; comps: CompKey[] }> = {
   metal: { name: 'Welding and bodywork', comps: ['chassis', 'suspension'] },
   wires: { name: 'Electrics', comps: ['engine', 'brakes'] },
 };
-const JOB: Record<string, Knack> = { Welder: 'metal', Carpenter: 'metal', Electrician: 'wires', 'IT support': 'wires', 'Diesel mechanic': 'motors', Farmer: 'motors', Machinist: 'boxes', 'Parts counter': 'under' };
+const JOB: Record<string, Knack> = {
+  Welder: 'metal',
+  Carpenter: 'metal',
+  Electrician: 'wires',
+  'IT support': 'wires',
+  'Diesel mechanic': 'motors',
+  Farmer: 'motors',
+  Machinist: 'boxes',
+  'Parts counter': 'under',
+};
 const of = (p: Pick<Person, 'id' | 'name'>, what: string) => hash(`${p.id}|${p.name}|${what}`) >>> 0;
 export const knack = (p: Pick<Person, 'id' | 'name' | 'job'>): Knack => JOB[p.job] ?? (Object.keys(KNACK) as Knack[])[of(p, 'knack') % 5];
 /** 0 to 100. How well they work with a clock running. */
-export const calm = (p: Pick<Person, 'id' | 'name' | 'job'>) => Math.min(98, 18 + (of(p, 'calm') % 72) + (['Paramedic', 'Nurse', 'Line cook'].includes(p.job) ? 25 : 0));
-export const calmWord = (v: number) => (v < 35 ? 'Rushes under pressure' : v < 60 ? 'Steady enough' : v < 80 ? 'Calm' : 'Gets calmer as it gets worse');
+export const calm = (p: Pick<Person, 'id' | 'name' | 'job'>) =>
+  Math.min(98, 18 + (of(p, 'calm') % 72) + (['Paramedic', 'Nurse', 'Line cook'].includes(p.job) ? 25 : 0));
+export const calmWord = (v: number) =>
+  v < 35 ? 'Rushes under pressure' : v < 60 ? 'Steady enough' : v < 80 ? 'Calm' : 'Gets calmer as it gets worse';
 /** How much quicker they are at their own kind of work. */
 export const QUICK = 0.8;
 /** Longest a job can run over its estimate. 60 is an ordinary person. */

@@ -1,5 +1,9 @@
 # What changed
 
+## v0.32.1
+
+No change to play. The rally weekend code is now nine files with one job each, in `src/sim/rally/`, and the source is formatted by Prettier (`npm run format`).
+
 ## v0.32
 
 Ten years of it. Entry fees rise a little each year, and some of every raise is spoken for before it arrives, so a long career stays a matter of choosing which rallies to skip. Lose a good job and take a smaller one, and the household cuts back over a few months instead of paying for the old life until the bank calls. A well-known name fades a little each winter.

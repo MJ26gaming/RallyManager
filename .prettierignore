@@ -1,0 +1,5 @@
+dist
+research
+docs
+*.md
+package-lock.json

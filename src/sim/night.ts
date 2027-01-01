@@ -15,17 +15,24 @@ export function legAt(ev: RallyEvent, level: Entry['level'], loop: number) {
   return Math.min(days - 1, Math.floor((loop * days) / (ev.services.length + 1)));
 }
 /** Whether the service after this loop runs until morning. */
-export const nightAfter = (ev: RallyEvent, level: Entry['level'], loop: number) => loop < ev.services.length && legAt(ev, level, loop) !== legAt(ev, level, loop + 1);
+export const nightAfter = (ev: RallyEvent, level: Entry['level'], loop: number) =>
+  loop < ev.services.length && legAt(ev, level, loop) !== legAt(ev, level, loop + 1);
 /** Timed services are numbered. The one that lasts all night is not. */
 export function serviceName(ev: RallyEvent, level: Entry['level'], loop: number) {
   if (nightAfter(ev, level, loop)) return 'Overnight';
-  let n = 1; for (let i = 0; i < loop; i++) if (!nightAfter(ev, level, i)) n++;
+  let n = 1;
+  for (let i = 0; i < loop; i++) if (!nightAfter(ev, level, i)) n++;
   return `Service ${n}`;
 }
-export const serviceWords = (ev: RallyEvent, level: Entry['level']) => ev.services.map((m, i) => (nightAfter(ev, level, i) ? 'overnight' : `${m} min`));
+export const serviceWords = (ev: RallyEvent, level: Entry['level']) =>
+  ev.services.map((m, i) => (nightAfter(ev, level, i) ? 'overnight' : `${m} min`));
 
 /** Hours of work and sleep to share out, in at `start` and out at `out`, both hours on the clock. */
-export interface Night { start: number; out: number; site: boolean }
+export interface Night {
+  start: number;
+  out: number;
+  site: boolean;
+}
 const at = (h: number) => Math.round(h * 6) / 6;
 /** When the last car of the day gets in, and when the first control opens. Two events' published schedules give 11 to 13 hours between them. */
 export function nightOf(g: GameState, e: Entry, idx: number): Night {
@@ -57,9 +64,40 @@ export const BIG: Record<CompKey, { label: string; min: number }> = {
 export const BOLTS = 45;
 /** The list for the night: the big jobs, the quick fixes for whoever would rather be asleep, and the bolts. */
 export function nightTasks(g: GameState, quick: SvcTask[]): SvcTask[] {
-  const r = g.rally!, c = g.cars.find((x) => x.id === g.entries.find((e) => e.id === r.entry)!.car) ?? g.entries.find((e) => e.id === r.entry)!.rental!.car;
-  const big = COMPS.filter((k) => r.limp[k] || c.comps[k].known < 80 || (k === 'chassis' && c.twist > 4)).map((k): SvcTask => ({ id: `big-${k}`, label: BIG[k].label, kind: 'big', comp: k, min: BIG[k].min, spare: true, who: null }));
-  return [...big, ...quick.filter((t) => t.kind !== 'rest').map((t) => (t.kind === 'bolt' ? { ...t, label: 'Nut and bolt the whole car', min: BOLTS } : t.kind === 'check' ? { ...t, min: 25 } : t.spare ? { ...t, label: `Quick fix: ${COMP[t.comp!].name.toLowerCase()}` } : t))];
+  const r = g.rally!,
+    c = g.cars.find((x) => x.id === g.entries.find((e) => e.id === r.entry)!.car) ?? g.entries.find((e) => e.id === r.entry)!.rental!.car;
+  const big = COMPS.filter((k) => r.limp[k] || c.comps[k].known < 80 || (k === 'chassis' && c.twist > 4)).map((k): SvcTask => ({
+    id: `big-${k}`,
+    label: BIG[k].label,
+    kind: 'big',
+    comp: k,
+    min: BIG[k].min,
+    spare: true,
+    who: null,
+  }));
+  return [
+    ...big,
+    ...quick
+      .filter((t) => t.kind !== 'rest')
+      .map((t) =>
+        t.kind === 'bolt'
+          ? { ...t, label: 'Nut and bolt the whole car', min: BOLTS }
+          : t.kind === 'check'
+            ? { ...t, min: 25 }
+            : t.spare
+              ? { ...t, label: `Quick fix: ${COMP[t.comp!].name.toLowerCase()}` }
+              : t,
+      ),
+  ];
 }
-export const clockAt = (h: number) => { const t = Math.round((h % 24) * 60), hh = Math.floor(t / 60) % 24, m = t % 60; return `${hh % 12 || 12}:${String(m).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
-export const spell = (min: number) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h} h${m ? ` ${m}` : ''}` : `${m} min`; };
+export const clockAt = (h: number) => {
+  const t = Math.round((h % 24) * 60),
+    hh = Math.floor(t / 60) % 24,
+    m = t % 60;
+  return `${hh % 12 || 12}:${String(m).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`;
+};
+export const spell = (min: number) => {
+  const h = Math.floor(min / 60),
+    m = Math.round(min % 60);
+  return h ? `${h} h${m ? ` ${m}` : ''}` : `${m} min`;
+};

@@ -26,7 +26,37 @@ import { Career } from './screens/Career';
 import { SeasonReview } from './Review';
 import { Standings } from './screens/Standings';
 
-const GROUPED: [string, [Screen, string][]][] = [['Overview', [['dashboard', 'Dashboard'], ['calendar', 'Calendar']]], ['Competition', [['map', 'Event map'], ['rally', 'Rally weekend'], ['standings', 'Standings']]], ['Team', [['garage', 'Garage'], ['team', 'Team']]], ['Office', [['finances', 'Finances'], ['career', 'Career']]]];
+const GROUPED: [string, [Screen, string][]][] = [
+  [
+    'Overview',
+    [
+      ['dashboard', 'Dashboard'],
+      ['calendar', 'Calendar'],
+    ],
+  ],
+  [
+    'Competition',
+    [
+      ['map', 'Event map'],
+      ['rally', 'Rally weekend'],
+      ['standings', 'Standings'],
+    ],
+  ],
+  [
+    'Team',
+    [
+      ['garage', 'Garage'],
+      ['team', 'Team'],
+    ],
+  ],
+  [
+    'Office',
+    [
+      ['finances', 'Finances'],
+      ['career', 'Career'],
+    ],
+  ],
+];
 const NAV = GROUPED.flatMap((x) => x[1]);
 
 /** What fits in the bar at the bottom of a phone. These never move. The rest is under More, and a running rally has a strip of its own. */
@@ -37,14 +67,26 @@ export function App() {
   return (
     <>
       {ui.game ? <Play /> : <Title />}
-      {ui.toast && <div key={ui.toast.n} className={`toast ${ui.toast.bad ? 'bad' : ''}`} role="status">{ui.toast.text}</div>}
+      {ui.toast && (
+        <div key={ui.toast.n} className={`toast ${ui.toast.bad ? 'bad' : ''}`} role="status">
+          {ui.toast.text}
+        </div>
+      )}
     </>
   );
 }
 function Play() {
-  const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [lab, setLab] = useState(false), [more, setMore] = useState(false), [terms, setTerms] = useState(false);
-  useEffect(() => { scrollTo(0, 0); }, [ui.screen]);
-  const todo = outstanding(g).length, racing = !!g.rally || !!departing(g);
+  const ui = useUi(),
+    g = useGame(),
+    [menu, setMenu] = useState(false),
+    [lab, setLab] = useState(false),
+    [more, setMore] = useState(false),
+    [terms, setTerms] = useState(false);
+  useEffect(() => {
+    scrollTo(0, 0);
+  }, [ui.screen]);
+  const todo = outstanding(g).length,
+    racing = !!g.rally || !!departing(g);
   const who = ui.rival ? g.rivals.find((r) => r.id === ui.rival) : null;
   const rep = ui.report ? g.reports.find((r) => r.id === ui.report) : null;
   const d = g.decisions[0];
@@ -54,20 +96,67 @@ function Play() {
         <div className="brand">Privateer</div>
         <div className="team">{g.team}</div>
         <nav aria-label="Main">
-          {GROUPED.flatMap(([head, items]) => [<span key={head} className="grp">{head}</span>, ...items.map(([id, label]) => (
-            <button key={id} type="button" className={`${MAIN.includes(id) ? '' : 'extra'} ${id === 'rally' && racing ? 'live' : ''}`} aria-current={ui.screen === id ? 'page' : undefined} onClick={() => go(id)}>
-              {id === 'rally' ? <span>Rally<span className="lg"> weekend</span></span> : id === 'map' ? <span><span className="lg">Event map</span><span className="sm">Events</span></span> : id === 'dashboard' ? <span><span className="lg">Dashboard</span><span className="sm">Home</span></span> : label}{id === 'dashboard' && todo > 0 && <span className="count" aria-label={`${todo} outstanding`}>{todo}</span>}{id === 'rally' && racing && <span className="count">Live</span>}
-            </button>
-          ))])}
-          <button type="button" className="more" aria-current={MAIN.includes(ui.screen) ? undefined : 'page'} aria-haspopup="dialog" onClick={() => setMore(true)}>More</button>
+          {GROUPED.flatMap(([head, items]) => [
+            <span key={head} className="grp">
+              {head}
+            </span>,
+            ...items.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`${MAIN.includes(id) ? '' : 'extra'} ${id === 'rally' && racing ? 'live' : ''}`}
+                aria-current={ui.screen === id ? 'page' : undefined}
+                onClick={() => go(id)}
+              >
+                {id === 'rally' ? (
+                  <span>
+                    Rally<span className="lg"> weekend</span>
+                  </span>
+                ) : id === 'map' ? (
+                  <span>
+                    <span className="lg">Event map</span>
+                    <span className="sm">Events</span>
+                  </span>
+                ) : id === 'dashboard' ? (
+                  <span>
+                    <span className="lg">Dashboard</span>
+                    <span className="sm">Home</span>
+                  </span>
+                ) : (
+                  label
+                )}
+                {id === 'dashboard' && todo > 0 && (
+                  <span className="count" aria-label={`${todo} outstanding`}>
+                    {todo}
+                  </span>
+                )}
+                {id === 'rally' && racing && <span className="count">Live</span>}
+              </button>
+            )),
+          ])}
+          <button
+            type="button"
+            className="more"
+            aria-current={MAIN.includes(ui.screen) ? undefined : 'page'}
+            aria-haspopup="dialog"
+            onClick={() => setMore(true)}
+          >
+            More
+          </button>
         </nav>
-        <button type="button" className="menu" onClick={() => setMenu(true)}>Save and menu</button>
+        <button type="button" className="menu" onClick={() => setMenu(true)}>
+          Save and menu
+        </button>
       </div>
       <div>
         <TopBar />
         <main>
           {ui.saveError && <p className="note bad">{ui.saveError}</p>}
-          {g.over && <p className="note board"><b>This career is over.</b> {g.over} You can still look through your records.</p>}
+          {g.over && (
+            <p className="note board">
+              <b>This career is over.</b> {g.over} You can still look through your records.
+            </p>
+          )}
           {ui.screen === 'dashboard' && <FirstSteps onTerms={() => setTerms(true)} />}
           <Tip id={ui.screen} />
           {ui.screen === 'dashboard' && <Dashboard />}
@@ -83,8 +172,30 @@ function Play() {
       </div>
       {more && (
         <Modal title="Go to" onClose={() => setMore(false)}>
-          <div className="goto">{NAV.filter(([id]) => !MAIN.includes(id)).map(([id, label]) => <button key={id} type="button" aria-current={ui.screen === id ? 'page' : undefined} onClick={() => { setMore(false); go(id); }}>{label}</button>)}
-            <button type="button" onClick={() => { setMore(false); setMenu(true); }}>Save and menu</button></div>
+          <div className="goto">
+            {NAV.filter(([id]) => !MAIN.includes(id)).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={ui.screen === id ? 'page' : undefined}
+                onClick={() => {
+                  setMore(false);
+                  go(id);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMore(false);
+                setMenu(true);
+              }}
+            >
+              Save and menu
+            </button>
+          </div>
         </Modal>
       )}
       {terms && <Terms onClose={() => setTerms(false)} />}
@@ -93,60 +204,222 @@ function Play() {
         <Modal title="Save and menu" onClose={() => setMenu(false)}>
           <p>The game saves itself in this browser after every action.</p>
           <div className="row">
-            <button type="button" onClick={() => exportGame(g)}>Export save file</button>
-            <button type="button" onClick={async () => { await flush(); toast('Saved'); }}>Save now</button>
-            <button type="button" onClick={() => void closeGame()}>Save and quit to title</button>
+            <button type="button" onClick={() => exportGame(g)}>
+              Export save file
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await flush();
+                toast('Saved');
+              }}
+            >
+              Save now
+            </button>
+            <button type="button" onClick={() => void closeGame()}>
+              Save and quit to title
+            </button>
           </div>
-          <div className="row"><button type="button" onClick={() => { setMenu(false); setTerms(true); }}>Rally words</button><button type="button" onClick={() => { const on = !teaching(g); act((s) => setTips(s, on)); setMenu(false); toast(on ? 'Tips are on' : 'Tips are off'); }}>{teaching(g) ? 'Hide tips' : 'Show tips'}</button></div>
-          <details><summary>Change your name or the team's</summary><Names /></details>
-          <details><summary>For testing</summary><div className="tight"><small>Shows hidden numbers and runs rallies many times over. It spoils the surprise.</small><div className="row"><button type="button" onClick={() => { setMenu(false); setLab(true); }}>Developer view</button></div></div></details>
-          <small>Difficulty: {g.settings.label}. Career seed {g.seed >>> 0}. All money is in US dollars.</small>
+          <div className="row">
+            <button
+              type="button"
+              onClick={() => {
+                setMenu(false);
+                setTerms(true);
+              }}
+            >
+              Rally words
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const on = !teaching(g);
+                act((s) => setTips(s, on));
+                setMenu(false);
+                toast(on ? 'Tips are on' : 'Tips are off');
+              }}
+            >
+              {teaching(g) ? 'Hide tips' : 'Show tips'}
+            </button>
+          </div>
+          <details>
+            <summary>Change your name or the team's</summary>
+            <Names />
+          </details>
+          <details>
+            <summary>For testing</summary>
+            <div className="tight">
+              <small>Shows hidden numbers and runs rallies many times over. It spoils the surprise.</small>
+              <div className="row">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenu(false);
+                    setLab(true);
+                  }}
+                >
+                  Developer view
+                </button>
+              </div>
+            </div>
+          </details>
+          <small>
+            Difficulty: {g.settings.label}. Career seed {g.seed >>> 0}. All money is in US dollars.
+          </small>
         </Modal>
       )}
-      {who && <Modal wide title={who.name} onClose={() => set({ rival: null })}><RivalView g={g} r={who} /></Modal>}
-      {rep && <Modal wide title={`${rep.name} ${rep.season}`} onClose={() => set({ report: null })}><ReportView r={rep} /></Modal>}
-      {g.review !== undefined && !d && !rep && !who && !g.rally && <SeasonReview year={g.review} onClose={() => act((s) => { delete s.review; })} />}
+      {who && (
+        <Modal wide title={who.name} onClose={() => set({ rival: null })}>
+          <RivalView g={g} r={who} />
+        </Modal>
+      )}
+      {rep && (
+        <Modal wide title={`${rep.name} ${rep.season}`} onClose={() => set({ report: null })}>
+          <ReportView r={rep} />
+        </Modal>
+      )}
+      {g.review !== undefined && !d && !rep && !who && !g.rally && (
+        <SeasonReview
+          year={g.review}
+          onClose={() =>
+            act((s) => {
+              delete s.review;
+            })
+          }
+        />
+      )}
       {d && !rep && !g.rally && (
         <Modal key={d.id} title={d.title}>
           <p>{d.body}</p>
-          <div className="tight">{d.choices.map((c, i) => <button key={i} type="button" className="choice" onClick={() => act((x) => resolveDecision(x, d.id, i))}>{c.label}{c.note && <small>{c.note}</small>}</button>)}</div>
-          <small>You have {money(g.cash)}{boss(g) ? '' : ` and ${days(g.pto)} of PTO`}.</small>
+          <div className="tight">
+            {d.choices.map((c, i) => (
+              <button key={i} type="button" className="choice" onClick={() => act((x) => resolveDecision(x, d.id, i))}>
+                {c.label}
+                {c.note && <small>{c.note}</small>}
+              </button>
+            ))}
+          </div>
+          <small>
+            You have {money(g.cash)}
+            {boss(g) ? '' : ` and ${days(g.pto)} of PTO`}.
+          </small>
         </Modal>
       )}
     </div>
   );
 }
 function TopBar() {
-  const g = useGame(), ui = useUi(), c = car(g), next = nextEntry(g), dep = departing(g), ready = c ? readiness(c) : null;
+  const g = useGame(),
+    ui = useUi(),
+    c = car(g),
+    next = nextEntry(g),
+    dep = departing(g),
+    ready = c ? readiness(c) : null;
   const atRally = g.rally && g.entries.find((e) => e.id === g.rally!.entry);
-  const held = ptoHeld(g), todo = outstanding(g).length, blocked = !!g.rally || !!g.over;
+  const held = ptoHeld(g),
+    todo = outstanding(g).length,
+    blocked = !!g.rally || !!g.over;
   const adv = (n: number, news: boolean) => {
-    if (dep) { go('rally'); return; }
+    if (dep) {
+      go('rally');
+      return;
+    }
     const r = act((x) => advanceTime(x, n, news));
-    if (r) toast(r.why ? `${r.days ? `${r.days} day${r.days > 1 ? 's' : ''} later. ` : ''}${r.why}.` : `${r.days} day${r.days > 1 ? 's' : ''} later. Nothing needs you.`);
+    if (r)
+      toast(
+        r.why
+          ? `${r.days ? `${r.days} day${r.days > 1 ? 's' : ''} later. ` : ''}${r.why}.`
+          : `${r.days} day${r.days > 1 ? 's' : ''} later. Nothing needs you.`,
+      );
   };
-  useEffect(() => { document.title = `${g.team}, ${fmtDay(g.day)} ${yearOf(g.day)}`; }, [g.day, g.team]);
+  useEffect(() => {
+    document.title = `${g.team}, ${fmtDay(g.day)} ${yearOf(g.day)}`;
+  }, [g.day, g.team]);
   return (
     <div className="top">
-      <div className="date">{atRally ? fmtSpan(atRally.start, atRally.end) : fmtFull(g.day)}<small>{g.rally ? 'At the rally' : dep ? 'Departure day' : `Fatigue ${Math.round(g.fatigue)}`}</small></div>
+      <div className="date">
+        {atRally ? fmtSpan(atRally.start, atRally.end) : fmtFull(g.day)}
+        <small>{g.rally ? 'At the rally' : dep ? 'Departure day' : `Fatigue ${Math.round(g.fatigue)}`}</small>
+      </div>
       <dl>
-        <div><dt>Cash</dt><dd className={g.cash < 0 ? 'neg' : ''}>{money(g.cash)}</dd></div>
-        <div className="lo"><dt>Left each month</dt><dd className={disposable(g) < 0 ? 'neg' : ''}>{money(disposable(g))}</dd></div>
-        {boss(g) ? <div><dt>A day off costs</dt><dd>{money(dayRate(g))}</dd></div> : <div><dt>PTO{held ? ', after booked' : ''}</dt><dd>{num(g.pto, 1)}{held ? ` → ${num(g.pto - held, 1)}` : ''}</dd></div>}
-        <div className="lo next"><dt>Next event</dt><dd>{g.rally ? eventOf(g, g.entries.find((e) => e.id === g.rally!.entry)!).name : next ? `${eventOf(g, next).name}, ${next.depart > g.day ? `${next.depart - g.day}d` : 'now'}` : 'None planned'}</dd></div>
-        <div><dt>Car</dt><dd className={ready === null ? '' : { ok: 'pos', warn: 'amb', bad: 'neg' }[tone(ready)]}>{ready === null ? 'None' : ready === 0 ? (car(g)?.project?.length ? 'In build' : 'Not fit') : `${ready}% ready`}</dd></div>
-        <div className="lo"><dt>To do</dt><dd>{todo || 'Clear'}</dd></div>
+        <div>
+          <dt>Cash</dt>
+          <dd className={g.cash < 0 ? 'neg' : ''}>{money(g.cash)}</dd>
+        </div>
+        <div className="lo">
+          <dt>Left each month</dt>
+          <dd className={disposable(g) < 0 ? 'neg' : ''}>{money(disposable(g))}</dd>
+        </div>
+        {boss(g) ? (
+          <div>
+            <dt>A day off costs</dt>
+            <dd>{money(dayRate(g))}</dd>
+          </div>
+        ) : (
+          <div>
+            <dt>PTO{held ? ', after booked' : ''}</dt>
+            <dd>
+              {num(g.pto, 1)}
+              {held ? ` → ${num(g.pto - held, 1)}` : ''}
+            </dd>
+          </div>
+        )}
+        <div className="lo next">
+          <dt>Next event</dt>
+          <dd>
+            {g.rally
+              ? eventOf(
+                  g,
+                  g.entries.find((e) => e.id === g.rally!.entry)!,
+                ).name
+              : next
+                ? `${eventOf(g, next).name}, ${next.depart > g.day ? `${next.depart - g.day}d` : 'now'}`
+                : 'None planned'}
+          </dd>
+        </div>
+        <div>
+          <dt>Car</dt>
+          <dd className={ready === null ? '' : { ok: 'pos', warn: 'amb', bad: 'neg' }[tone(ready)]}>
+            {ready === null ? 'None' : ready === 0 ? (car(g)?.project?.length ? 'In build' : 'Not fit') : `${ready}% ready`}
+          </dd>
+        </div>
+        <div className="lo">
+          <dt>To do</dt>
+          <dd>{todo || 'Clear'}</dd>
+        </div>
       </dl>
       <div className="adv">
-        {dep && !g.rally ? <button type="button" className="go" onClick={() => go('rally')}>Go to rally<span className="lg"> weekend</span></button> : (
+        {dep && !g.rally ? (
+          <button type="button" className="go" onClick={() => go('rally')}>
+            Go to rally<span className="lg"> weekend</span>
+          </button>
+        ) : (
           <>
-            <button type="button" disabled={blocked} onClick={() => adv(1, false)}>1 day</button>
-            <button type="button" disabled={blocked} onClick={() => adv(7, false)}>1 week</button>
-            <button type="button" className="go" disabled={blocked} onClick={() => adv(60, true)} title="Advance until something needs your attention"><span className="lg">Next decision</span><span className="sm">Advance</span></button>
+            <button type="button" disabled={blocked} onClick={() => adv(1, false)}>
+              1 day
+            </button>
+            <button type="button" disabled={blocked} onClick={() => adv(7, false)}>
+              1 week
+            </button>
+            <button
+              type="button"
+              className="go"
+              disabled={blocked}
+              onClick={() => adv(60, true)}
+              title="Advance until something needs your attention"
+            >
+              <span className="lg">Next decision</span>
+              <span className="sm">Advance</span>
+            </button>
           </>
         )}
       </div>
-      {atRally && ui.screen !== 'rally' && <button type="button" className="under" onClick={() => go('rally')}><span>{eventOf(g, atRally).name} is under way</span><b>Back to the rally</b></button>}
+      {atRally && ui.screen !== 'rally' && (
+        <button type="button" className="under" onClick={() => go('rally')}>
+          <span>{eventOf(g, atRally).name} is under way</span>
+          <b>Back to the rally</b>
+        </button>
+      )}
     </div>
   );
 }

@@ -1,10 +1,28 @@
 import raw from './geo/cities.json';
 
-export interface City { id: string; name: string; state: string; country: 'US' | 'CA'; lat: number; lon: number; pop: number; mi: number[]; min: number[] }
+export interface City {
+  id: string;
+  name: string;
+  state: string;
+  country: 'US' | 'CA';
+  lat: number;
+  lon: number;
+  pop: number;
+  mi: number[];
+  min: number[];
+}
 const data = raw as unknown as { dests: string[]; cities: [string, string, 'US' | 'CA', number, number, number, number[], number[]][] };
 
 export const CITIES: City[] = data.cities.map(([name, state, country, lat, lon, pop, mi, min]) => ({
-  id: `${name}|${state}`, name, state, country, lat, lon, pop, mi, min,
+  id: `${name}|${state}`,
+  name,
+  state,
+  country,
+  lat,
+  lon,
+  pop,
+  mi,
+  min,
 }));
 const byId = new Map(CITIES.map((c) => [c.id, c]));
 const destIndex = new Map(data.dests.map((d, i) => [d, i]));

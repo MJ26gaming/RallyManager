@@ -5,44 +5,94 @@ import { addPlan, deadlines, draft, estimate, live, oneOffs, withdraw } from './
 import type { Entry, GameState } from './types';
 
 /** A series, or one region of it, as a group of rallies to look at or plan together. */
-export type GroupId = 'all' | 'sru' | 'sru-west' | 'sru-central' | 'sru-east' | 'sru-nat' | 'tnr' | 'tnr-west' | 'tnr-east' | 'tnr-nat' | 'grr' | 'ranch';
-export interface Group { id: GroupId; name: string; series: RallyEvent['series'] | null; region?: string; national?: boolean; cup?: boolean }
+export type GroupId =
+  'all' | 'sru' | 'sru-west' | 'sru-central' | 'sru-east' | 'sru-nat' | 'tnr' | 'tnr-west' | 'tnr-east' | 'tnr-nat' | 'grr' | 'ranch';
+export interface Group {
+  id: GroupId;
+  name: string;
+  series: RallyEvent['series'] | null;
+  region?: string;
+  national?: boolean;
+  cup?: boolean;
+}
 export const GROUPS: Group[] = [
   { id: 'all', name: 'Every series', series: null },
-  { id: 'sru', name: 'SRU, all regions', series: 'ARA' }, { id: 'sru-west', name: 'SRU West', series: 'ARA', region: 'West' }, { id: 'sru-central', name: 'SRU Central', series: 'ARA', region: 'Central' }, { id: 'sru-east', name: 'SRU East', series: 'ARA', region: 'East' }, { id: 'sru-nat', name: 'SRU National', series: 'ARA', national: true },
-  { id: 'tnr', name: 'TNR, all regions', series: 'CRC' }, { id: 'tnr-west', name: 'TNR West', series: 'CRC', region: 'West' }, { id: 'tnr-east', name: 'TNR East', series: 'CRC', region: 'East' }, { id: 'tnr-nat', name: 'TNR National', series: 'CRC', national: true },
+  { id: 'sru', name: 'SRU, all regions', series: 'ARA' },
+  { id: 'sru-west', name: 'SRU West', series: 'ARA', region: 'West' },
+  { id: 'sru-central', name: 'SRU Central', series: 'ARA', region: 'Central' },
+  { id: 'sru-east', name: 'SRU East', series: 'ARA', region: 'East' },
+  { id: 'sru-nat', name: 'SRU National', series: 'ARA', national: true },
+  { id: 'tnr', name: 'TNR, all regions', series: 'CRC' },
+  { id: 'tnr-west', name: 'TNR West', series: 'CRC', region: 'West' },
+  { id: 'tnr-east', name: 'TNR East', series: 'CRC', region: 'East' },
+  { id: 'tnr-nat', name: 'TNR National', series: 'CRC', national: true },
   { id: 'grr', name: 'Gravel Roots', series: 'NRS' },
   { id: 'ranch', name: 'Hill Country Ranch Cup', series: 'ARA', cup: true },
 ];
 export const GROUP = Object.fromEntries(GROUPS.map((x) => [x.id, x])) as Record<GroupId, Group>;
-export const inGroup = (ev: RallyEvent, id: GroupId) => { const x = GROUP[id]; return (!x.series || ev.series === x.series) && (!x.region || ev.region.includes(x.region)) && (!x.national || !!ev.national) && (!x.cup || !!ev.cup); };
+export const inGroup = (ev: RallyEvent, id: GroupId) => {
+  const x = GROUP[id];
+  return (
+    (!x.series || ev.series === x.series) &&
+    (!x.region || ev.region.includes(x.region)) &&
+    (!x.national || !!ev.national) &&
+    (!x.cup || !!ev.cup)
+  );
+};
 export const levelFor = (id: GroupId): Entry['level'] => (GROUP[id].national ? 'national' : 'regional');
 
 const planOf = (g: GameState, event: string, season: number) => g.entries.find((e) => e.event === event && e.season === season && live(e));
 /** Rallies in a group that could still be planned, in date order. */
 export function openTo(g: GameState, id: GroupId, season: number) {
-  return eventsIn(g, season).filter((ev) => inGroup(ev, id) && !calledOff(g, ev.id, season) && !planOf(g, ev.id, season) && !g.reports.some((r) => r.event === ev.id && r.season === season))
-    .map((ev) => ({ ev, e: draft(g, ev.id, season, levelFor(id)) })).filter(({ ev, e }) => e.depart > g.day && g.day <= deadlines(ev, e.start).close).sort((a, b) => a.e.start - b.e.start);
+  return eventsIn(g, season)
+    .filter(
+      (ev) =>
+        inGroup(ev, id) &&
+        !calledOff(g, ev.id, season) &&
+        !planOf(g, ev.id, season) &&
+        !g.reports.some((r) => r.event === ev.id && r.season === season),
+    )
+    .map((ev) => ({ ev, e: draft(g, ev.id, season, levelFor(id)) }))
+    .filter(({ ev, e }) => e.depart > g.day && g.day <= deadlines(ev, e.start).close)
+    .sort((a, b) => a.e.start - b.e.start);
 }
 /** Plans in a group that have not been paid for. */
-export const plansIn = (g: GameState, id: GroupId, season: number) => { const ids = new Set(eventsIn(g, season).filter((ev) => inGroup(ev, id)).map((ev) => ev.id)); return g.entries.filter((e) => e.season === season && e.status === 'planned' && ids.has(e.event)); };
+export const plansIn = (g: GameState, id: GroupId, season: number) => {
+  const ids = new Set(
+    eventsIn(g, season)
+      .filter((ev) => inGroup(ev, id))
+      .map((ev) => ev.id),
+  );
+  return g.entries.filter((e) => e.season === season && e.status === 'planned' && ids.has(e.event));
+};
 const meets = (a: Entry, b: Entry) => a.depart <= b.back && a.back >= b.depart;
 /** Names of trips that share days with this one. */
-export const clashes = (g: GameState, e: Entry, others: Entry[]) => [...g.entries.filter(live), ...others].filter((x) => x !== e && x.event !== e.event && meets(x, e)).map((x) => x.event);
+export const clashes = (g: GameState, e: Entry, others: Entry[]) =>
+  [...g.entries.filter(live), ...others].filter((x) => x !== e && x.event !== e.event && meets(x, e)).map((x) => x.event);
 /** What a list of trips would cost. Gear is bought once, and a license once for each series. */
 export function slateCost(g: GameState, list: { ev: RallyEvent; e: Entry }[]) {
-  let total = 0, pto = 0; const once = new Map<string, number>();
-  for (const { e } of list) { const x = estimate(g, e), own = oneOffs(g, e); total += x.total - own.reduce((s, o) => s + o.amt, 0); pto += x.ptoDays; for (const o of own) once.set(o.key, o.amt); }
+  let total = 0,
+    pto = 0;
+  const once = new Map<string, number>();
+  for (const { e } of list) {
+    const x = estimate(g, e),
+      own = oneOffs(g, e);
+    total += x.total - own.reduce((s, o) => s + o.amt, 0);
+    pto += x.ptoDays;
+    for (const o of own) once.set(o.key, o.amt);
+  }
   return { total: total + [...once.values()].reduce((a, b) => a + b, 0), pto };
 }
 /** Put several rallies in the plan at once. Costs nothing until each is entered. */
 export function planAll(g: GameState, events: string[], id: GroupId, season: number): number {
-  const can = openTo(g, id, season).filter(({ ev }) => events.includes(ev.id)); if (!can.length) refuse('There is nothing left to plan there.');
+  const can = openTo(g, id, season).filter(({ ev }) => events.includes(ev.id));
+  if (!can.length) refuse('There is nothing left to plan there.');
   for (const { ev } of can) addPlan(g, ev.id, season, levelFor(id), true);
   return can.length;
 }
 export function dropPlans(g: GameState, id: GroupId, season: number): number {
-  const mine = plansIn(g, id, season); if (!mine.length) refuse('Nothing there is only planned.');
+  const mine = plansIn(g, id, season);
+  if (!mine.length) refuse('Nothing there is only planned.');
   for (const e of mine) withdraw(g, e);
   return mine.length;
 }
@@ -50,11 +100,15 @@ export function dropPlans(g: GameState, id: GroupId, season: number): number {
 /* ---------- Trying out a season ---------- */
 /** The same career with some trips left out and some others added, for looking at only. */
 export function imagine(g: GameState, skip: string[], extra: { event: string; season: number }[]): GameState {
-  const more = extra.filter((x) => !planOf(g, x.event, x.season)).map((x) => ({ ...draft(g, x.event, x.season), id: `try:${x.event}:${x.season}` })).filter((e) => e.depart > g.day);
+  const more = extra
+    .filter((x) => !planOf(g, x.event, x.season))
+    .map((x) => ({ ...draft(g, x.event, x.season), id: `try:${x.event}:${x.season}` }))
+    .filter((e) => e.depart > g.day);
   return { ...g, entries: [...g.entries.filter((e) => !skip.includes(e.id)), ...more].sort((a, b) => a.start - b.start) };
 }
 /** Make it real. Trips you have already paid to enter are left alone. */
 export function commit(g: GameState, skip: string[], extra: { event: string; season: number }[]) {
   for (const e of g.entries.filter((x) => skip.includes(x.id) && x.status === 'planned')) withdraw(g, e);
-  for (const x of extra) if (!planOf(g, x.event, x.season) && draft(g, x.event, x.season).depart > g.day) addPlan(g, x.event, x.season, 'regional', true);
+  for (const x of extra)
+    if (!planOf(g, x.event, x.season) && draft(g, x.event, x.season).depart > g.day) addPlan(g, x.event, x.season, 'regional', true);
 }
