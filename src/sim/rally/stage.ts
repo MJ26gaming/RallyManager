@@ -15,6 +15,7 @@ import { model, wearRate } from '../vehicles';
 import { bend, cornerWear } from '../wheels';
 import { AGGRO, clock, entryOf, rcar, say } from './base';
 import { startLoop, takenTires } from './fitting';
+import { onPaper } from './fight';
 import { incidentRisk, mechRisk, paceFactors, ruts, SETTING, setWear, skyOf, strange, surfKey } from './pace';
 import { stall, turn } from './snag';
 import { autoAssign, byNeed, doService, openService } from './service';
@@ -74,6 +75,7 @@ export function runStage(g: GameState, aggro: Aggro) {
     w = skyOf(r, st);
   if (r.phase !== 'stage' || r.snag) return;
   r.aggro = aggro;
+  if (!r.results.length) r.paper ??= onPaper(g).pos;
   if (chance(g, 0.02)) {
     if (scratchTime(g, st, aggro)) {
       advance(g);
@@ -94,6 +96,7 @@ export function runStage(g: GameState, aggro: Aggro) {
     (1 + (pct + wobble) / 100) *
     (w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1) *
     (st.night ? (c.lights ? 1.01 : 1.035) : 1);
+  const clean = time;
   let crash = 0;
   for (const t of [jumpStart(g, st.n), st.chicane && chicane(g, st.chicane, st.n)]) if (t) lines.push(t);
   // Wear on the car and tires.
@@ -313,7 +316,7 @@ export function runStage(g: GameState, aggro: Aggro) {
               ],
       ),
     );
-  settleStage(g, time, lines, aggro);
+  settleStage(g, time, lines, aggro, time - clean);
   gain(g, sk === 'snow' ? 'snow' : sk === 'tarmac' ? 'tarmac' : 'gravel', st.miles * 0.034);
   gain(g, 'control', st.miles * 0.023);
   gain(g, 'notes', st.miles * 0.024);
@@ -368,6 +371,7 @@ function scratchTime(g: GameState, st: Stage, aggro: Aggro): boolean {
     pos: 1 + pool.filter((t) => t < given).length,
     gap: given - Math.min(given, ...pool),
     aggro,
+    place: placeNow(g),
     note: 'given',
     lines: [
       `${pick(g, STOPPED)} You drove through at road speed, and everyone who was waiting got the same time as the slowest car to finish.`,
@@ -375,7 +379,7 @@ function scratchTime(g: GameState, st: Stage, aggro: Aggro): boolean {
   });
   return true;
 }
-export function settleStage(g: GameState, time: number | null, lines: string[], aggro: Aggro) {
+export function settleStage(g: GameState, time: number | null, lines: string[], aggro: Aggro, lost = 0) {
   const r = g.rally!,
     st = r.stages[r.next],
     w = skyOf(r, st),
@@ -404,8 +408,18 @@ export function settleStage(g: GameState, time: number | null, lines: string[], 
     pos = time === null ? 0 : 1 + pool.filter((t) => t < time).length;
   const fight = time === null ? null : duel(g, was, time);
   if (fight) lines.push(fight);
-  r.results.push({ n: st.n, time, pos, gap: time === null ? 0 : time - best, lines, aggro });
+  r.results.push({
+    n: st.n,
+    time,
+    pos,
+    gap: time === null ? 0 : time - best,
+    lines,
+    aggro,
+    ...(lost >= 5 ? { lost } : {}),
+    ...(time === null ? {} : { place: placeNow(g) }),
+  });
 }
+const placeNow = (g: GameState) => classNow(g).ahead.length + 1;
 /** The class as it stands, without you in it. */
 const classNow = (g: GameState) => {
   const r = g.rally!,

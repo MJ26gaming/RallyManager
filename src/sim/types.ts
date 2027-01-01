@@ -1,3 +1,4 @@
+import type { Fight } from './rally/fight';
 import type { Later, LinkedFx } from './linked';
 import type { Closing } from './review';
 import type { Gone } from './story';
@@ -427,6 +428,8 @@ export interface EventReport {
   hired?: CareId;
   standings: { name: string; car: string; time: number | null; you: boolean }[];
   points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
+  /** How the weekend went against the others. Missing from reports written before v0.34. */
+  fight?: Fight;
 }
 
 /* ---------- Rally weekend ---------- */
@@ -453,6 +456,9 @@ export interface StageResult {
   lines: string[];
   aggro: Aggro;
   note?: 'missed' | 'cancelled' | 'given';
+  /** Place in class after this stage, and seconds lost on it to spins, ditches and wheel changes. */
+  place?: number;
+  lost?: number;
 }
 export interface Racer {
   id: string;
@@ -508,6 +514,8 @@ export interface Rally {
   limp: Partial<Record<CompKey, number>>;
   total: number;
   penalties: number;
+  /** Where the car and driver belonged in class before the first stage. */
+  paper?: number;
   snag: Snag | null;
   svc: {
     idx: number;

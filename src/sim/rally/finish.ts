@@ -21,6 +21,7 @@ import { pulls } from '../travel';
 import type { EventReport, GameState, Skill } from '../types';
 import { carName, model } from '../vehicles';
 import { entryOf, rcar } from './base';
+import { fightOf } from './fight';
 import { standings } from './stage';
 
 /* The end, and the report. */
@@ -168,6 +169,7 @@ export function buildReport(g: GameState): EventReport {
       ...lessons,
     ],
     pto: 0,
+    fight: fightOf(g),
     standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
   };
   c.history.push({

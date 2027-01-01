@@ -40,6 +40,7 @@ import { Who } from '../RivalCard';
 import { KNACK } from '../../sim/knack';
 import { clockAt, nightAfter, serviceName, spell } from '../../sim/night';
 import { Board } from '../Board';
+import { FightCard, Places, Tale, worth } from '../Fight';
 import { Tip } from '../Intro';
 import { chicaneOdds } from '../../sim/protest';
 
@@ -813,6 +814,7 @@ function LoopSetup({ g }: { g: GameState }) {
           {R.SETTING[r.setup ?? 'std'].note}. {setWords(g)}
         </small>
         <h3>Plan for this loop</h3>
+        <FightCard g={g} />
         <AggroPick g={g} />
         <Go g={g} off={r.mounted.length !== 4} />
       </Panel>
@@ -869,14 +871,15 @@ function AggroPick({ g }: { g: GameState }) {
             <b>{R.AGGRO[a].name}</b>
             <small>{R.AGGRO[a].note}</small>
             <small>
-              {pct(a)}% off road, {mech(a)}% mechanical
+              <b>{worth(g, a, left)}</b>, {pct(a)}% off<span className="hm"> road</span>, {mech(a)}% <span className="hm">mechanical</span>
+              <span className="ph">breaks</span>
             </small>
           </button>
         ))}
       </div>
       <small>
-        Chances cover the rest of this loop. Most trips off the road cost seconds. Roughly one in eight ends the rally, and more when you
-        attack.
+        Times and chances cover the rest of this loop, against driving normally. Most trips off the road cost seconds. Roughly one in eight
+        ends the rally, and more when you attack.
       </small>
     </>
   );
@@ -954,6 +957,7 @@ function StageControl({ g }: { g: GameState }) {
           </span>
         }
       >
+        <FightCard g={g} />
         <AggroPick g={g} />
         {R.ruts(st) > 0 && (
           <small>
@@ -1472,7 +1476,6 @@ function Finish({ g }: { g: GameState }) {
   return (
     <>
       <StageCard g={g} />
-      <Board g={g} />
       <Panel
         title={
           r.out
@@ -1492,6 +1495,13 @@ function Finish({ g }: { g: GameState }) {
             ? `${r.out.why}. ${r.out.result === 'crashed' ? 'You are both all right. Winch the car onto the trailer and think about it on the drive.' : 'Strap it down. There will be others.'}`
             : `${R.clock(r.total + r.penalties)} on stage. The car rolls onto the trailer under its own power, which is the whole point.`}
         </p>
+        <Tale lines={R.tale(g)} />
+        {r.paper !== undefined && (
+          <Places f={{ paper: r.paper, rows: r.results.map((x) => [x.time, x.pos, x.place ?? 0]), tale: [] }} of={rows.length} />
+        )}
+      </Panel>
+      <Board g={g} />
+      <Panel title="The way home">
         <p>
           {num(chk.miles)} miles home, {chk.hours.toFixed(0)} hours{chk.backTight ? <b className="neg">, through the night</b> : ''}. Back{' '}
           {fmtDay(e.back)}.
@@ -1590,13 +1600,13 @@ export function ReportView({ r }: { r: EventReport }) {
           : `${resultText(r)}. ${r.why}.`}{' '}
         {r.codriver} read the notes. {r.crew.length ? `${r.crew.join(', ')} ran service.` : 'You serviced the car yourselves.'}
       </p>
-      <div className="stats">
+      {r.fight && <Tale lines={r.fight.tale} />}
+      {r.fight && <Places f={r.fight} of={r.of} />}
+      <div className="stats four">
         <Stat label="Class" value={r.pos ? `P${r.pos}` : 'DNF'} note={`${r.of} starters`} />
         <Stat label="Overall" value={r.overall ? `P${r.overall}` : 'DNF'} note={`${r.overallOf} starters`} />
         <Stat label="Stage miles" value={num(r.miles, 1)} note={`of ${num(r.milesTotal, 1)}`} />
         <Stat label="Stage time" value={R.clock(r.time)} note={r.penalties ? `${r.penalties} s penalties` : 'No penalties'} />
-        <Stat label="Cost" value={money(r.total)} note={r.miles ? `${money(r.total / r.miles)} per stage mile` : undefined} />
-        <Stat label="PTO used" value={days(r.pto)} />
       </div>
       {r.points && r.points.some((p) => p.pts > 0) && (
         <p>
@@ -1605,6 +1615,36 @@ export function ReportView({ r }: { r: EventReport }) {
         </p>
       )}
       {r.award && <p className="note board">{r.award}</p>}
+      <details>
+        <summary>Stage by stage</summary>
+        <ul className="list">
+          {r.log.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ul>
+      </details>
+      <details>
+        <summary>Class results</summary>
+        <table>
+          <tbody>
+            {r.standings.map((x, i) => (
+              <tr key={i} className={x.you ? 'you' : ''}>
+                <td>{x.time === null ? '' : i + 1}</td>
+                <td>{x.name}</td>
+                <td>{x.car}</td>
+                <td className="r">{x.time === null ? 'DNF' : R.clock(x.time)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      <h3 className="bill">
+        What it cost: {money(r.total)}
+        <small>
+          {' '}
+          and {days(r.pto)} of PTO{r.miles ? `. ${money(r.total / r.miles)} a stage mile` : ''}
+        </small>
+      </h3>
       <div className="cols c111">
         <div>
           <h3>Spending</h3>
@@ -1703,29 +1743,6 @@ export function ReportView({ r }: { r: EventReport }) {
           </table>
         </details>
       )}
-      <details>
-        <summary>Stage by stage</summary>
-        <ul className="list">
-          {r.log.map((l, i) => (
-            <li key={i}>{l}</li>
-          ))}
-        </ul>
-      </details>
-      <details>
-        <summary>Class results</summary>
-        <table>
-          <tbody>
-            {r.standings.map((x, i) => (
-              <tr key={i} className={x.you ? 'you' : ''}>
-                <td>{x.time === null ? '' : i + 1}</td>
-                <td>{x.name}</td>
-                <td>{x.car}</td>
-                <td className="r">{x.time === null ? 'DNF' : R.clock(x.time)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
     </div>
   );
 }

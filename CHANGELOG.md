@@ -1,5 +1,9 @@
 # What changed
 
+## v0.34
+
+The rally first, then the bill. Before every stage you see who is ahead and behind, what it takes to catch them, and how many seconds each way of driving is worth next to its risk. Afterwards the report tells you how the rally went: where you belonged on paper, which stage decided it, who beat you by six seconds and what the spin cost. The spending comes after that.
+
 ## v0.33
 
 Ready for other people. Open the game with `?playtest` at the end of the address and it times the steps to a first rally, counts the times it says no, and adds a Stuck? button. The notes stay in that browser until the tester copies them to you. How to run one is in `docs/PLAYTEST.md`.

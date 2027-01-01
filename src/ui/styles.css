@@ -2005,3 +2005,85 @@ body.testing {
 .title .left .note {
   color: var(--ink);
 }
+.fight {
+  border-left: 4px solid var(--blue);
+  padding: 2px 0 2px 12px;
+}
+.fight p {
+  margin: 0;
+}
+.fight ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.fight li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+}
+.fight .quiet {
+  margin-left: 0 !important;
+  padding: 0;
+  min-height: 0;
+  display: inline;
+}
+.tale {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  max-width: 68ch;
+  font-size: 16px;
+}
+.places {
+  margin: 0;
+}
+.places figcaption {
+  font-weight: 600;
+}
+.places figcaption small {
+  font-weight: 400;
+  margin-left: 6px;
+}
+.places svg {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+}
+.places text {
+  font: 400 12px var(--body);
+  fill: var(--soft);
+}
+.places .end {
+  font-weight: 600;
+  fill: var(--ink);
+  font-size: 14px;
+}
+.places .grid {
+  stroke: var(--line);
+}
+.places .paper {
+  stroke: var(--soft);
+  stroke-dasharray: 5 5;
+}
+.places .mine {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.places .dot {
+  fill: var(--blue);
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+.bill {
+  border-top: 1px solid var(--line2);
+  padding-top: 14px;
+  margin: 4px 0 0;
+}

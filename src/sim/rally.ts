@@ -44,3 +44,4 @@ export {
 } from './rally/service';
 export { MAX_LATE, legOf, MEND, rejoinOffer, rejoin } from './rally/rejoin';
 export { buildReport, closeRally } from './rally/finish';
+export { history, onPaper, saves, stakes, tale, type Fight, type Foe } from './rally/fight';

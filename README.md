@@ -2,7 +2,9 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.33**: ready for other people. Open the game with `?playtest` at the end of the address and it times the steps to a first rally, counts the times it says no, and adds a Stuck? button. The notes stay in that browser until the tester copies them to you. How to run one is in `docs/PLAYTEST.md`. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.34**: the rally first, then the bill. Before every stage you see who is ahead and behind, what it takes to catch them, and how many seconds each way of driving is worth next to its risk. Afterwards the report tells you how the rally went: where you belonged on paper, which stage decided it, who beat you by six seconds and what the spin cost. The spending comes after that. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+
+To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 
 ## Run it
 
