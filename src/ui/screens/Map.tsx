@@ -705,16 +705,22 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
         {outline
           .filter((o) => !['DE', 'RI', 'CT', 'NJ', 'MD', 'DC', 'PE', 'MA', 'NH', 'VT'].includes(o.code))
           .map((o) => (
-            <text key={`t${o.c}${o.code}`} x={o.x} y={o.y} fontSize={10 * k} textAnchor="middle" fill="#78857c">
+            <text key={`t${o.c}${o.code}`} x={o.x} y={o.y} fontSize={10 * k} textAnchor="middle" fill="var(--mapname)">
               {o.code}
             </text>
           ))}
-        {p && <line x1={hx} y1={hy} x2={p[0]} y2={p[1]} stroke="#17211c" strokeWidth={1.8 * k} strokeDasharray={`${5 * k} ${4 * k}`} />}
+        {p && <line x1={hx} y1={hy} x2={p[0]} y2={p[1]} stroke="var(--ink)" strokeWidth={1.8 * k} strokeDasharray={`${5 * k} ${4 * k}`} />}
         {order.map(({ ev, mine, closed, rep, e, x }) => {
           const [cx, cy] = at.get(ev.id)!,
             on = ev.id === sel,
             r = (on ? 10 : 7.5) * k;
-          const fill = rep ? '#256b41' : mine?.status === 'entered' || mine?.status === 'active' ? '#f2c200' : closed ? '#a9b5ab' : '#fff';
+          const fill = rep
+            ? '#256b41'
+            : mine?.status === 'entered' || mine?.status === 'active'
+              ? '#f2c200'
+              : closed
+                ? 'var(--shut)'
+                : '#fff';
           return (
             <g
               key={ev.id}
@@ -735,7 +741,7 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
             >
               <title>{`${ev.name}, ${fmtSpan(e.start, e.end)}, about ${money(x.total)}`}</title>
               <circle cx={cx} cy={cy} r={13 * k} fill="transparent" />
-              <circle cx={cx} cy={cy} r={r} fill={fill} stroke={on ? '#b02a18' : '#17211c'} strokeWidth={(on ? 3.5 : 2) * k} />
+              <circle cx={cx} cy={cy} r={r} fill={fill} stroke={on ? '#b02a18' : 'var(--ink)'} strokeWidth={(on ? 3.5 : 2) * k} />
               {mine?.status === 'planned' && <circle cx={cx} cy={cy} r={3.2 * k} fill="#17211c" />}
               {(on || k < 0.55) && (
                 <text
@@ -759,7 +765,8 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
             fontSize={13 * k}
             textAnchor="middle"
             fontWeight={600}
-            style={{ paintOrder: 'stroke', stroke: '#f4f5ef', strokeWidth: 4 * k }}
+            fill="var(--ink)"
+            style={{ paintOrder: 'stroke', stroke: 'var(--land)', strokeWidth: 4 * k }}
           >
             Home
           </text>
@@ -796,7 +803,7 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
           Done
         </span>
         <span>
-          <i style={{ background: '#a9b5ab' }} />
+          <i style={{ background: 'var(--shut)' }} />
           Closed
         </span>
       </div>

@@ -1296,7 +1296,7 @@ function Service({ g }: { g: GameState }) {
                     top: 0,
                     bottom: 0,
                     width: 2,
-                    background: 'var(--red)',
+                    background: 'var(--red-fill)',
                   }}
                 />
               </div>

@@ -18,7 +18,7 @@ import type { GameState } from '../sim/types';
 import { setTips, teaching } from '../sim/intro';
 import { difficultyOf } from '../sim/newgame';
 import { RivalView } from './RivalCard';
-import { Modal, money, num, tone, days } from './bits';
+import { Look, Modal, money, num, tone, days } from './bits';
 import { Title } from './screens/Title';
 import { outstanding } from '../sim/todo';
 import { Dashboard } from './screens/Dashboard';
@@ -260,6 +260,10 @@ function Play() {
               <ShowAll />
             </div>
           )}
+          <div className="row sb">
+            <span>Colors</span>
+            <Look />
+          </div>
           <details>
             <summary>Change your name or the team's</summary>
             <Names />

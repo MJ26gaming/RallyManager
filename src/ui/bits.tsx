@@ -1,3 +1,4 @@
+import { setTheme, useTheme } from './theme';
 import { StuckButton, useSpot } from './Playtest';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
@@ -142,6 +143,21 @@ export function Seg<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+/** Light or dark. It belongs to the browser, not the career. */
+export function Look() {
+  return (
+    <Seg
+      label="Colors"
+      value={useTheme()}
+      options={[
+        { id: 'auto', label: 'Match device' },
+        { id: 'light', label: 'Light' },
+        { id: 'dark', label: 'Dark' },
+      ]}
+      onChange={setTheme}
+    />
   );
 }
 /** `spot` is what a playtest calls this window. Null leaves it out. */

@@ -338,7 +338,7 @@ export function Finances() {
                             display: 'block',
                             height: 12,
                             width: `${Math.max(1, (v / top) * 100)}%`,
-                            background: 'var(--pine2)',
+                            background: 'var(--plain)',
                             borderRadius: '0 3px 3px 0',
                           }}
                         />
@@ -566,8 +566,8 @@ function Chart({ f }: { f: Forecast }) {
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#17211c' : '#d7ddd7'} strokeWidth={1} />
-            <text x={L - 8} y={y(t) + 4} fontSize="13" textAnchor="end" fill="#536058">
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--ink)' : 'var(--grid)'} strokeWidth={1} />
+            <text x={L - 8} y={y(t) + 4} fontSize="13" textAnchor="end" fill="var(--soft)">
               {money(t)}
             </text>
           </g>
@@ -575,16 +575,16 @@ function Chart({ f }: { f: Forecast }) {
         {months
           .filter((_, i) => i % every === 0)
           .map((q) => (
-            <text key={q} x={x(q)} y={H - 6} fontSize="13" fill="#536058">
+            <text key={q} x={x(q)} y={H - 6} fontSize="13" fill="var(--soft)">
               {MONTHS[ymd(q).m].slice(0, 3)}
             </text>
           ))}
-        <path d={d} fill="none" stroke="#1f5f8b" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d={d} fill="none" stroke="var(--blue)" strokeWidth="2.5" strokeLinejoin="round" />
         {f.flows
           .filter((q) => q.kind === 'event')
           .map((q, i) => {
             const p = [...f.points].reverse().find((v) => v.day <= q.day)!;
-            return <circle key={i} cx={x(q.day)} cy={y(p.cash)} r={4.5} fill="#1f5f8b" stroke="#f9faf7" strokeWidth={2} />;
+            return <circle key={i} cx={x(q.day)} cy={y(p.cash)} r={4.5} fill="var(--blue)" stroke="var(--sheet)" strokeWidth={2} />;
           })}
         <text
           x={phone ? W - R : W - R + 8}
@@ -592,14 +592,14 @@ function Chart({ f }: { f: Forecast }) {
           textAnchor={phone ? 'end' : 'start'}
           fontSize="15"
           fontWeight="600"
-          fill="#17211c"
+          fill="var(--ink)"
         >
           {money(end.cash)}
         </text>
         {hover !== null && at && (
           <g pointerEvents="none">
-            <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#536058" />
-            <circle cx={x(hover)} cy={y(at.cash)} r={5} fill="#1f5f8b" stroke="#fff" strokeWidth={2} />
+            <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="var(--soft)" />
+            <circle cx={x(hover)} cy={y(at.cash)} r={5} fill="var(--blue)" stroke="var(--sheet)" strokeWidth={2} />
           </g>
         )}
       </svg>
@@ -611,7 +611,7 @@ function Chart({ f }: { f: Forecast }) {
             top: 6,
             ...(x(hover) > W / 2 ? { right: `${100 - (x(hover) / W) * 100 + 2}%` } : { left: `${(x(hover) / W) * 100 + 2}%` }),
             pointerEvents: 'none',
-            background: '#fff',
+            background: 'var(--paper)',
           }}
         >
           <b>{money(at.cash)}</b> <small>{fmtFull(hover)}</small>

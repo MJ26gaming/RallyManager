@@ -5,10 +5,10 @@ import type { EventReport, GameState } from '../sim/types';
 import { money, usePhone } from './bits';
 import { set } from './store';
 
-const BLUE = '#1f5f8b',
-  SOFT = '#536058',
-  GRID = '#d7ddd7',
-  INK = '#17211c';
+const BLUE = 'var(--blue)',
+  SOFT = 'var(--soft)',
+  GRID = 'var(--grid)',
+  INK = 'var(--ink)';
 /** Round axis steps that cover the range, always including zero. */
 function scale(lo: number, hi: number) {
   const a = Math.min(0, lo),
@@ -82,12 +82,12 @@ export function SavingsSoFar({ g }: { g: GameState }) {
           ))}
           <path d={line} fill="none" stroke={BLUE} strokeWidth="2" strokeLinejoin="round" />
           {g.reports.map((r) => (
-            <circle key={r.id} cx={x(r.start)} cy={y(on(r.start).cash)} r={4.5} fill={BLUE} stroke="#f9faf7" strokeWidth={2} />
+            <circle key={r.id} cx={x(r.start)} cy={y(on(r.start).cash)} r={4.5} fill={BLUE} stroke="var(--sheet)" strokeWidth={2} />
           ))}
           {hover !== null && (
             <g pointerEvents="none">
               <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke={SOFT} />
-              <circle cx={x(hover)} cy={y(on(hover).cash)} r={5} fill={BLUE} stroke="#fff" strokeWidth={2} />
+              <circle cx={x(hover)} cy={y(on(hover).cash)} r={5} fill={BLUE} stroke="var(--sheet)" strokeWidth={2} />
             </g>
           )}
         </svg>
@@ -214,7 +214,7 @@ export function RallyHistory({ g }: { g: GameState }) {
                     </text>
                   </>
                 ) : (
-                  <path d={`M${x(i) - 5} ${base1 - 15}l10 10m0 -10l-10 10`} stroke="#b02a18" strokeWidth="2.5" />
+                  <path d={`M${x(i) - 5} ${base1 - 15}l10 10m0 -10l-10 10`} stroke="var(--red)" strokeWidth="2.5" />
                 )}
                 <path d={col(i, Math.max(2, (q.total / c.max) * H2), base2)} fill={BLUE} />
                 {first && (

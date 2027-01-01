@@ -84,7 +84,7 @@ export function SeasonReview({ year, onClose }: { year: number; onClose: () => v
                           display: 'block',
                           height: 6,
                           width: `${Math.max(2, (v / top) * 100)}%`,
-                          background: 'var(--pine2)',
+                          background: 'var(--plain)',
                           borderRadius: '0 3px 3px 0',
                         }}
                       />

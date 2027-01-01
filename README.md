@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.39**: speed factors that follow you around. Everybody has an official one, from their best three national results in three seasons, or an alternative one if they have never done a national event. It is on their card when you press their name, with the results behind it, and yours is under Career. It sets the start order, so there is a start list now, and you are probably at the bottom of it. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.40**: dark mode. It follows your device, or you can pick light or dark on the title screen or under Save and menu. The choice stays with the browser, not the career. The cars have not been touched, they just have a paler garage wall behind them so you can still see what is wrong with them. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

@@ -16,7 +16,93 @@
   --blue: #1f5f8b;
   --head: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --body: 'Barlow', 'Segoe UI', sans-serif;
+  --paper: #fff;
+  --on-board: #17211c;
+  --hi: #fbefbd;
+  --bad: #f8e8e4;
+  --track: #d5dcd5;
+  --weekend: #f3f5f1;
+  --dim: #7d877f;
+  --past: #8d9a91;
+  --night: #e5e8f0;
+  --water: #c5d5da;
+  --land: #f4f5ef;
+  --land2: #e9ece3;
+  --coast: #a8b4aa;
+  --key: rgba(249, 250, 247, 0.92);
+  --hatch: rgba(23, 33, 28, 0.42);
+  --trip: #dce9f1;
+  --trip-ink: #123f5e;
+  --pto: #f8e0db;
+  --pto-ink: #7c1c0e;
+  --train: #dcebdd;
+  --train-ink: #174d2c;
+  --go-off: #e6dcb0;
+  --go-off-line: #cfc28a;
+  --go-off-ink: #6b6544;
+  --red-fill: #b02a18;
+  --green-fill: #256b41;
+  --pick: #1c2b24;
+  --on-pick: #fff;
+  --pick-soft: #c4d3c9;
+  --edge: #1c2b24;
+  --plain: #2a3e34;
+  --toast: #17211c;
+  --grid: #d7ddd7;
+  --shut: #a9b5ab;
+  --mapname: #78857c;
   color-scheme: light;
+}
+/* Set on <html> before the page draws. See index.html and theme.ts. */
+:root[data-theme='dark'] {
+  --field: #101512;
+  --sheet: #19201c;
+  --sheet2: #222b26;
+  --ink: #e7ece8;
+  --soft: #a3b0a7;
+  --line: #2e3933;
+  --line2: #54645a;
+  --pine: #0a0e0c;
+  --pine2: #24332b;
+  --red: #f28b78;
+  --green: #74c78f;
+  --amber: #e3a84a;
+  --blue: #7fb9e0;
+  --paper: #1f2823;
+  --hi: #403818;
+  --bad: #3b211c;
+  --track: #38443d;
+  --weekend: #161c19;
+  --dim: #8a978e;
+  --past: #4a574f;
+  --night: #222838;
+  --water: #16242b;
+  --land: #2a332e;
+  --land2: #232b27;
+  --coast: #56655b;
+  --key: rgba(25, 32, 28, 0.92);
+  --hatch: rgba(10, 14, 12, 0.6);
+  --trip: #1f3a4b;
+  --trip-ink: #c5e0f0;
+  --pto: #4a231c;
+  --pto-ink: #f8cfc6;
+  --train: #1f3d2a;
+  --train-ink: #c4e6ce;
+  --go-off: #3b3617;
+  --go-off-line: #5c5426;
+  --go-off-ink: #b3a976;
+  --red-fill: #b93a27;
+  --green-fill: #2f7d4e;
+  --pick: #d3ddd6;
+  --on-pick: #17211c;
+  --pick-soft: #44534a;
+  --edge: #a9bbaf;
+  --plain: #8ba496;
+  --toast: #34423a;
+  --grid: #2e3933;
+  --shut: #6a776e;
+  --mapname: #93a198;
+  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
@@ -102,10 +188,10 @@ button {
 }
 button:hover:not(:disabled) {
   border-color: var(--ink);
-  background: #fff;
+  background: var(--paper);
 }
 button:disabled {
-  color: #7d877f;
+  color: var(--dim);
   background: var(--sheet2);
   border-color: var(--line);
   cursor: not-allowed;
@@ -114,15 +200,15 @@ button.go {
   background: var(--board);
   border-color: #b89300;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--on-board);
 }
 button.go:hover:not(:disabled) {
   background: #ffd21f;
 }
 button.go:disabled {
-  background: #e6dcb0;
-  border-color: #cfc28a;
-  color: #6b6544;
+  background: var(--go-off);
+  border-color: var(--go-off-line);
+  color: var(--go-off-ink);
 }
 button.quiet {
   background: none;
@@ -145,7 +231,7 @@ button.small {
 }
 input,
 select {
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line2);
   border-radius: 4px;
   padding: 6px 8px;
@@ -157,14 +243,14 @@ input[type='radio'] {
   width: 18px;
   height: 18px;
   min-height: 0;
-  accent-color: var(--pine);
+  accent-color: var(--edge);
   flex: none;
 }
 input[type='range'] {
   padding: 0;
   border: 0;
   background: none;
-  accent-color: var(--pine);
+  accent-color: var(--edge);
 }
 label.f {
   display: grid;
@@ -216,7 +302,7 @@ tfoot td {
   font-weight: 600;
 }
 tr.you td {
-  background: #fbefbd;
+  background: var(--hi);
   font-weight: 600;
 }
 th button.quiet {
@@ -279,11 +365,11 @@ th button.quiet[aria-pressed='true'] {
 }
 .rail nav button[aria-current] {
   background: var(--board);
-  color: var(--ink);
+  color: var(--on-board);
   font-weight: 600;
 }
 .rail .count {
-  background: var(--red);
+  background: var(--red-fill);
   color: #fff;
   border-radius: 9px;
   padding: 0 6px;
@@ -460,9 +546,9 @@ main {
   border-radius: 0 4px 4px 0;
 }
 .seg button[aria-pressed='true'] {
-  background: var(--pine);
-  color: #fff;
-  border-color: var(--pine);
+  background: var(--pick);
+  color: var(--on-pick);
+  border-color: var(--pick);
   position: relative;
 }
 .bar {
@@ -471,7 +557,7 @@ main {
   width: 100%;
   min-width: 56px;
   height: 9px;
-  background: #d5dcd5;
+  background: var(--track);
   border-radius: 2px;
   overflow: hidden;
   vertical-align: middle;
@@ -479,21 +565,21 @@ main {
 .bar i {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--green);
+  background: var(--green-fill);
 }
 .bar.warn i {
   background: #c98200;
 }
 .bar.bad i {
-  background: var(--red);
+  background: var(--red-fill);
 }
 .bar.plain i {
-  background: var(--pine2);
+  background: var(--plain);
 }
 .bar b {
   position: absolute;
   inset: 0 auto 0 0;
-  background: repeating-linear-gradient(115deg, rgba(23, 33, 28, 0.42) 0 2px, transparent 2px 5px);
+  background: repeating-linear-gradient(115deg, var(--hatch) 0 2px, transparent 2px 5px);
 }
 .empty {
   color: var(--soft);
@@ -507,10 +593,10 @@ main {
 }
 .note.bad {
   border-color: var(--red);
-  background: #f8e8e4;
+  background: var(--bad);
 }
 .note.board {
-  background: #fbefbd;
+  background: var(--hi);
   border-color: #c9a400;
 }
 .list {
@@ -568,7 +654,7 @@ main {
   line-height: 1;
 }
 .mark.y {
-  background: var(--green);
+  background: var(--green-fill);
   border-color: var(--green);
   color: #fff;
 }
@@ -616,7 +702,7 @@ dialog::backdrop {
   bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--ink);
+  background: var(--toast);
   color: #fff;
   padding: 10px 18px;
   border-radius: 5px;
@@ -624,7 +710,7 @@ dialog::backdrop {
   max-width: min(560px, 92vw);
 }
 .toast.bad {
-  background: var(--red);
+  background: var(--red-fill);
 }
 
 .sm {
@@ -641,9 +727,9 @@ dialog::backdrop {
   box-shadow: inset 4px 0 var(--board);
 }
 button.on {
-  background: var(--pine);
-  color: #fff;
-  border-color: var(--pine);
+  background: var(--pick);
+  color: var(--on-pick);
+  border-color: var(--pick);
 }
 .tripsum {
   position: sticky;
@@ -716,7 +802,7 @@ button.on {
   position: absolute;
   top: 20px;
   pointer-events: none;
-  background: #fff;
+  background: var(--paper);
   max-width: 60%;
   z-index: 2;
 }
@@ -733,7 +819,7 @@ button.on {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   border: 1px solid var(--line2);
   border-radius: 4px;
-  background: #fff;
+  background: var(--paper);
   position: relative;
   height: 66px;
 }
@@ -751,7 +837,7 @@ button.on {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: var(--red);
+  background: var(--red-fill);
 }
 .strip button {
   position: absolute;
@@ -769,14 +855,15 @@ button.on {
   background: var(--sheet);
 }
 .strip button.in {
+  color: var(--on-board);
   background: var(--board);
 }
 .strip button.done {
-  background: var(--green);
+  background: var(--green-fill);
   color: #fff;
 }
 .strip button.out {
-  background: var(--red);
+  background: var(--red-fill);
   color: #fff;
 }
 
@@ -797,7 +884,7 @@ button.on {
   padding: 4px 8px;
 }
 .day {
-  background: #fff;
+  background: var(--paper);
   min-height: 84px;
   padding: 4px 6px;
   display: grid;
@@ -807,13 +894,13 @@ button.on {
   min-width: 0;
 }
 .day.we {
-  background: #f3f5f1;
+  background: var(--weekend);
 }
 .day.off {
   background: var(--sheet2);
 }
 .day.past {
-  color: #7d877f;
+  color: var(--dim);
 }
 .day.today {
   box-shadow: inset 0 0 0 2px var(--red);
@@ -838,24 +925,24 @@ button.on {
   background: var(--sheet2);
 }
 .tag.trip {
-  background: #dce9f1;
-  color: #123f5e;
+  background: var(--trip);
+  color: var(--trip-ink);
 }
 .tag.race {
   background: var(--board);
-  color: var(--ink);
+  color: var(--on-board);
 }
 .tag.avail {
   background: none;
   border: 1px dashed var(--line2);
 }
 .tag.pto {
-  background: #f8e0db;
-  color: #7c1c0e;
+  background: var(--pto);
+  color: var(--pto-ink);
 }
 .tag.train {
-  background: #dcebdd;
-  color: #174d2c;
+  background: var(--train);
+  color: var(--train-ink);
 }
 .tag.due {
   background: none;
@@ -867,7 +954,7 @@ button.on {
 /* Map */
 .map {
   position: relative;
-  background: #c5d5da;
+  background: var(--water);
   border: 1px solid var(--line2);
   border-radius: 6px;
   overflow: hidden;
@@ -880,11 +967,11 @@ button.on {
   cursor: grab;
 }
 .map .land {
-  fill: #f4f5ef;
-  stroke: #a8b4aa;
+  fill: var(--land);
+  stroke: var(--coast);
 }
 .map .land.ca {
-  fill: #e9ece3;
+  fill: var(--land2);
 }
 .map .zoom {
   position: absolute;
@@ -906,7 +993,7 @@ button.on {
   gap: 4px 14px;
   flex-wrap: wrap;
   font-size: 13px;
-  background: rgba(249, 250, 247, 0.92);
+  background: var(--key);
   padding: 4px 10px;
   border-radius: 4px;
 }
@@ -929,10 +1016,11 @@ button.on {
   stroke: var(--blue);
 }
 .pin text {
+  fill: var(--ink);
   font-family: var(--head);
   font-weight: 600;
   paint-order: stroke;
-  stroke: #f4f5ef;
+  stroke: var(--land);
   stroke-linejoin: round;
 }
 .cost td {
@@ -977,7 +1065,7 @@ button.on {
   font-weight: 400;
 }
 .comp[aria-pressed='true'] {
-  background: #fbefbd !important;
+  background: var(--hi) !important;
 }
 .comp small {
   grid-column: 1 / -1;
@@ -991,7 +1079,7 @@ button.on {
   border: 1px solid var(--line2);
   border-radius: 4px;
   padding: 7px 9px;
-  background: #fff;
+  background: var(--paper);
   display: grid;
   gap: 3px;
   text-align: left;
@@ -1000,7 +1088,7 @@ button.on {
 }
 .tire.on {
   color: var(--ink);
-  background: #fbefbd;
+  background: var(--hi);
   border-color: #b89300;
   box-shadow: inset 0 0 0 1px #b89300;
 }
@@ -1038,7 +1126,7 @@ button.on {
   font-size: 14px;
 }
 .ladder li.now {
-  background: #fbefbd;
+  background: var(--hi);
 }
 .ladder li.svc {
   background: var(--pine);
@@ -1049,17 +1137,17 @@ button.on {
   border: 0;
 }
 .ladder li.svc.past {
-  background: #8d9a91;
+  background: var(--past);
 }
 .ladder b {
   font-family: var(--head);
   font-size: 16px;
 }
 .ladder .night {
-  background: #e5e8f0;
+  background: var(--night);
 }
 .report {
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line2);
   border-radius: 4px;
   padding: 12px 14px;
@@ -1082,12 +1170,12 @@ button.on {
   align-content: start;
 }
 .aggro button[aria-pressed='true'] {
-  background: var(--pine);
-  color: #fff;
-  border-color: var(--pine);
+  background: var(--pick);
+  color: var(--on-pick);
+  border-color: var(--pick);
 }
 .aggro button[aria-pressed='true'] small {
-  color: #c4d3c9;
+  color: var(--pick-soft);
 }
 .clockbox {
   font: 600 40px/1 var(--head);
@@ -1105,7 +1193,7 @@ button.on {
 }
 .tl {
   height: 26px;
-  background: #dfe5df;
+  background: var(--track);
   border-radius: 3px;
   display: flex;
   overflow: hidden;
@@ -1113,7 +1201,7 @@ button.on {
   gap: 2px;
 }
 .tl i {
-  background: var(--pine2);
+  background: var(--plain);
   color: #fff;
   font-style: normal;
   font-size: 12px;
@@ -1123,7 +1211,7 @@ button.on {
   text-overflow: ellipsis;
 }
 .tl i.over {
-  background: var(--red);
+  background: var(--red-fill);
 }
 
 .need {
@@ -1211,9 +1299,9 @@ button.on {
   font-weight: 400;
 }
 .pickjob button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2px var(--pine);
-  border-color: var(--pine);
-  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--edge);
+  border-color: var(--edge);
+  background: var(--paper);
 }
 
 /* Shared helpers */
@@ -1691,7 +1779,7 @@ button.on {
     border: 0;
   }
   table.cards tr.you {
-    background: #fbefbd;
+    background: var(--hi);
     margin-inline: -12px;
     padding-inline: 12px;
   }
@@ -1738,7 +1826,7 @@ button.on {
     align-content: start;
   }
   button.day.sel {
-    box-shadow: inset 0 0 0 2px var(--pine);
+    box-shadow: inset 0 0 0 2px var(--edge);
   }
   .marks {
     display: grid;
@@ -1785,7 +1873,7 @@ button.on {
   max-width: 68ch;
 }
 .firsts {
-  border-color: var(--pine);
+  border-color: var(--edge);
   margin-bottom: 16px;
 }
 .later {
@@ -1798,7 +1886,7 @@ button.on {
   flex-wrap: nowrap;
   align-items: center;
   margin-bottom: 14px;
-  border-left: 4px solid var(--pine);
+  border-left: 4px solid var(--edge);
 }
 .hintbar p {
   margin: 0;
@@ -1830,7 +1918,7 @@ button.on {
 }
 .marks i,
 .agenda li i {
-  background: #c4cec5;
+  background: var(--track);
 }
 i.race {
   background: #e0b400 !important;
@@ -1846,7 +1934,7 @@ i.train {
 }
 .marks i.due,
 .agenda li i.due {
-  background: var(--red);
+  background: var(--red-fill);
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -1879,7 +1967,7 @@ i.train {
   background: var(--line2);
 }
 .track i.y {
-  background: var(--green);
+  background: var(--green-fill);
 }
 .track i.now {
   background: var(--board);
@@ -1914,7 +2002,7 @@ i.train {
     border: 0;
     border-radius: 0;
     background: var(--board);
-    color: var(--ink);
+    color: var(--on-board);
     text-align: left;
     padding: 6px 12px;
   }
@@ -1981,7 +2069,7 @@ body.testing {
   gap: 4px;
   padding: 0 12px;
   background: var(--board);
-  color: var(--ink);
+  color: var(--on-board);
   font-size: 13px;
 }
 .playbar > span {
@@ -1990,7 +2078,7 @@ body.testing {
 .playbar > button {
   min-height: 32px;
   padding: 0 10px;
-  color: var(--ink);
+  color: var(--on-board);
 }
 .playbar dialog {
   font-size: 15px;
@@ -2107,4 +2195,14 @@ body.testing {
   max-width: 760px;
   height: auto;
   margin: 0 auto;
+}
+
+/* The cars are drawn in dark ink, so in dark mode they get a paler garage wall behind them. */
+:root[data-theme='dark'] .carsvg {
+  background: #66746b;
+  border-radius: 4px;
+}
+
+:root[data-theme='dark'] dialog {
+  border: 1px solid var(--line2);
 }
