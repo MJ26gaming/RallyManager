@@ -1,6 +1,7 @@
 import { COMP, type CompKey, COMPS } from '../../data/cars';
 import { FAULT } from '../../data/faults';
 import { effSkill } from '../career';
+import { shakes } from '../drinks';
 import { eventOf, needsRestrictor } from '../plan';
 import { hardPace } from '../rubber';
 import { faultsOf, gainOf } from '../tech';
@@ -86,6 +87,7 @@ export function incidentRisk(g: GameState, st: Stage, aggro: Aggro): number {
     (1 + bad) *
     (1 + Math.max(0, 45 - tr) * 0.012) *
     (1 + Math.max(0, g.fatigue - 35) * 0.012) *
+    shakes(g) *
     (0.7 + ev.speed / 180) *
     (1 + c.twist * 0.008) *
     (st.night ? (c.lights ? 1.15 : 1.45) : 1) *

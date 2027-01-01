@@ -1,4 +1,5 @@
 import { EVENT_BY_ID } from '../../data/events';
+import { Drinks } from '../Drinks';
 import { counts, speedOf } from '../../sim/seeding';
 import { sfText } from '../Speed';
 import { WhaleLine } from '../Whale';
@@ -919,6 +920,7 @@ function LoopSetup({ g }: { g: GameState }) {
         <h3>Plan for this loop</h3>
         <FightCard g={g} />
         <AggroPick g={g} />
+        <Drinks g={g} />
         <Go g={g} off={r.mounted.length !== 4} />
       </Panel>
     </>
@@ -1072,6 +1074,7 @@ function StageControl({ g }: { g: GameState }) {
       >
         <FightCard g={g} />
         <AggroPick g={g} />
+        <Drinks g={g} />
         {R.ruts(st) > 0 && (
           <small>
             {R.ruts(st) > 1 ? 'Third time over this road. It is mostly holes now.' : 'Second time over this road, and the ruts are deeper.'}{' '}
@@ -1219,6 +1222,7 @@ function Service({ g }: { g: GameState }) {
           )
         }
       >
+        {!nt && <Drinks g={g} />}
         {nt && sleep && (
           <>
             <p>

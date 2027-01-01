@@ -5,6 +5,7 @@ import { gain } from '../career';
 import { pointsEarned } from '../champ';
 import { country, mail, post, uid } from '../core';
 import { payPodium } from '../decals';
+import { wearOff } from '../drinks';
 import { shootRally } from '../media';
 import { meetPeople, personOf } from '../people';
 import { checkTrip, estimate, eventOf, haulCost, route } from '../plan';
@@ -210,6 +211,7 @@ export function closeRally(g: GameState): EventReport {
     post(g, 'Towing', -haul.rig, needsDriver(g, 'owned') ? 'Tow rig upkeep and a hired driver' : 'Tow rig upkeep', ref);
     wearRig(g, chk.miles * 2);
   }
+  if (wearOff(g) >= 8) rep.log.push('The energy drinks wore off on the drive home.');
   g.fatigue = clamp(g.fatigue + chk.fatigueBack * (chk.backTight ? 1.5 : 1));
   if (chk.backTight && chance(g, 0.12)) {
     post(g, 'Towing', -420, 'Fell asleep, clipped a guardrail, bent the trailer fender', ref);

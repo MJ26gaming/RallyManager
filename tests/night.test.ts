@@ -4,6 +4,7 @@ import { EVENTS } from '../src/data/events';
 import { calendar, table, YOU } from '../src/sim/champ';
 import { eventIn, eventsIn } from '../src/sim/editions';
 import { dismiss, learned, lessons, setTips, teaching } from '../src/sim/intro';
+import { drink, drinkBlock } from '../src/sim/drinks';
 import { nightAfter, nightMinutes, nightOf, serviceName, serviceWords } from '../src/sim/night';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
 import { addPlan, estimate } from '../src/sim/plan';
@@ -147,6 +148,27 @@ describe('overnight service', () => {
     const fresh = structuredClone(h);
     delete fresh.rally!.slept;
     expect(R.workers(h).find((w) => w.id === p.id)!.speed).toBeLessThan(R.workers(fresh).find((w) => w.id === p.id)!.speed);
+  });
+  it('brings back what the energy drinks were hiding, as the plan said it would', () => {
+    const { g } = night();
+    g.fatigue = 60;
+    const plain = structuredClone(g);
+    g.rally!.phase = 'stage';
+    for (let i = 0; i < 3; i++) drink(g);
+    const st = g.rally!.stages[g.rally!.next],
+      same = structuredClone(g);
+    same.buzz!.cans = 2;
+    expect(R.incidentRisk(g, st, 'normal')).toBeGreaterThan(R.incidentRisk(same, st, 'normal'));
+    g.rally!.phase = 'service';
+    expect(drinkBlock(g)).toMatch(/Go to bed/);
+    for (const x of [g, plain]) for (const t of x.rally!.svc!.tasks) t.who = null;
+    const said = g.fatigue + R.sleepFatigue(g, R.sleepPlan(g).you);
+    R.doService(g);
+    R.doService(plain);
+    expect(g.fatigue).toBeCloseTo(said, 0);
+    expect(g.fatigue).toBeGreaterThan(plain.fatigue);
+    expect(g.buzz).toBeUndefined();
+    expect(g.rally!.log.some((l) => /wore off/.test(l.t))).toBe(true);
   });
   it('makes an all-nighter cost you, and the notes too if the co-driver helped', () => {
     const { g } = night(),

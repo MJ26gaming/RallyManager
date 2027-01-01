@@ -633,6 +633,10 @@ export interface GameState {
   standingWarn: number;
   skills: Record<Skill, number>;
   fatigue: number;
+  /** Energy drinks since you last slept, and the fatigue they are hiding. */
+  buzz?: { cans: number; off: number };
+  /** The most in one day. */
+  cansBest?: number;
   effort: 'light' | 'steady' | 'allin';
   rep: number;
   gear: boolean;

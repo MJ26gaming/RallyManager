@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.40**: dark mode. It follows your device, or you can pick light or dark on the title screen or under Save and menu. The choice stays with the browser, not the career. The cars have not been touched, they just have a paler garage wall behind them so you can still see what is wrong with them. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.41**: energy drinks. When you are tired there is a can for $4, at the rally before you drive and during the day services, and at home on the work list. The first takes 12 off your fatigue and each one after it does less. It all comes back that night with a quarter on top, so it is a good idea before the last loop and a bad idea on Friday. Your hands shake from the third. Your co-driver takes the rest away after the fourth. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

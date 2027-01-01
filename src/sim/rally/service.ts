@@ -4,6 +4,7 @@ import { rentalPlan } from '../../data/rentals';
 import { careCrew, careOf, shopName } from '../care';
 import { boss, laid, post, refuse } from '../core';
 import { an, calm, KNACK, knack, type Knack, overrun, QUICK } from '../knack';
+import { crash, wearOff } from '../drinks';
 import { BIG, nightAfter, nightMinutes, nightOf, nightTasks, restFrom, serviceName, sleepFrom } from '../night';
 import { personOf } from '../people';
 import { nextDoor } from '../pit';
@@ -273,7 +274,7 @@ export const sleepPlan = (g: GameState) => {
   const s = g.rally!.svc!;
   return Object.fromEntries(servicePlan(g).map((p) => [p.w.id, sleepFrom(s.minutes, p.total)])) as Record<string, number>;
 };
-export const sleepFatigue = (g: GameState, hours: number) => restFrom(g, entryOf(g), hours);
+export const sleepFatigue = (g: GameState, hours: number) => restFrom(g, entryOf(g), hours) + crash(g);
 export function autoAssign(g: GameState) {
   if (g.rally!.svc!.night) {
     autoNight(g);
@@ -318,6 +319,7 @@ function bed(g: GameState, slept: Record<string, number>) {
     co = slept.co,
     up: string[] = [];
   r.slept = slept;
+  const down = wearOff(g);
   g.fatigue = clamp(g.fatigue + restFrom(g, e, you));
   for (const id of r.crew) {
     const p = personOf(g, id),
@@ -339,6 +341,8 @@ function bed(g: GameState, slept: Record<string, number>) {
           : 'You did not really sleep. The sun came up while you were torquing wheel nuts.',
     you < 5 ? 'bad' : undefined,
   );
+  if (down >= 8)
+    say(r, 'Overnight', 'The energy drinks wore off at about three in the morning. All of it came back, and then some.', 'bad');
   if (up.length) say(r, 'Overnight', `Hours of sleep: ${up.join('; ')}. They will not say anything about it until the drive home.`, 'bad');
   if (co < 5) say(r, 'Overnight', `${r.codriver.name} was up late too, and is reading the notes through one eye.`, 'bad');
 }

@@ -165,6 +165,14 @@ export const FEATS: Feat[] = [
   { id: 'fin15', group: 'Keeping at it', name: 'You Know the Marshals', how: 'Finish fifteen rallies', of: 15, at: (_, x) => x.fin.length },
   { id: 'fin40', group: 'Keeping at it', name: 'They Know You', how: 'Finish forty rallies', of: 40, at: (_, x) => x.fin.length },
   {
+    id: 'cans',
+    group: 'Keeping at it',
+    name: 'I Can Hear Colors',
+    how: 'Get through four energy drinks in one day',
+    of: 4,
+    at: (g) => g.cansBest ?? 0,
+  },
+  {
     id: 'row',
     group: 'Keeping at it',
     name: 'To Finish First',

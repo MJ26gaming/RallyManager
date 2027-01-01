@@ -1,3 +1,4 @@
+import { Drinks } from './Drinks';
 import { car } from '../sim/core';
 import { fmtShort } from '../sim/dates';
 import { addTask, model } from '../sim/vehicles';
@@ -40,6 +41,7 @@ export function WorkList({ fold }: { fold?: boolean }) {
         <br />
         <small>{EFFORT[g.effort].note}.</small>
       </div>
+      {!g.rally && <Drinks g={g} from={30} />}
       {g.tasks.length + g.shop.length ? (
         <ul className="list">
           {g.tasks.map((t, i) => (

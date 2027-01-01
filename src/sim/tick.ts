@@ -17,6 +17,7 @@ import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo 
 import { dropRig, finishCdl, finishFavor, moodLender, rigValue } from './towing';
 import { hasTool, helpToday, where } from './workshop';
 import { mediaDay } from './media';
+import { wearOff } from './drinks';
 import { doorDay } from './works';
 import { earn } from './feats';
 import { finishPost, type Topic } from './posts';
@@ -374,6 +375,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     work(g);
     g.fatigue = clamp(g.fatigue + EFFORT[g.effort].tired - (g.fatigue > 40 ? 0.9 : 0));
   }
+  if (!g.rally) wearOff(g);
 
   tireDay(g);
   mediaDay(g);
