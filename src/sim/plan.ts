@@ -1,3 +1,4 @@
+import type { CarModel } from '../data/cars';
 import { rentalPlan } from '../data/rentals';
 import { cancelRental } from './rental';
 import { canCross, needsPassport, carTrip, lodgingBlock, pulls, roomSurge, tolls, transportBlock } from './travel';
@@ -180,8 +181,10 @@ export function setLevel(g: GameState, e: Entry, level: Entry['level']) {
 /** Rallies that count toward losing the restricted driver endorsement: finished, and at least 30 stage miles long. */
 export const counted = (g: GameState) => (g.prior ?? 4) + g.reports.filter((r) => r.result === 'finished' && r.milesTotal >= 30).length;
 export const restricted = (g: GameState) => counted(g) < 4;
+/** Under 1.6 litres is exempt, apart from the quickest international cars, which are named in the rule. */
+export const restrictable = (m: CarModel) => ['L4WD', 'O4WD', 'RC2'].includes(m.cls) && m.id !== 'rally3' && m.engine.includes('turbo');
 /** Restricted drivers need a 30 mm restrictor in turbo cars over 1.6 litres, except Limited 2WD. SRU events only. */
-export const needsRestrictor = (g: GameState, c: Car, ev: RallyEvent) => ev.series === 'ARA' && restricted(g) && ['L4WD', 'O4WD'].includes(model(c).cls) && model(c).engine.includes('turbo');
+export const needsRestrictor = (g: GameState, c: Car, ev: RallyEvent) => ev.series === 'ARA' && restricted(g) && restrictable(model(c));
 export const finishes = (g: GameState) => g.reports.filter((r) => r.result === 'finished').length;
 export function register(g: GameState, e: Entry, promo?: boolean) {
   const ev = eventOf(g, e), dl = deadlines(ev, e.start);

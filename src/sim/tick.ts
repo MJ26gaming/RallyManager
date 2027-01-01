@@ -10,6 +10,7 @@ import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo 
 import { dropRig, finishFavor, moodLender, rigValue } from './towing';
 import { hasTool, helpToday, where } from './workshop';
 import { mediaDay } from './media';
+import { doorDay } from './works';
 import { finishPost, type Topic } from './posts';
 import { labelNotice } from './labels';
 import { clean, finishFix } from './tech';
@@ -153,7 +154,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   if (away) used = awayDay(g, away, g.day);
   else { work(g); g.fatigue = clamp(g.fatigue + EFFORT[g.effort].tired - (g.fatigue > 40 ? 0.9 : 0)); }
 
-  tireDay(g); mediaDay(g);
+  tireDay(g); mediaDay(g); doorDay(g);
   if (g.day === dayFrom(2027, 9, 1) && g.cars.some((c) => !c.totalled)) mail(g, 'Stage Rally Union', 'Roll cage rule for 2028', 'From January 1, 2028, a roll cage without windshield support braces cannot start, whoever signed it. If you are not sure about yours, an annual inspection or a shop will tell you. Welders get busy in December.', 'info');
   for (const s of g.shop.filter((x) => x.done <= g.day)) {
     const c = getCar(g, s.car); g.shop = g.shop.filter((x) => x !== s);

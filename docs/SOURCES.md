@@ -51,7 +51,7 @@ The rallies and schools in the game are fictional. Their dates, routes, fees and
 
 ## Entry lists
 
-Class and car shares in `src/data/entries.ts`, and field sizes for 16 rallies, were counted from the 2026 results. Of 709 starts, 157 were Limited 4WD, 62 Open 4WD and 61 RC2. The game runs the RC2 cars in Open 4WD. Source: the results published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals were kept, no names.
+Class and car shares in `src/data/entries.ts`, and field sizes for 16 rallies, were counted from the 2026 results. Of 709 starts, 157 were Limited 4WD, 62 Open 4WD and 61 RC2. Source: the results published by [Rally Racing News](https://rallyracingnews.com/ara/). Only totals were kept, no names.
 
 ## Tires
 
@@ -93,6 +93,11 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | 15 mph in the service park, 2 minutes for speeding there | RCR 5.7 and 6.2 |
 | Towed on a transit: 10 minutes, or nothing behind another competitor | RCR 6.2 and 6.7.2 |
 | RC2, a class for Rally2 cars | RTR 4.7. In the game it has a table in the national championship only |
+| Rally3 cars run in Limited 4WD | RTR 4.4.35 |
+| Rally2 cars need a novice restrictor and Rally3 cars do not | RTR 3.7.1. Rally3 engines are under 1600cc, and R5 cars are named as an exception |
+| What Rally3 and Rally2 cars cost new | A 2026 Clio Rally3 is 134,490 euros in the [maker's brochure](https://www.cliorally.com/IMG/pdf/brochure_new_clio_rally_2026_en-2.pdf), and new Rally2 cars start at 231,000 to about 274,000 euros before options, all before tax ([Go to the Grid](https://www.gotothegrid.com/en/blog/rally2-the-modern-rallying-success-story)). The game adds options, shipping, import and a first set of spares, as an estimate |
+| Waiting for a new one | The same article says some makers take more than a year. The game shortens it |
+| Used prices, parts prices and rental rates for both, and needing an introduction | Estimates and invention |
 | One minute for checking in a minute early, and the table of penalties for speeding on transits | ARA Rally Competition Rules (RCR), 2027 edition, 6.2 |
 | Cheating: exclusion, then suspension for the season, then a revoked license | RCR 6.5.1. The rules revoke it for good; the game allows an appeal after two years. Fines stop at the entry fee, RCR 6.8 |
 | A tarp under the car at service | [Ridge Rally service packet, 2025](https://app-cdn.sportity.com/8fbb7d84-75db-4d41-93c3-7bf5567756f0/17e429be-d056-4394-b998-f001ab71be72_2025%20Ridge%20Rally%20Service%20Packet%203.0.pdf) |

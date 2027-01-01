@@ -51,6 +51,8 @@ export interface CarModel {
   partsDays: [number, number];
   /** Only listed for sale now and then. */
   rare?: boolean;
+  /** Never advertised. Somebody has to introduce you. */
+  works?: boolean;
   /** Nobody sells these finished very often. You find a street one and build it. */
   odd?: boolean;
   /** How much a crowd likes to see it. */
@@ -154,6 +156,18 @@ export const CARS: CarModel[] = [
     pace: { gravel: 7.2, tarmac: 5, snow: 8.5, sand: 9 }, frail: 0.9, weak: { engine: 1.3, drivetrain: 1.15 },
     parts: { engine: 21000, drivetrain: 11500, suspension: 9800, brakes: 2600, cooling: 1400, steering: 2100, chassis: 9000 }, shell: 24000, stageMpg: 5.5, tireWear: 1.35, partsDays: [8, 21], rare: true,
     blurb: 'A factory-built race car with a parts catalogue and a payment plan. Embarrasses turbo Subarus driven badly.',
+  },
+  {
+    id: 'rally3', name: 'Rally3 hatchback', short: 'Rally3 car', years: [2021, 2025], cls: 'L4WD', drive: 'AWD', engine: '1.5L turbo three', price: 175000,
+    pace: { gravel: 1.9, tarmac: 1.6, snow: 1.1, sand: 2.4 }, frail: 0.92, weak: { engine: 1.2, drivetrain: 1.15 },
+    parts: { engine: 31000, drivetrain: 24000, suspension: 14500, brakes: 3600, cooling: 1900, steering: 3100, chassis: 13000 }, shell: 36000, stageMpg: 4.8, tireWear: 1.45, partsDays: [10, 28], rare: true, works: true,
+    blurb: 'All-wheel drive straight from the factory, with a parts book where every page is a house payment.',
+  },
+  {
+    id: 'rally2', name: 'Rally2 hatchback', short: 'Rally2 car', years: [2020, 2025], cls: 'RC2', drive: 'AWD', engine: '1.6L turbo four', price: 360000,
+    pace: { gravel: 0, tarmac: 0, snow: 0, sand: 0.4 }, frail: 1, weak: { engine: 1.3, drivetrain: 1.25 },
+    parts: { engine: 62000, drivetrain: 46000, suspension: 26000, brakes: 6800, cooling: 3200, steering: 5600, chassis: 21000 }, shell: 68000, stageMpg: 3.9, tireWear: 1.7, partsDays: [10, 28], rare: true, works: true,
+    blurb: 'What the people on television drive, one step down. It does everything you ask, and it sends an invoice every time.',
   },
   {
     id: 'crownvic', name: 'Ford Crown Victoria Police Interceptor', short: 'Crown Vic', years: [2003, 2011], cls: 'L2WD', drive: 'RWD', engine: '4.6L V8', price: 9000, odd: true, fan: 1.5,

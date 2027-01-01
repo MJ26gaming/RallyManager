@@ -145,7 +145,7 @@ export function rivalWinter(g: GameState, season: number) {
   if (news.length) mail(g, 'Service park gossip', `What changed over the winter`, news.slice(0, 5).map((n) => n.text).join(' '), 'info');
 }
 function sellRivalCar(g: GameState, r: Rival) {
-  const m = CARS.find((x) => x.short === r.car); if (!m || !chance(g, 0.5)) return;
+  const m = CARS.find((x) => x.short === r.car && !x.works); if (!m || !chance(g, 0.5)) return;
   const l = newListing(g, m); l.blurb = `${r.name}'s old car. ${l.blurb}`; l.car.history.push({ day: g.day, text: `Campaigned by ${r.name}.` }); g.market.push(l); g.market.sort((a, b) => a.price - b.price);
 }
 /** The people the player has raced most, most familiar first. */

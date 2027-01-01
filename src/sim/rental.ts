@@ -11,7 +11,8 @@ import type { Entry, GameState } from './types';
 /** Why nobody will hand you the keys, if they will not. */
 export function rentalBlock(g: GameState, p: RentalPlan): string | undefined {
   const school = !!g.milestones.school, done = finishes(g) > 0 || !restricted(g);
-  if (p.id === 'quick') return restricted(g) || g.skills.gravel < 45 ? p.needs : undefined;
+  if (p.id === 'rally2') return finishes(g) < 8 || g.skills.gravel < 60 ? p.needs : undefined;
+  if (p.id === 'quick' || p.id === 'rally3') return restricted(g) || g.skills.gravel < 45 ? p.needs : undefined;
   return school || done || (p.id === 'spare' && g.rep >= 10) ? undefined : p.needs;
 }
 export interface RentalOffer { plan: RentalPlan; model: string; who: string; price: number }
@@ -22,7 +23,7 @@ export function rentalOffers(g: GameState, e: Pick<Entry, 'event' | 'season' | '
     const h = { rng: hash(`${g.seed}|rent|${ev.id}|${e.season}|${plan.id}`) }, id = pick(h, plan.cars), miles = route(ev, e.level).miles;
     const scale = plan.full ? 1 : (0.7 + CAR_BY_ID[id].price / 30000) * (0.75 + miles / 280);
     return { plan, model: id, who: plan.full ? pick(h, ['Third Shift Motorsport', 'Gravel Lease', 'Borrowed Time Racing', 'Keys and Waiver']) : `${pick(h, FIRST)} ${pick(h, LAST)}`, price: Math.round((e.level === 'national' ? plan.national : plan.regional) * scale / 50) * 50 };
-  }).filter((o) => o.plan.full || hash(`${g.seed}|spare|${ev.id}|${e.season}`) % 10 < 7);
+  }).filter((o) => !CAR_BY_ID[o.model].works || e.level === 'national' || (hash(`${g.seed}|works|${ev.id}|${e.season}|${o.plan.id}`) >>> 0) % 10 < 4).filter((o) => o.plan.full || hash(`${g.seed}|spare|${ev.id}|${e.season}`) % 10 < 7);
 }
 export const FREE_CANCEL = 14;
 export function bookRental(g: GameState, e: Entry, kind: RentalKind) {
@@ -69,6 +70,7 @@ export function returnRental(g: GameState, e: Entry): { bill: number; text: stri
   const c = r.car, raw = c.totalled ? model(c).price * 1.1 : (g.rally?.damage ?? 0) * 1.4 * (0.7 + 0.3 * costIndex(g)), bill = Math.min(r.cap, Math.round(raw / 10) * 10);
   post(g, 'Car rental', r.deposit, 'Damage deposit returned', { entry: e.id });
   if (bill) post(g, 'Car rental', -bill, c.totalled ? 'Writing off a car you do not own' : 'Damage to the rental', { entry: e.id });
+  if (model(c).works && !c.totalled && bill <= r.deposit * 0.1) (g.hired ??= {})[c.model] = r.who;
   g.tires = g.tires.filter((t) => !t.loan); delete e.rental;
   return { bill, text: !bill ? `${r.who} walked around it twice and gave the deposit back. That is the whole goodbye.` : c.totalled ? `${r.who} looked at what was left and did not say anything for a while. Your limit was $${r.cap.toLocaleString()}. You owe $${bill.toLocaleString()}.` : `${r.who} made a list. It comes to $${bill.toLocaleString()}${bill > r.deposit ? ', which is more than the deposit' : ', out of the deposit'}.` };
 }

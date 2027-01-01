@@ -51,7 +51,7 @@ export interface Upgrade {
   /** Priced against this part on a cheap car, so it costs more on an expensive one. */
   scale: CompKey; fits: (m: CarModel) => boolean;
 }
-const race = (m: CarModel) => ['rally4', 'sti'].includes(m.id), turbo = (m: CarModel) => m.engine.includes('turbo');
+const race = (m: CarModel) => ['rally4', 'rally3', 'rally2', 'sti'].includes(m.id), turbo = (m: CarModel) => m.engine.includes('turbo');
 export const UPS: Upgrade[] = [
   { id: 'dampers', name: 'Long-travel dampers', note: 'The car lands instead of arriving.', cost: 2300, hours: 8, wait: 14, pace: { gravel: -1.2, tarmac: -0.5, snow: -0.5, sand: -1.2 }, weak: { suspension: 0.8 }, scale: 'suspension', fits: (m) => !race(m) },
   { id: 'lsd', name: 'Limited-slip differential', note: 'Both driven wheels help. Free in every class.', cost: 950, hours: 10, wait: 7, pace: { gravel: -1, tarmac: -0.6, snow: -1.3, sand: -0.8 }, weak: { drivetrain: 1.1 }, scale: 'drivetrain', fits: (m) => m.drive !== 'AWD' && !race(m) },

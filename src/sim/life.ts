@@ -166,7 +166,7 @@ const EVENTS: LifeEvent[] = [
   { // Word of mouth finds the good ones.
     w: (g) => (g.people.some((p) => p.rel > 45) && g.cash > 7000 ? 0.45 : 0),
     run: (g) => {
-      const p = pick(g, g.people.filter((x) => x.rel > 45)), l = newListing(g, pick(g, CARS.filter((m) => !m.odd && m.price < g.cash * 1.3 + 2000)));
+      const p = pick(g, g.people.filter((x) => x.rel > 45)), l = newListing(g, pick(g, CARS.filter((m) => !m.odd && !m.works && m.price < g.cash * 1.3 + 2000)));
       for (const k of COMPS) { const x = l.car.comps[k]; x.cond = clamp(x.cond + 14, 0, 96); x.known = clamp(x.known + 10, 5, 98); }
       l.price = Math.round((carValue(l.car) * range(g, 0.72, 0.84)) / 100) * 100; l.expires = g.day + 8; l.blurb = `${p.name} knows the owner. The parts list is longer than the ad.`;
       g.market.push(l); g.market.sort((a, b) => a.price - b.price);

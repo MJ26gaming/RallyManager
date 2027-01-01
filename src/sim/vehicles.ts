@@ -1,3 +1,4 @@
+import { quietListing } from './works';
 import { CARS, CAR_BY_ID, COMP, COMPS, type CarModel, type CompKey } from '../data/cars';
 import { CITIES, cityOf, crow } from '../data/geo';
 import { COMMON, KIN } from '../data/entries';
@@ -77,9 +78,9 @@ export function newListing(g: GameState, m: CarModel): Listing {
 }
 export function refreshMarket(g: GameState) {
   g.market = g.market.filter((l) => l.expires > g.day);
-  refreshFinds(g);
+  refreshFinds(g); quietListing(g);
   for (const m of CARS) if (!m.rare && !m.odd && !g.market.some((l) => l.car.model === m.id)) g.market.push(newListing(g, m));
-  while (g.market.length < 12) { const rare = chance(g, 0.3); g.market.push(newListing(g, pick(g, CARS.filter((m) => !!(m.rare || m.odd) === rare)))); }
+  while (g.market.length < 12) { const rare = chance(g, 0.3); g.market.push(newListing(g, pick(g, CARS.filter((m) => !m.works && !!(m.rare || m.odd) === rare)))); }
   g.market.sort((a, b) => a.price - b.price);
   g.marketDay = g.day + 14;
 }

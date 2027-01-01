@@ -1,3 +1,5 @@
+import { WorksPanel } from '../Works';
+import { restrictable } from '../../sim/plan';
 import { PLACES, TOOLS } from '../../data/workshop';
 import { askHelp, buyTool, canWeld, effort, freezing, friendWelder, hasTool, helpOdds, PIZZA, placeOf, rent, rentFor, sellTool, toolResale, weldBlock, where } from '../../sim/workshop';
 import { FAULT, FAULTS } from '../../data/faults';
@@ -263,6 +265,7 @@ function Market({ onBuy }: { onBuy: () => void }) {
         <div className="scroll"><table><thead><tr><th>Car</th><th className="hm">Class</th><th>Overall look</th><th className="r hm">Distance</th><th className="r">Price</th></tr></thead><tbody>{short.rows.map((x) => <tr key={x.id} className={x.id === l.id ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { setId(x.id); jump('listing'); }}>{carName(x.car)}</button></td><td className="hm">{CLASS_NAME[model(x.car).cls]}</td><td><Bar v={readiness(x.car)} err={x.inspected ? 0 : 12} /></td><td className="r hm">{num(x.miles)} mi</td><td className="r">{money(x.price)}</td></tr>)}</tbody></table></div>
         {short.more}
       </Panel>
+      <WorksPanel />
       {finds.length > 0 && <Panel title="Cars to build" fold="g-finds" hint={count(finds.length, 'car')} side={<small>Street cars, unfinished projects and wrecks</small>}>
         <div className="scroll"><table><thead><tr><th>Car</th><th className="hm">Class when built</th><th className="r hm">Distance</th><th className="r">To finish</th><th className="r">Price</th></tr></thead><tbody>{finds.map((x) => { const t = toFinish(g, x.car); return <tr key={x.id} className={x.id === l.id ? 'you' : ''}><td><button type="button" className="quiet" style={{ textAlign: 'left' }} onClick={() => { setId(x.id); jump('listing'); }}>{carName(x.car)}</button>{(x.car.totalled || x.car.project!.length < STEPS.length) && <><br /><small style={{ paddingLeft: 7 }}>{x.car.totalled ? 'Crashed, needs a shell' : `Unfinished, ${x.car.project!.length} step${x.car.project!.length === 1 ? '' : 's'} left`}</small></>}</td><td className="hm">{CLASS_NAME[model(x.car).cls]}</td><td className="r hm">{num(x.miles)} mi</td><td className="r">{money(t.low)} up</td><td className="r">{money(x.price)}</td></tr>; })}</tbody></table></div>
       </Panel>}
@@ -273,7 +276,7 @@ function Market({ onBuy }: { onBuy: () => void }) {
           <p>{m.blurb}</p><p className="soft">"{l.blurb}" {l.seller} {l.city}.</p>
           <table><tbody>
             <tr><td>Class</td><td className="r">{CLASS_NAME[m.cls]}, {m.drive}</td></tr>
-            {restricted(g) && ['L4WD', 'O4WD'].includes(m.cls) && m.engine.includes('turbo') && <tr><td>Novice restrictor</td><td className="r" style={{ whiteSpace: 'normal' }}>Needed at SRU until you have four finishes</td></tr>}
+            {restricted(g) && restrictable(m) && <tr><td>Novice restrictor</td><td className="r" style={{ whiteSpace: 'normal' }}>Needed at SRU until you have four finishes</td></tr>}
             <tr><td>Off the pace of a top car</td><td className="r">{m.pace.gravel}% gravel, {m.pace.snow}% snow</td></tr>
             <tr><td>Seen on entry lists<br /><small>More of them means more people with parts to lend</small></td><td className="r">{howCommon(m.id)}</td></tr>
             {raw && <><tr><td>{l.car.totalled ? 'New shell and logbook' : 'To make it a rally car'}</td><td className="r">{todo.low === todo.high ? money(todo.low) : `${money(todo.low)} to ${money(todo.high)}`}</td></tr><tr><td>Your hours, doing it at home</td><td className="r">About {todo.hours}</td></tr></>}

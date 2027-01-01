@@ -6,11 +6,11 @@ import type { ClassKey } from './cars';
  * The split between BMW generations is an estimate, because results often just say "BMW 325".
  * The Crown Vic, the Outback, the Integra and the Mazda2 were not in those results. They are here because you can build one.
  */
-export type Kin = 'subaru' | 'fiesta' | 'vw' | 'e36' | 'e30' | 'focus' | 'honda' | 'volvo' | 'evo' | 'rally4' | 'ford' | 'gm' | 'mopar' | 'nissan' | 'metro' | 'mazda' | 'toyota';
+export type Kin = 'subaru' | 'fiesta' | 'vw' | 'e36' | 'e30' | 'focus' | 'honda' | 'volvo' | 'evo' | 'rally4' | 'ford' | 'gm' | 'mopar' | 'nissan' | 'metro' | 'mazda' | 'toyota' | 'rally3' | 'rally2';
 /** Parts family of each car you can own. Cars in one family can swap parts. */
-export const KIN: Record<string, Kin> = { jetta: 'vw', focus: 'focus', civic: 'honda', impreza: 'subaru', e36: 'e36', wrx: 'subaru', volvo: 'volvo', fiesta: 'fiesta', e30: 'e30', evo: 'evo', sti: 'subaru', rally4: 'rally4', crownvic: 'ford', mustang: 'ford', neon: 'mopar', metro: 'metro', colorado: 'gm', s240: 'nissan', v940: 'volvo', outback: 'subaru', golf3: 'vw', mazda2: 'mazda', integra: 'honda', celica: 'toyota' };
+export const KIN: Record<string, Kin> = { jetta: 'vw', focus: 'focus', civic: 'honda', impreza: 'subaru', e36: 'e36', wrx: 'subaru', volvo: 'volvo', fiesta: 'fiesta', e30: 'e30', evo: 'evo', sti: 'subaru', rally4: 'rally4', rally3: 'rally3', rally2: 'rally2', crownvic: 'ford', mustang: 'ford', neon: 'mopar', metro: 'metro', colorado: 'gm', s240: 'nissan', v940: 'volvo', outback: 'subaru', golf3: 'vw', mazda2: 'mazda', integra: 'honda', celica: 'toyota' };
 /** Cars per 1,000 entries. */
-export const COMMON: Record<Kin, number> = { subaru: 344, fiesta: 91, vw: 44, e36: 42, rally4: 40, e30: 26, honda: 20, focus: 18, volvo: 13, evo: 13, mopar: 10, ford: 6, gm: 4, nissan: 3, metro: 1, mazda: 2, toyota: 21 };
+export const COMMON: Record<Kin, number> = { subaru: 344, fiesta: 91, vw: 44, e36: 42, rally4: 40, e30: 26, honda: 20, focus: 18, volvo: 13, evo: 13, mopar: 10, ford: 6, gm: 4, nissan: 3, metro: 1, mazda: 2, toyota: 21, rally3: 34, rally2: 86 };
 /** Share of the field in each class. */
 export const CLASS_W: [ClassKey, number][] = [['L2WD', 0.2], ['O2WD', 0.25], ['NA4WD', 0.15], ['L4WD', 0.22], ['O4WD', 0.18]];
 
@@ -28,8 +28,8 @@ export const FIELD: Record<Exclude<ClassKey, 'RC2'>, FieldCar[]> = {
 };
 /** What the quickest national teams run. */
 export const WORKS: Partial<Record<ClassKey, FieldCar[]>> = {
-  L4WD: [['Rally3 car', 24, 'sti', null], ['Prepared Limited STI', 20, 'sti', 'subaru']],
-  O4WD: [['Rally2 car', 36, 'sti', null], ['Prepared STI', 25, 'sti', 'subaru'], ['Open Class WRX', 15, 'sti', 'subaru']],
+  L4WD: [['Rally3 car', 24, 'rally3', 'rally3'], ['Prepared Limited STI', 20, 'sti', 'subaru']],
+  O4WD: [['Rally2 car', 36, 'rally2', 'rally2'], ['Prepared STI', 25, 'sti', 'subaru'], ['Open Class WRX', 15, 'sti', 'subaru']],
 };
 
 const ALL: FieldCar[] = [...Object.values(FIELD).flat(), ...Object.values(WORKS).flat()], BY = new Map(ALL.map((f) => [f[0], f]));
