@@ -27,7 +27,7 @@ import { coverCost, atHome, boss, car, disposable, rentNow, storage } from '../.
 import { fmtShort, yearOf } from '../../sim/dates';
 import { buyOut, buyoutPrice, offerShare, partners, buyCar, buySpare, buyTires, carName, carValue, failChance, inspectListing, listForSale, model, orderRepair, patchTire, proInspect, quickOffer, quotes, readiness, reshell, sellNow, sellTire, sparePrice, tirePrice, tireResale, wearRate, type TireDeal } from '../../sim/vehicles';
 import type { Car, Listing, Tire } from '../../sim/types';
-import { act, toast, useGame } from '../store';
+import { act, toast, useGame, useUi } from '../store';
 import { count, Bar, condWord, Empty, money, num, jump, Panel, Seg, Stat, useShort } from '../bits';
 import { buyLights, LIGHTS } from '../../sim/rally';
 import { PaintPanel, ProjectPanel, UpgradePanel } from '../BuildPanels';
@@ -38,7 +38,7 @@ import { WorkList } from '../WorkList';
 
 type Tab = 'car' | 'shop' | 'tires' | 'rig' | 'market';
 export function Garage() {
-  const g = useGame(), [tab, setTab] = useState<Tab>(g.cars.length ? 'car' : 'market');
+  const g = useGame(), [tab, setTab] = useState<Tab>((useUi().tab as Tab | null) ?? (g.cars.length ? 'car' : 'market'));
   return (
     <>
       <div className="head"><div><h1>Garage</h1><p>Condition is what you can see. Hatching on a bar shows how unsure you are.</p></div>

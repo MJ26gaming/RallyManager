@@ -6,16 +6,17 @@ import { addPlan, deadlines, draft, estimate, live, withdraw } from './plan';
 import type { Entry, GameState } from './types';
 
 /** A series, or one region of it, as a group of rallies to look at or plan together. */
-export type GroupId = 'all' | 'sru' | 'sru-west' | 'sru-central' | 'sru-east' | 'sru-nat' | 'tnr' | 'tnr-west' | 'tnr-east' | 'tnr-nat' | 'grr';
-export interface Group { id: GroupId; name: string; series: RallyEvent['series'] | null; region?: string; national?: boolean }
+export type GroupId = 'all' | 'sru' | 'sru-west' | 'sru-central' | 'sru-east' | 'sru-nat' | 'tnr' | 'tnr-west' | 'tnr-east' | 'tnr-nat' | 'grr' | 'ranch';
+export interface Group { id: GroupId; name: string; series: RallyEvent['series'] | null; region?: string; national?: boolean; cup?: boolean }
 export const GROUPS: Group[] = [
   { id: 'all', name: 'Every series', series: null },
   { id: 'sru', name: 'SRU, all regions', series: 'ARA' }, { id: 'sru-west', name: 'SRU West', series: 'ARA', region: 'West' }, { id: 'sru-central', name: 'SRU Central', series: 'ARA', region: 'Central' }, { id: 'sru-east', name: 'SRU East', series: 'ARA', region: 'East' }, { id: 'sru-nat', name: 'SRU National', series: 'ARA', national: true },
   { id: 'tnr', name: 'TNR, all regions', series: 'CRC' }, { id: 'tnr-west', name: 'TNR West', series: 'CRC', region: 'West' }, { id: 'tnr-east', name: 'TNR East', series: 'CRC', region: 'East' }, { id: 'tnr-nat', name: 'TNR National', series: 'CRC', national: true },
   { id: 'grr', name: 'Gravel Roots', series: 'NRS' },
+  { id: 'ranch', name: 'Hill Country Ranch Cup', series: 'ARA', cup: true },
 ];
 export const GROUP = Object.fromEntries(GROUPS.map((x) => [x.id, x])) as Record<GroupId, Group>;
-export const inGroup = (ev: RallyEvent, id: GroupId) => { const x = GROUP[id]; return (!x.series || ev.series === x.series) && (!x.region || ev.region.includes(x.region)) && (!x.national || !!ev.national); };
+export const inGroup = (ev: RallyEvent, id: GroupId) => { const x = GROUP[id]; return (!x.series || ev.series === x.series) && (!x.region || ev.region.includes(x.region)) && (!x.national || !!ev.national) && (!x.cup || !!ev.cup); };
 export const levelFor = (id: GroupId): Entry['level'] => (GROUP[id].national ? 'national' : 'regional');
 
 const planOf = (g: GameState, event: string, season: number) => g.entries.find((e) => e.event === event && e.season === season && live(e));

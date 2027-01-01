@@ -8,6 +8,8 @@ export const CITIES: City[] = data.cities.map(([name, state, country, lat, lon, 
 }));
 const byId = new Map(CITIES.map((c) => [c.id, c]));
 const destIndex = new Map(data.dests.map((d, i) => [d, i]));
+// The Ranch Cup is held next door to the rally school.
+for (const id of ['ranch1', 'ranch2', 'ranch3', 'ranch4']) destIndex.set(id, destIndex.get('rallyready')!);
 
 export const cityOf = (id: string): City => byId.get(id) ?? byId.get('Kansas City|MO')!;
 

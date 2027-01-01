@@ -144,14 +144,16 @@ export interface Stage { n: number; name: string; miles: number; loop: number; b
 export interface StageResult { n: number; time: number | null; pos: number; gap: number; lines: string[]; aggro: Aggro; note?: 'missed' | 'cancelled' | 'given' }
 export interface Racer { id: string; name: string; car: string; cls: ClassKey; total: number; out: boolean; pace: number; reliab: number; skill: number; times: (number | null)[]; outAt?: number; back?: boolean; dq?: boolean }
 export interface Snag { kind: 'puncture' | 'mech' | 'stuck' | 'transit'; tried?: ('fix' | 'beg')[]; comp?: CompKey; text: string; stage: number }
-export interface SvcTask { id: string; label: string; kind: 'fix' | 'check' | 'tires' | 'bolt' | 'rest'; comp?: CompKey; min: number; spare: boolean; who: string | null; swapIn?: string[] }
+export interface SvcTask { id: string; label: string; kind: 'fix' | 'big' | 'check' | 'tires' | 'bolt' | 'rest'; comp?: CompKey; min: number; spare: boolean; who: string | null; swapIn?: string[] }
 export interface Rally {
   entry: string; event: string; phase: 'loadout' | 'tech' | 'recce' | 'loop' | 'stage' | 'snag' | 'service' | 'finish' | 'report';
   taken: string[]; spares: Partial<Record<CompKey, number>>; mounted: string[]; carried: string[];
   codriver: { id: string | null; name: string; notes: number; chem: number }; crew: string[];
   stages: Stage[]; next: number; results: StageResult[]; field: Racer[]; weather: Surf[]; forecast: Record<Surf, number>[]; roadTemp: number;
   aggro: Aggro; notesQ: number; limp: Partial<Record<CompKey, number>>; total: number; penalties: number;
-  snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty'; lent?: boolean; mate?: boolean } | null;
+  snag: Snag | null; svc: { idx: number; minutes: number; tasks: SvcTask[]; asked: CompKey[]; overrun: 'leave' | 'penalty'; lent?: boolean; mate?: boolean; night?: { start: number; out: number; site: boolean } } | null;
+  /** Hours of sleep each person got last night, by worker id. */
+  slept?: Record<string, number>;
   /** False starts so far, and what is on the notice board after the finish. */
   jumps?: number;
   /** Penalties a marshal decided, which can be appealed once at the finish. */
@@ -222,6 +224,8 @@ export interface GameState {
   hired?: Record<string, string>; door?: { id: string; by: string; day: number }; doors?: string[]; doorWait?: number;
   /** Achievements, by the day they were earned. */
   feats?: Record<string, number>;
+  /** Notes for new players: which ones they have read, and whether they want any. */
+  intro?: { seen: string[]; off?: boolean };
   fans?: number; posted?: number; told?: string; billed?: number;
   footage?: { due: number; kind: MediaKind; who: string; event: string; result: EventReport['result']; podium: boolean; national: boolean; stages: number }[];
   /** Times caught cheating, and the last day of any ban from national entries. */

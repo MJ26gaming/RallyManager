@@ -88,9 +88,9 @@ export function closeSeason(g: GameState, season: number) {
     const i = t.findIndex((r) => r.you), title: Title = { season, champ: c.id, cat, top: top.map((r) => ({ name: r.name, pts: r.pts, you: r.you })), you: i < 0 ? null : { pos: i + 1, of: t.length, pts: t[i].pts } };
     g.titles.push(title);
   }
-  const best = mine[0], firsts = g.titles.filter((t) => t.season === season && t.top[0].you), won = firsts.filter(contested), alone = firsts.length > won.length, pod = mine.filter((m) => m.pos <= 3 && m.of >= 4);
+  const best = mine[0], firsts = g.titles.filter((t) => t.season === season && t.top[0].you), won = firsts.filter(contested), small = won.every((t) => t.champ === 'ranch'), alone = firsts.length > won.length, pod = mine.filter((m) => m.pos <= 3 && m.of >= 4);
   if (best) mail(g, CHAMP_BY_ID[best.champ].name, won.length ? 'You are a champion' : alone ? 'You are a champion, technically' : `${season} final standings`, mine.slice(0, 4).map((m) => `P${m.pos} of ${m.of} in ${CHAMP_BY_ID[m.champ].short}, ${CAT_NAME[m.cat]}, with ${m.pts} points.`).join(' ') + (alone && !won.length ? ' Nobody else in the class scored all year. The trophy is the same size.' : ''), pod.length || won.length ? 'good' : 'info');
-  if (won.length) { g.rep = clamp(g.rep + 9); g.milestones.title ??= g.day; } else if (pod.length) { g.rep = clamp(g.rep + 4); }
+  if (won.length) { g.rep = clamp(g.rep + (small ? 4 : 9)); g.milestones.title ??= g.day; } else if (pod.length) { g.rep = clamp(g.rep + 4); }
   if (pod.length) g.milestones.champPodium ??= g.day;
   g.rounds = g.rounds.filter((r) => r.season > season);
 }

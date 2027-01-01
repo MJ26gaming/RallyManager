@@ -6,7 +6,7 @@ import type { RallyEvent } from './events';
  * Championships and how they score. The series are fictional. docs/SOURCES.md lists the real rules behind them.
  * `est` marks tables whose rules were not published where I could find them.
  */
-export type ChampId = 'ara-west' | 'ara-central' | 'ara-east' | 'ara-nat' | 'crc' | 'wcrc' | 'ecrc' | 'nrs';
+export type ChampId = 'ara-west' | 'ara-central' | 'ara-east' | 'ara-nat' | 'crc' | 'wcrc' | 'ecrc' | 'nrs' | 'ranch';
 export type Cat = 'overall' | '2wd' | ClassKey;
 export interface Champ { id: ChampId; name: string; short: string; cats: Cat[]; best: number; est: boolean; rules: string }
 const CLASSES: Cat[] = ['overall', 'L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'];
@@ -20,6 +20,7 @@ export const CHAMPS: Champ[] = [
   { id: 'wcrc', name: 'TNR West regional table', short: 'TNR West', cats: ['overall', '2wd'], best: 6, est: true, rules: 'Regional entries. Scored like the national series, which is an estimate.' },
   { id: 'ecrc', name: 'TNR East regional table', short: 'TNR East', cats: ['overall', '2wd'], best: 6, est: true, rules: 'Regional entries. Scored like the national series, which is an estimate.' },
   { id: 'nrs', name: 'Gravel Roots season table', short: 'Gravel Roots', cats: CLASSES, best: 4, est: true, rules: 'Best four rounds count, scored like an SRU regional round. This table is an estimate made for the game.' },
+  { id: 'ranch', name: 'Hill Country Ranch Cup', short: 'Ranch Cup', cats: CLASSES, best: 3, est: true, rules: 'Best three of the four rallysprints count, scored like an SRU regional round. The table is an estimate made for the game.' },
 ];
 export const CHAMP_BY_ID = Object.fromEntries(CHAMPS.map((c) => [c.id, c])) as Record<ChampId, Champ>;
 export const CAT_NAME: Record<Cat, string> = { overall: 'Overall', '2wd': 'Two-wheel drive', ...CLASS_NAME };
@@ -29,6 +30,7 @@ const NATIONAL = [22, 17, 14, 12, 10, 8, 6, 5, 4, 3, 2], SUPER = [17, 14, 12, 10
 
 /** The championship an entry scores in, or null when it is run for fun. */
 export function champOf(ev: RallyEvent, level: 'regional' | 'national'): ChampId | null {
+  if (ev.cup) return ev.cup;
   if (ev.sprint) return null;
   if (ev.series === 'NRS') return 'nrs';
   if (ev.series === 'CRC') return level === 'national' ? 'crc' : ev.region.includes('West') ? 'wcrc' : 'ecrc';
@@ -36,7 +38,7 @@ export function champOf(ev: RallyEvent, level: 'regional' | 'national'): ChampId
 }
 /** Points for finishing `pos` (1-based) in a category. `pos` 0 means started but did not finish. */
 export function pointsFor(ev: RallyEvent, level: 'regional' | 'national', pos: number): number {
-  if (ev.sprint) return 0;
+  if (ev.sprint && !ev.cup) return 0;
   if (ev.series === 'CRC') return 1 + (pos ? 1 + (TNR[pos - 1] ?? 0) : 0);
   if (!pos) return 0;
   const t = level === 'national' ? NATIONAL : ev.national ? SUPER : BASIC;

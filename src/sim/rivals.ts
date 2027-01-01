@@ -1,7 +1,7 @@
 import { an } from './knack';
 import { CARS, type ClassKey } from '../data/cars';
 import { CITIES, crow } from '../data/geo';
-import type { RallyEvent } from '../data/events';
+import { EVENT_BY_ID, type RallyEvent } from '../data/events';
 import { CLASS_W, FIELD, fieldCar, ownClass, WORKS } from '../data/entries';
 import { FIRST, LAST } from '../data/names';
 import { YOU } from './champ';
@@ -73,7 +73,7 @@ function backing(g: GameState, r: Rival, season: number): string | null {
 export function fieldFor(g: GameState, h: HasRng, ev: RallyEvent, level: Level, season: number): Rival[] {
   const n = Math.max(6, Math.round(ev.field * (level === 'national' ? 0.38 : ev.national ? 0.62 : 0.95) * range(h, 0.85, 1.1)));
   const starts = new Map<string, number>(), busy = new Set<string>();
-  for (const r of g.rounds) if (r.season === season) for (const [id] of r.rows) { starts.set(id, (starts.get(id) ?? 0) + 1); if (r.event === ev.id) busy.add(id); }
+  for (const r of g.rounds) if (r.season === season) for (const [id] of r.rows) { if (!EVENT_BY_ID[r.event]?.cup || ev.cup) starts.set(id, (starts.get(id) ?? 0) + 1); if (r.event === ev.id) busy.add(id); }
   return g.rivals.filter((r) => r.away <= season && !busy.has(r.id)).map((r) => ({ r, w: Math.exp(-crow(r.lat, r.lon, ev.lat, ev.lon) / 750) * Math.exp(-0.7 * Math.max(0, (starts.get(r.id) ?? 0) - r.plan + 1)) * (broke(r) ? 0.3 : 1) * (level === 'national' ? (r.national ? 3 : r.skill > 55 ? 0.6 : 0.1) : r.national ? 0.12 : 1) * wants(g, r, ev, season) * range(h, 0.3, 1.4) })).sort((a, b) => b.w - a.w).slice(0, n).map((x) => x.r);
 }
 /** Decide a round the player is not driving in. Uses its own seed, so it never disturbs the player's luck. */
@@ -87,7 +87,7 @@ export function record(g: GameState, round: Round) {
   if (g.rounds.some((r) => r.event === round.event && r.season === round.season && r.level === round.level)) return;
   g.rounds.push(round);
   const by = new Map(g.rivals.map((r) => [r.id, r])), won = new Set<ClassKey>();
-  for (const [id, cls, out] of round.rows) { const r = by.get(id); if (r) { r.events++; spend(r, `${round.event}|${round.season}`, !!out); } if (!out && !won.has(cls)) { won.add(cls); if (r) r.wins++; } }
+  for (const [id, cls, out] of round.rows) { const r = by.get(id); if (r) { r.events++; if (!EVENT_BY_ID[round.event]?.cup || out) spend(r, `${round.event}|${round.season}`, !!out); } if (!out && !won.has(cls)) { won.add(cls); if (r) r.wins++; } }
 }
 function endingOn(g: GameState, day: number): RallyEvent[] {
   const y = yearOf(day); return datesIn(g, y).filter((x) => x.end === day).map((x) => x.ev);

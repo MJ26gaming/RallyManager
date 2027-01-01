@@ -9,6 +9,8 @@ import { car } from '../sim/core';
 import { Names } from './Names';
 import { act, closeGame, flush, go, set, toast, useGame, useUi, type Screen } from './store';
 import { exportGame } from './db';
+import { FirstSteps, Terms, Tip } from './Intro';
+import { setTips, teaching } from '../sim/intro';
 import { RivalView } from './RivalCard';
 import { Modal, money, num, tone, days } from './bits';
 import { Title } from './screens/Title';
@@ -39,7 +41,7 @@ export function App() {
   );
 }
 function Play() {
-  const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [lab, setLab] = useState(false), [more, setMore] = useState(false);
+  const ui = useUi(), g = useGame(), [menu, setMenu] = useState(false), [lab, setLab] = useState(false), [more, setMore] = useState(false), [terms, setTerms] = useState(false);
   useEffect(() => { scrollTo(0, 0); }, [ui.screen]);
   const todo = outstanding(g).length, racing = !!g.rally || !!departing(g), MAIN = mainFor(racing);
   const who = ui.rival ? g.rivals.find((r) => r.id === ui.rival) : null;
@@ -65,6 +67,8 @@ function Play() {
         <main>
           {ui.saveError && <p className="note bad">{ui.saveError}</p>}
           {g.over && <p className="note board"><b>This career is over.</b> {g.over} You can still look through your records.</p>}
+          {ui.screen === 'dashboard' && <FirstSteps onTerms={() => setTerms(true)} />}
+          <Tip id={ui.screen} />
           {ui.screen === 'dashboard' && <Dashboard />}
           {ui.screen === 'calendar' && <CalendarScreen />}
           {ui.screen === 'map' && <MapScreen />}
@@ -82,6 +86,7 @@ function Play() {
             <button type="button" onClick={() => { setMore(false); setMenu(true); }}>Save and menu</button></div>
         </Modal>
       )}
+      {terms && <Terms onClose={() => setTerms(false)} />}
       {lab && <Lab onClose={() => setLab(false)} />}
       {menu && (
         <Modal title="Save and menu" onClose={() => setMenu(false)}>
@@ -91,6 +96,7 @@ function Play() {
             <button type="button" onClick={async () => { await flush(); toast('Saved'); }}>Save now</button>
             <button type="button" onClick={() => void closeGame()}>Save and quit to title</button>
           </div>
+          <div className="row"><button type="button" onClick={() => { setMenu(false); setTerms(true); }}>Rally words</button><button type="button" onClick={() => { const on = !teaching(g); act((s) => setTips(s, on)); setMenu(false); toast(on ? 'Tips are on' : 'Tips are off'); }}>{teaching(g) ? 'Hide tips' : 'Show tips'}</button></div>
           <details><summary>Change your name or the team's</summary><Names /></details>
           <details><summary>For testing</summary><div className="tight"><small>Shows hidden numbers and runs rallies many times over. It spoils the surprise.</small><div className="row"><button type="button" onClick={() => { setMenu(false); setLab(true); }}>Developer view</button></div></div></details>
           <small>Difficulty: {g.settings.label}. Career seed {g.seed >>> 0}. All money is in US dollars.</small>

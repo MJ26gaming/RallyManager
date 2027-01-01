@@ -98,7 +98,7 @@ function Compare({ ids, season, onClose }: { ids: string[]; season: number; onCl
 }
 /** Say you mean to run a whole series or region, before any of it costs anything. */
 function PlanMany({ group, season, onClose }: { group: GroupId; season: number; onClose: () => void }) {
-  const g = useGame(), list = openTo(g, group, season), [skip, setSkip] = useState<string[]>(() => list.filter((x) => x.ev.sprint).map((x) => x.ev.id));
+  const g = useGame(), list = openTo(g, group, season), [skip, setSkip] = useState<string[]>(() => list.filter((x) => x.ev.sprint && group !== 'ranch').map((x) => x.ev.id));
   const on = list.filter((x) => !skip.includes(x.ev.id)), { total, pto } = slateCost(g, on), drop = plansIn(g, group, season), name = (id: string) => eventIn(g, id, season).name;
   const bad = on.map((x) => ({ x, hit: clashes(g, x.e, on.map((y) => y.e)) })).filter((x) => x.hit.length);
   return (
@@ -125,7 +125,7 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
   const s = rows.find((r) => r.ev.id === sel), p = s && project(s.ev.lat, s.ev.lon);
   // Two rallies share a town. Nudge the second so both can be picked.
   const seen = new Map<string, number>();
-  const at = new Map(EVENTS.map((ev) => { const q = project(ev.lat, ev.lon), key = `${ev.town}`, n = seen.get(key) ?? 0; seen.set(key, n + 1); return [ev.id, [q[0] + n * 15 * k, q[1] + n * 5 * k] as [number, number]]; }));
+  const at = new Map(EVENTS.map((ev) => { const q = project(ev.lat, ev.lon), key = `${ev.town}`, n = seen.get(key) ?? 0; seen.set(key, n + 1); return [ev.id, [q[0] + (n % 2) * 15 * k, q[1] + (n % 2) * 5 * k - Math.floor(n / 2) * 14 * k] as [number, number]]; }));
   return (
     <div className="map">
       <svg ref={svg} viewBox={`${v.x} ${v.y} ${v.w} ${v.w * ratio}`} role="group" aria-label="Map of rallies in the US and Canada"

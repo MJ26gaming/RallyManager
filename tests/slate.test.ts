@@ -7,7 +7,7 @@ import { clashes, dropPlans, GROUPS, inGroup, openTo, planAll, plansIn, slateCos
 const start = () => { const g = newGame({ ...DEFAULT_SETUP, seed: 'slate', savings: 60000 }); g.passport = 0; return g; };
 describe('planning a whole series or region', () => {
   it('puts every rally in exactly the groups it belongs to', () => {
-    const g = start(); for (const y of [2027, 2030]) for (const ev of eventsIn(g, y)) { const ids = GROUPS.filter((x) => inGroup(ev, x.id)).map((x) => x.id); expect(ids).toContain('all'); expect(ids.filter((i) => ['sru', 'tnr', 'grr'].includes(i))).toHaveLength(1); if (ev.series !== 'NRS') expect(ids.filter((i) => /west|central|east/.test(i))).toHaveLength(1); expect(ids.some((i) => i.endsWith('-nat'))).toBe(!!ev.national && ev.series !== 'NRS'); }
+    const g = start(); for (const y of [2027, 2030]) for (const ev of eventsIn(g, y)) { const ids = GROUPS.filter((x) => inGroup(ev, x.id)).map((x) => x.id); expect(ids).toContain('all'); expect(ids.filter((i) => ['sru', 'tnr', 'grr'].includes(i))).toHaveLength(1); expect(ids.includes('ranch')).toBe(!!ev.cup); if (ev.series !== 'NRS' && !ev.cup) expect(ids.filter((i) => /west|central|east/.test(i))).toHaveLength(1); expect(ids.some((i) => i.endsWith('-nat'))).toBe(!!ev.national && ev.series !== 'NRS'); }
   });
   it('plans them all for free, once, and can drop them again', () => {
     const g = start(), cash = g.cash, mail = g.mail.length, list = openTo(g, 'sru-west', 2027), ids = list.map((x) => x.ev.id); expect(ids.length).toBeGreaterThan(3);

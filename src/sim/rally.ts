@@ -12,6 +12,7 @@ import { chicane, closeBoard, dirty, EDGE, jumpStart, lookedAt, openBoard, parkS
 import { addRust } from './parts';
 import { crunch, hanging, SIDE, starved } from './body';
 import { neighbor, nextDoor } from './pit';
+import { legAt, nightAfter, nightMinutes, nightOf, nightTasks, restFrom, BIG, serviceName, sleepFrom } from './night';
 import { cycles, hardPace } from './rubber';
 import { payPodium } from './decals';
 import { collectRental, rentalDue, rentalShort, rentalTires, returnRental } from './rental';
@@ -73,7 +74,7 @@ export function startProblems(g: GameState, e: Entry): string[] {
   if (checkTrip(g, e).impossible) out.push(`You cannot reach ${ev.town} in time from here.`);
   return out;
 }
-const NIGHT = ['pines', 'snodrift', 'percneige', 'nemadji', 'bigwhite'];
+const NIGHT = ['pines', 'snodrift', 'percneige', 'nemadji', 'bigwhite', 'ranch1', 'ranch3', 'ranch4'];
 /** Whether the last loop of this rally runs after dark. */
 export const hasNight = (e: Pick<Entry, 'event'>) => NIGHT.includes(e.event);
 export const LIGHTS = 380;
@@ -85,19 +86,20 @@ export function buyLights(g: GameState, id: string) {
 function stageList(g: GameState, e: Entry): Stage[] {
   const ev = eventOf(g, e), r = route(ev, e.level), loops = ev.services.length + 1;
   const n = r.stages, names: string[] = [], raw: number[] = [];
-  const uniq = ev.sprint ? 1 : Math.max(3, Math.ceil(n * 0.6));
+  const turns = ev.courses?.flatMap((k, c) => Array<number>(k).fill(c));
+  const uniq = ev.courses ? ev.courses.length : ev.sprint ? 1 : Math.max(3, Math.ceil(n * 0.6));
   for (let i = 0; i < uniq; i++) { let s = ''; do s = `${pick(g, STAGE_A)} ${pick(g, STAGE_B)}`; while (names.includes(s)); names.push(s); }
   const count: Record<string, number> = {};
   const len: Record<string, number> = {};
   const surfOf: Record<string, Stage['surface']> = {};
   const out: Stage[] = [];
   for (let i = 0; i < n; i++) {
-    const nm = names[i % uniq];
+    const nm = names[turns ? turns[i] : i % uniq];
     len[nm] ??= range(g, 0.6, 1.5);
     if (!surfOf[nm]) { let x = rand(g); surfOf[nm] = 'gravel'; for (const k of ['snow', 'tarmac', 'sand', 'gravel'] as const) { x -= ev.surface[k]; if (x < 0) { surfOf[nm] = k; break; } } }
     count[nm] = (count[nm] ?? 0) + 1;
     raw.push(len[nm]);
-    const loop = Math.min(loops - 1, Math.floor((i * loops) / n));
+    const loop = turns ? turns[i] : Math.min(loops - 1, Math.floor((i * loops) / n));
     out.push({ n: i + 1, name: `${nm} ${count[nm]}`, miles: 0, loop, base: 0, surface: surfOf[nm], night: false });
   }
   // Nobody runs a stage over 15 miles. Spread what is left over the others.
@@ -626,6 +628,8 @@ export function resolveSnag(g: GameState, id: SnagChoice['id']) {
 export const retire = (g: GameState) => finishOut(g, 'retired', `Withdrew after SS${g.rally!.next}`);
 
 /* ---------- Service ---------- */
+const isFix = (t: SvcTask) => t.kind === 'fix' || t.kind === 'big';
+const svcName = (g: GameState, idx = g.rally!.svc!.idx) => { const e = entryOf(g); return serviceName(eventOf(g, e), e.level, idx); };
 function openService(g: GameState, idx: number) {
   const r = g.rally!, ev = eventOf(g, entryOf(g)), c = rcar(g);
   const tasks: SvcTask[] = [];
@@ -638,6 +642,12 @@ function openService(g: GameState, idx: number) {
   tasks.push({ id: 'check', label: 'Look the whole car over', kind: 'check', min: 9, spare: false, who: null });
   tasks.push({ id: 'bolt', label: 'Bolt check and fluids', kind: 'bolt', min: 11, spare: false, who: null });
   tasks.push({ id: 'rest', label: 'Eat, hydrate, sit down', kind: 'rest', min: 10, spare: false, who: 'you' });
+  if (nightAfter(ev, entryOf(g).level, idx)) {
+    const night = nightOf(g, entryOf(g), idx), list = nightTasks(g, tasks).sort((a, b) => urgency(g, b) - urgency(g, a));
+    r.svc = { idx, minutes: nightMinutes(night), tasks: list, asked: [], overrun: 'leave', night };
+    r.phase = 'service';
+    return;
+  }
   tasks.sort((a, b) => urgency(g, b) - urgency(g, a)); // People work down the list, so the worst comes first.
   r.svc = { idx, minutes: ev.services[idx] + benchMinutes(g, entryOf(g)) + (careOf(entryOf(g))?.mins ?? 0), tasks, asked: [], overrun: 'leave' };
   r.phase = 'service';
@@ -647,10 +657,10 @@ function openService(g: GameState, idx: number) {
 export type Need = 'must' | 'should' | 'fine';
 export function need(g: GameState, t: SvcTask): { level: Need; why: string } {
   const r = g.rally!, c = rcar(g);
-  if (t.kind === 'fix') {
+  if (isFix(t)) {
     const k = t.comp!, v = c.comps[k].known;
     if (r.limp[k]) return { level: 'must', why: 'In trouble. Slower, and three times as likely to break' };
-    return v < 45 ? { level: 'must', why: 'Worn enough to fail' } : v < 72 ? { level: 'should', why: 'Worn, still working' } : { level: 'fine', why: 'Good' };
+    return v < 45 ? { level: 'must', why: 'Worn enough to fail' } : v < 72 ? { level: 'should', why: 'Worn, still working' } : t.comp === 'chassis' && c.twist > 8 ? { level: 'should', why: 'The shell is not straight' } : { level: 'fine', why: 'Good' };
   }
   if (t.kind === 'bolt') return r.prepBonus < 0.95 ? { level: 'should', why: 'Fewer failures for the rest of the rally' } : { level: 'fine', why: 'Everything is already tight' };
   if (t.kind === 'check') { const k = COMPS.filter((x) => c.comps[x].err > 9); return k.length ? { level: 'should', why: `You are guessing about the ${k.map((x) => COMP[x].name.toLowerCase()).join(', ')}` } : { level: 'fine', why: 'You already know the condition of everything' }; }
@@ -659,7 +669,7 @@ export function need(g: GameState, t: SvcTask): { level: Need; why: string } {
 function urgency(g: GameState, t: SvcTask) {
   const r = g.rally!, n = need(g, t).level, base = n === 'must' ? 400 : n === 'should' ? 200 : 0;
   // Keep a repair next to its no-spares patch, and put whichever you can do now first.
-  return base + (t.kind === 'fix' ? (r.limp[t.comp!] ? 100 : 0) + (100 - rcar(g).comps[t.comp!].known) + (t.spare && (r.spares[t.comp!] ?? 0) > 0 ? 0.5 : 0) + COMPS.indexOf(t.comp!) * 0.01 : t.kind === 'bolt' ? 20 : t.kind === 'check' ? 10 : 5);
+  return base + (isFix(t) ? (r.limp[t.comp!] ? 100 : 0) + (100 - rcar(g).comps[t.comp!].known) + (t.spare && (r.spares[t.comp!] ?? 0) > 0 ? 0.5 : 0) + (t.kind === 'big' ? 0.004 : 0) + COMPS.indexOf(t.comp!) * 0.01 : t.kind === 'bolt' ? 20 : t.kind === 'check' ? 10 : 5);
 }
 export const byNeed = (g: GameState, level: Need) => g.rally!.svc!.tasks.filter((t) => need(g, t).level === level).sort((a, b) => urgency(g, b) - urgency(g, a));
 
@@ -699,6 +709,8 @@ export function workers(g: GameState): Worker[] {
   const by = r.svc?.mate && nextDoor(g); if (by) out.push({ id: 'pit', name: `${by.rival.name}, next door`, skill: Math.max(45, by.rival.skill), speed: 0.95 + by.rival.skill / 400 });
   out.push({ id: 'you', name: `${g.driver} (you)`, skill: g.skills.mechanic, speed: 0.62 + g.skills.mechanic / 200 });
   out.push({ id: 'co', name: r.codriver.name, skill: 30, speed: 0.62 });
+  // Everybody is slower the day after a short night.
+  if (r.slept && !r.svc?.night) for (const w of out) w.speed *= 1 - Math.max(0, 5 - (r.slept[w.id] ?? 8)) * 0.045;
   return out;
 }
 /** The mechanic you split with another team is at their car for about a third of the services. */
@@ -711,10 +723,12 @@ export function assign(g: GameState, taskId: string, who: string | null) {
   if (who && t.comp) for (const o of s.tasks) if (o !== t && o.comp === t.comp) o.who = null;
   t.who = who;
 }
+/** There is time at night to walk the whole paddock, or to knock on a parts store that has just closed. */
+export const askMinutes = (g: GameState) => (g.rally!.svc?.night ? 15 : 3);
 export function scrounge(g: GameState, k: CompKey) {
   const r = g.rally!, s = r.svc!;
   if (s.asked.includes(k)) refuse('You already asked everyone.');
-  s.asked.push(k); s.minutes -= 3;
+  s.asked.push(k); s.minutes -= askMinutes(g);
   const m = model(rcar(g)), here = donors(g);
   if (chance(g, scroungeOdds(g))) {
     // A retired car is the best parts shelf in the paddock.
@@ -728,13 +742,35 @@ export function scrounge(g: GameState, k: CompKey) {
 export const donors = (g: GameState) => { const kin = KIN[model(rcar(g)).id]; return g.rally!.field.filter((x) => fieldCar(x.car)?.[3] === kin); };
 export function scroungeOdds(g: GameState) {
   const here = donors(g), n = here.length + here.filter((x) => x.out).length * 0.5;
-  return clamp(0.12 + g.rep / 220 + 0.66 * (1 - 0.86 ** n) + (careOf(entryOf(g))?.parts ?? 0), 0.05, 0.92);
+  return clamp(0.12 + g.rep / 220 + 0.66 * (1 - 0.86 ** n) + (careOf(entryOf(g))?.parts ?? 0) + (g.rally!.svc?.night ? 0.15 : 0), 0.05, 0.92);
 }
 export function servicePlan(g: GameState) {
   const s = g.rally!.svc!;
   return workers(g).map((w) => { const ts = s.tasks.filter((t) => t.who === w.id); return { w, ts, total: ts.reduce((a, t) => a + taskMinutes(t, w), 0) }; });
 }
+/** Crew first, so you can sleep. You only get up for things that would end the rally, unless there is nobody else. */
+function autoNight(g: GameState) {
+  const r = g.rally!, s = r.svc!, ws = workers(g), load: Record<string, number> = {}, done = new Set<CompKey>(), alone = ws.every((w) => w.id === 'you' || w.id === 'co');
+  for (const t of s.tasks) t.who = null;
+  for (const t of [...s.tasks].sort((a, b) => urgency(g, b) - urgency(g, a) || Number(b.kind === 'big') - Number(a.kind === 'big'))) {
+    const lv = need(g, t).level, must = lv === 'must'; if (lv === 'fine') continue;
+    if (t.comp && done.has(t.comp)) continue;
+    if (t.spare && (r.spares[t.comp!] ?? 0) < 1) continue;
+    // Nobody fits a new engine because the old one is a bit tired. The quick fix will do.
+    if (t.kind === 'big' && !must && t.min > 200) continue;
+    const best = ws.filter((w) => w.id !== 'co' || t.kind === 'check').map((w) => {
+      const end = (load[w.id] ?? 0) + taskMinutes(t, w), keep = w.id === 'you' ? (must ? 3.5 : alone ? 6.5 : 7.5) : w.id === 'co' ? 7 : must ? 4.5 : 6;
+      return { w, end, ok: end <= s.minutes - keep * 60, cost: end + (w.id === 'you' && !alone ? 120 : 0) - (isFix(t) ? w.skill * 0.6 : 0) };
+    }).filter((x) => x.ok).sort((a, b) => a.cost - b.cost)[0];
+    if (!best) continue;
+    t.who = best.w.id; load[best.w.id] = best.end; if (t.comp) done.add(t.comp);
+  }
+}
+/** How long everybody would sleep if the plan goes to time. */
+export const sleepPlan = (g: GameState) => { const s = g.rally!.svc!; return Object.fromEntries(servicePlan(g).map((p) => [p.w.id, sleepFrom(s.minutes, p.total)])) as Record<string, number>; };
+export const sleepFatigue = (g: GameState, hours: number) => restFrom(g, entryOf(g), hours);
 export function autoAssign(g: GameState) {
+  if (g.rally!.svc!.night) { autoNight(g); return; }
   const s = g.rally!.svc!, ws = workers(g), load: Record<string, number> = {}, used: Partial<Record<CompKey, number>> = {};
   for (const t of s.tasks) t.who = null;
   const c = rcar(g), r = g.rally!;
@@ -748,36 +784,55 @@ export function autoAssign(g: GameState) {
     t.who = opts[0].w.id; load[opts[0].w.id] = opts[0].end; if (t.spare) used[t.comp!] = 1;
   }
 }
+/** The morning after. Short nights show up in the driving, the notes, the next service and the friendship. */
+function bed(g: GameState, slept: Record<string, number>) {
+  const r = g.rally!, e = entryOf(g), you = slept.you, co = slept.co, up: string[] = [];
+  r.slept = slept; g.fatigue = clamp(g.fatigue + restFrom(g, e, you));
+  for (const id of r.crew) { const p = personOf(g, id), h = slept[id]; if (!p || h === undefined || h >= 5) continue; p.rel = clamp(p.rel - (5 - h) * 1.3); up.push(`${p.name}, ${h < 1 ? 'none' : `${h.toFixed(0)}`}`); }
+  if (co < 5) r.notesQ = clamp(r.notesQ - (5 - co) * 0.018, 0.08, 1);
+  say(r, 'Overnight', you >= 7 ? `You were in bed early and slept ${you.toFixed(0)} hours.` : you >= 5 ? `You slept ${you.toFixed(1)} hours, which is normal for a rally.` : you >= 2.5 ? `You slept ${you.toFixed(1)} hours. Coffee is doing some of the driving today.` : 'You did not really sleep. The sun came up while you were torquing wheel nuts.', you < 5 ? 'bad' : undefined);
+  if (up.length) say(r, 'Overnight', `Hours of sleep: ${up.join('; ')}. They will not say anything about it until the drive home.`, 'bad');
+  if (co < 5) say(r, 'Overnight', `${r.codriver.name} was up late too, and is reading the notes through one eye.`, 'bad');
+}
 export function doService(g: GameState) {
   const r = g.rally!, s = r.svc!, c = rcar(g);
+  const night = s.night, label = svcName(g), slept: Record<string, number> = {};
   let latest = 0; const done: string[] = [], missed: string[] = [];
   for (const { w, ts } of servicePlan(g)) {
     let t0 = 0;
     for (const t of ts) {
       if (t.spare && (r.spares[t.comp!] ?? 0) < 1) { missed.push(`${t.label}: no spares`); continue; }
       const took = taskMinutes(t, w) * (t.kind === 'rest' ? 1 : range(g, 0.78, overrun(w.calm ?? 60)));
-      if (t0 + took > s.minutes && s.overrun === 'leave') { missed.push(`${t.label}: ran out of time`); t0 = s.minutes; continue; }
+      if (t0 + took > s.minutes && s.overrun === 'leave') { missed.push(night ? `${t.label}: still in pieces at dawn, so the old parts went back on` : `${t.label}: ran out of time`); t0 = s.minutes; continue; }
       t0 += took;
       if (t.kind === 'rest') { g.fatigue = clamp(g.fatigue - 9); done.push('You sat down for ten minutes'); }
       if (t.kind === 'check') { for (const k of COMPS) { const x = c.comps[k], e = 13 - w.skill / 12; if (x.err > e) { x.err = e; x.known = clamp(x.cond + range(g, -e, e), 5, 100); } } done.push('Car looked over'); }
-      if (t.kind === 'bolt') { r.prepBonus = Math.min(1, r.prepBonus + 0.45); done.push('Bolts and fluids checked'); }
-      if (t.kind === 'fix') {
-        const x = c.comps[t.comp!], ok = chance(g, clamp(0.5 + (suits(w, t) ? 0.07 : 0) + w.skill / 170 + (t.spare ? 0.12 : -0.12), 0.2, 0.97));
+      if (t.kind === 'bolt') { r.prepBonus = night ? 1 : Math.min(1, r.prepBonus + 0.45); done.push('Bolts and fluids checked'); }
+      if (isFix(t)) {
+        // No clock to beat at night, but hands get clumsy after four hours of it.
+        const x = c.comps[t.comp!], big = t.kind === 'big', odds = 0.5 + (suits(w, t) ? 0.07 : 0) + w.skill / 170 + (t.spare ? 0.12 : -0.12) + (night ? 0.06 - Math.max(0, t0 / 60 - 4) * 0.035 : 0), ok = chance(g, clamp(odds, 0.2, 0.97));
         if (t.spare) { const van = fromVan(r, t.comp!); r.spares[t.comp!]!--; if (van) { r.van![t.comp!]!--; post(g, 'Spares', -vanPrice(g, t.comp!), `${COMP[t.comp!].name} parts, ${shopName(g)}`, { entry: r.entry }); } else if (!theirSpares(g)) g.spares[t.comp!]--; }
-        if (ok) { x.cond = t.spare ? Math.max(x.cond, Math.min(92, range(g, 66, 84) + Math.max(0, w.skill - 60) * 0.25)) : Math.max(x.cond + 6, range(g, 28, 46)); x.quality = t.spare ? 0.9 : Math.min(x.quality, 0.7); x.known = x.cond; x.err = 6; delete r.limp[t.comp!]; done.push(`${COMP[t.comp!].name} ${t.spare ? 'repaired' : 'patched'} by ${w.id === 'you' ? 'you' : w.name}`); }
+        if (ok && big) {
+          x.cond = Math.max(x.cond, Math.min(97, range(g, 80, 90) + Math.max(0, w.skill - 50) * 0.16)); x.quality = Math.max(x.quality, 0.95); x.known = x.cond; x.err = 4; delete r.limp[t.comp!];
+          if (t.comp === 'chassis') c.twist = Math.round(c.twist * range(g, 0.3, 0.6));
+          c.history.push({ day: g.day, text: `${BIG[t.comp!].label}, overnight at ${eventOf(g, entryOf(g)).name}.` });
+          done.push(`${COMP[t.comp!].name} rebuilt by ${w.id === 'you' ? 'you' : w.name}`);
+        } else if (ok) { x.cond = t.spare ? Math.max(x.cond, Math.min(92, range(g, 66, 84) + Math.max(0, w.skill - 60) * 0.25)) : Math.max(x.cond + 6, range(g, 28, 46)); x.quality = t.spare ? 0.9 : Math.min(x.quality, 0.7); x.known = x.cond; x.err = 6; delete r.limp[t.comp!]; done.push(`${COMP[t.comp!].name} ${t.spare ? 'repaired' : 'patched'} by ${w.id === 'you' ? 'you' : w.name}`); }
         else { x.cond = clamp(x.cond + 4); missed.push(`${COMP[t.comp!].name}: the repair did not take`); }
       }
-      if (w.id === 'you' && t.kind !== 'rest') g.fatigue = clamp(g.fatigue + 2.5);
+      if (w.id === 'you' && t.kind !== 'rest' && !night) g.fatigue = clamp(g.fatigue + 2.5);
     }
     latest = Math.max(latest, t0);
+    if (night) slept[w.id] = sleepFrom(s.minutes, t0);
   }
-  if (latest > s.minutes + 0.5) { const m = Math.ceil(latest - s.minutes); r.penalties += m * 10; say(r, `Service ${s.idx + 1}`, `Left ${m} minute${m > 1 ? 's' : ''} late, ${m * 10} seconds of penalties.`, 'bad'); r.lateMin = (r.lateMin ?? 0) + m; }
-  if (parkSpeeding(g, s.idx, latest > s.minutes + 0.5)) { r.penalties += 120; called(g, 'speed', `service ${s.idx + 1}`, 120); say(r, `Service ${s.idx + 1}`, 'The limit in the service park is 15 mph. You were doing 22, past the one marshal with a radar gun. Two minutes.', 'bad'); }
+  if (night) bed(g, slept);
+  if (latest > s.minutes + 0.5) { const m = Math.ceil(latest - s.minutes); r.penalties += m * 10; say(r, label, `Left ${m} minute${m > 1 ? 's' : ''} late, ${m * 10} seconds of penalties.`, 'bad'); r.lateMin = (r.lateMin ?? 0) + m; }
+  if (!night && parkSpeeding(g, s.idx, latest > s.minutes + 0.5)) { r.penalties += 120; called(g, 'speed', label.toLowerCase(), 120); say(r, label, 'The limit in the service park is 15 mph. You were doing 22, past the one marshal with a radar gun. Two minutes.', 'bad'); }
   if (wantsSwap(g, r, c.model)) { swapEnds(r); done.push('Front and rear wheels swapped to even out the tires'); }
-  if (done.length) say(r, `Service ${s.idx + 1}`, `${done.join('. ')}.`, 'good');
-  if (missed.length) say(r, `Service ${s.idx + 1}`, `${missed.join('. ')}.`, 'bad');
+  if (done.length) say(r, label, `${done.join('. ')}.`, 'good');
+  if (missed.length) say(r, label, `${missed.join('. ')}.`, 'bad');
   if ((r.lateMin ?? 0) > MAX_LATE) { finishOut(g, 'retired', `Over the ${MAX_LATE} minute lateness limit`); return; }
-  r.svc = null; r.phase = 'loop';
+  r.svc = null; r.phase = 'loop'; if (night) r.lateMin = 0;
   const ok = r.mounted.every((id) => { const t = g.tires.find((x) => x.id === id); return t && t.status === 'ok' && t.tread > 22; });
   if (!ok) presetTires(g, defaultKind(g));
 }
@@ -796,17 +851,14 @@ function moment(g: GameState) {
     { t: 'Your phone found one bar of signal and delivered eleven work emails. You put it back in the truck.', when: !boss(g) && !laid(g) },
   ];
   const open = all.filter((x) => x.when !== false && !seen(x.t)); if (!open.length) return;
-  const x = pick(g, open); x.do?.(); say(r, `Service ${s.idx + 1}`, x.t);
+  const x = pick(g, open); x.do?.(); say(r, svcName(g), x.t);
 }
 
 /* ---------- Coming back the next day ---------- */
 /** Minutes late allowed on each leg before you are out. */
 export const MAX_LATE = 30;
 /** Which day of the rally a stage belongs to. */
-export function legOf(g: GameState, st: Stage) {
-  const e = entryOf(g), ev = eventOf(g, e), days = route(ev, e.level).days;
-  return Math.min(days - 1, Math.floor((st.loop * days) / (ev.services.length + 1)));
-}
+export function legOf(g: GameState, st: Stage) { const e = entryOf(g); return legAt(eventOf(g, e), e.level, st.loop); }
 /** Chance that a crew who stopped has the car running again by morning. */
 export const MEND = 0.48;
 /** When a new day starts, some of the cars that stopped yesterday are back, with the same penalties you would get. */
@@ -824,6 +876,8 @@ function comeback(g: GameState, from: number) {
   }
   if (names.length) say(r, 'Overnight', `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''} ${names.length > 1 ? 'are' : 'is'} back after stopping yesterday, a long way down. Their generator ran until four.`);
 }
+/** People who would do most of a night's work for you. */
+const helpers = (g: GameState) => workers(g).filter((w) => !['you', 'co', 'pit', 'shared'].includes(w.id)).length;
 /** After retiring on an early leg, you can fix the car overnight and start the next one with a penalty. */
 export function rejoinOffer(g: GameState) {
   const r = g.rally!, c = rcar(g);
@@ -833,13 +887,14 @@ export function rejoinOffer(g: GameState) {
   const chose = r.out.result === 'retired' && r.results.length < from, first = chose ? r.results.length : r.results.length - 1;
   const broken = COMPS.filter((k) => k === r.broke || r.limp[k] || c.comps[k].cond < 30), belts = faultsOf(c).some((f) => f.id === 'belts' && f.known), cost = Math.round(broken.reduce((s, k) => s + model(c).parts[k] * 0.35, 40 + (belts ? siteCost('belts') : 0)) / 10) * 10;
   const hands = Math.max(...workers(g).map((w) => w.skill)), odds = clamp(0.97 - broken.length * 0.13 + (hands - 50) / 180, 0.2, 0.97);
-  return { first, from, missed: from - first, minutes: 10 + 7 * (from - first - 1), broken, belts, cost, odds };
+  return { first, from, missed: from - first, minutes: 10 + 7 * (from - first - 1), broken, belts, cost, odds, helpers: helpers(g) };
 }
 export function rejoin(g: GameState) {
   const o = rejoinOffer(g) ?? refuse('There is no way back into this one.'), r = g.rally!, c = rcar(g), cls = weekendClass(g);
   if (!canPay(g, o.cost)) refuse('You cannot cover the parts.');
   post(g, 'Repairs', -o.cost, 'Overnight repairs at the rally', { entry: r.entry });
-  r.rejoined = true; delete r.broke; g.fatigue = clamp(g.fatigue + 18);
+  r.rejoined = true; delete r.broke; g.fatigue = clamp(g.fatigue + (o.helpers ? Math.max(4, 14 - o.helpers * 4) : 24));
+  for (const id of r.crew) { const p = personOf(g, id); if (p) p.rel = clamp(p.rel - 3); }
   if (!chance(g, o.odds)) { say(r, 'Overnight', 'You worked until three and it still would not move under its own power. That is that.', 'bad'); return; }
   for (const k of o.broken) { c.comps[k].cond = Math.max(c.comps[k].cond, range(g, 38, 56)); c.comps[k].known = c.comps[k].cond; c.comps[k].err = 8; c.comps[k].quality = Math.min(c.comps[k].quality, 0.75); delete r.limp[k]; }
   if (o.belts) relabel(c, 'belts', g.day);

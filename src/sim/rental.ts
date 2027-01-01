@@ -19,11 +19,11 @@ export interface RentalOffer { plan: RentalPlan; model: string; who: string; pri
 /** The same rally always has the same cars on offer, so looking twice changes nothing. */
 export function rentalOffers(g: GameState, e: Pick<Entry, 'event' | 'season' | 'level'>): RentalOffer[] {
   const ev = eventOf(g, e);
-  return RENTALS.map((plan) => {
+  return RENTALS.filter((p) => (ev.cup ? p.id === 'ranch' || p.id === 'spare' : p.id !== 'ranch')).map((plan) => {
     const h = { rng: hash(`${g.seed}|rent|${ev.id}|${e.season}|${plan.id}`) }, id = pick(h, plan.cars), miles = route(ev, e.level).miles;
-    const scale = plan.full ? 1 : (0.7 + CAR_BY_ID[id].price / 30000) * (0.75 + miles / 280);
-    return { plan, model: id, who: plan.full ? pick(h, ['Third Shift Motorsport', 'Gravel Lease', 'Borrowed Time Racing', 'Keys and Waiver']) : `${pick(h, FIRST)} ${pick(h, LAST)}`, price: Math.round((e.level === 'national' ? plan.national : plan.regional) * scale / 50) * 50 };
-  }).filter((o) => !CAR_BY_ID[o.model].works || e.level === 'national' || (hash(`${g.seed}|works|${ev.id}|${e.season}|${o.plan.id}`) >>> 0) % 10 < 4).filter((o) => o.plan.full || hash(`${g.seed}|spare|${ev.id}|${e.season}`) % 10 < 7);
+    const scale = plan.full ? 1 : plan.id === 'ranch' ? ({ fiesta: 1, impreza: 1.1, wrx: 1.35 }[id] ?? 1) : (0.7 + CAR_BY_ID[id].price / 30000) * (0.75 + miles / 280);
+    return { plan, model: id, who: plan.id === 'ranch' ? 'The ranch' : plan.full ? pick(h, ['Third Shift Motorsport', 'Gravel Lease', 'Borrowed Time Racing', 'Keys and Waiver']) : `${pick(h, FIRST)} ${pick(h, LAST)}`, price: Math.round((e.level === 'national' ? plan.national : plan.regional) * scale / 50) * 50 };
+  }).filter((o) => !CAR_BY_ID[o.model].works || e.level === 'national' || (hash(`${g.seed}|works|${ev.id}|${e.season}|${o.plan.id}`) >>> 0) % 10 < 4).filter((o) => o.plan.full || o.plan.id === 'ranch' || hash(`${g.seed}|spare|${ev.id}|${e.season}`) % 10 < 7);
 }
 export const FREE_CANCEL = 14;
 export function bookRental(g: GameState, e: Entry, kind: RentalKind) {

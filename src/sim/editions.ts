@@ -36,7 +36,14 @@ function edition(g: World, base: RallyEvent, season: number): RallyEvent {
   if (season < (g.vary ?? 2027)) return base;
   const h = roll(g, 'edition', base.id, season), first = season === 2027, notes: string[] = [], { dark, national } = standing(g, base, season);
   let ev: RallyEvent = { ...base, field: Math.round(base.field * range(h, first ? 0.94 : 0.85, first ? 1.06 : 1.15)) };
-  if (base.sprint) {
+  if (base.cup) {
+    // Same ranch, same four courses. Which ones get the extra passes changes.
+    if (!first) {
+      const courses = pick(h, [[3, 3, 3, 1], [3, 3, 2, 1], [2, 3, 3, 2], [3, 2, 3, 2], [4, 3, 3, 1]]), stages = courses.reduce((a, b) => a + b, 0);
+      ev.courses = courses; ev.regional = { ...base.regional, stages, miles: Math.round(base.regional.miles * (stages / 10) * range(h, 0.94, 1.06) * 10) / 10 };
+      if (chance(h, 0.5)) notes.push('Two of the courses run backwards this year.');
+    }
+  } else if (base.sprint) {
     // One road, run over and over. Some years it is the long way, some years they get fewer passes.
     const runs = first ? 4 : pick(h, [3, 4, 4, 4, 5]), each = base.regional.miles / base.regional.stages * (first ? 1 : range(h, 0.8, 1.06));
     ev.regional = { ...base.regional, stages: runs, miles: Math.round(runs * each) };
@@ -62,7 +69,7 @@ function edition(g: World, base: RallyEvent, season: number): RallyEvent {
     }
   }
   if (cut) { ev.regional = resize(ev.regional, CUT); if (ev.national) ev.national = resize(ev.national, CUT); notes.push('A road was lost, so the route has been shortened.'); }
-  ev.notes = notes; ev.dark = dark; ev.tbc = !dark && chance(roll(g, 'permit', base.id, season), base.sprint ? 0.35 : base.national ? 0.06 : 0.16);
+  ev.notes = notes; ev.dark = dark; ev.tbc = !dark && chance(roll(g, 'permit', base.id, season), base.cup ? 0.03 : base.sprint ? 0.35 : base.national ? 0.06 : 0.16);
   return ev;
 }
 interface Book { list: RallyEvent[]; by: Map<string, RallyEvent>; dates: { ev: RallyEvent; start: number; end: number }[] }

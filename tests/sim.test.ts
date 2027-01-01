@@ -195,7 +195,7 @@ describe('championships', () => {
     expect([1, 10, 11, 0].map((p) => pointsFor(ev('pines'), 'national', p))).toEqual([22, 3, 2, 1]);
   });
   it('puts every rally in exactly one table per level', () => {
-    for (const e of EVENTS) { expect(CHAMPS.some((c) => c.id === champOf(e, 'regional'))).toBe(!e.sprint); if (e.national) expect(['ara-nat', 'crc']).toContain(champOf(e, 'national')); }
+    for (const e of EVENTS) { expect(CHAMPS.some((c) => c.id === champOf(e, 'regional'))).toBe(!e.sprint || !!e.cup); if (e.national) expect(['ara-nat', 'crc']).toContain(champOf(e, 'national')); }
     for (const c of CHAMPS) expect(calendar(blank(), c.id, 2027).length).toBeGreaterThan(1);
   });
   it('keeps the best five and allows one round from another region', () => {

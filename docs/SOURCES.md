@@ -29,6 +29,7 @@ The rallies and schools in the game are fictional. Their dates, routes, fees and
 | Rallye des Érables | `beauce` | Rallye Beauce-Appalaches | <https://carsrally.ca/crc-info/event-calendar/> |
 | Slash Pile Rally | `pfr` | Pacific Forest Rally | <https://carsrally.ca/crc-info/event-calendar/> |
 | Wet Fern Rally | `tourdeforest` | Tour de Forest Rally | <https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states> |
+| Ranch Opener, Hill Country, Loblolly and Last Dust Rallysprints, the Hill Country Ranch Cup | `ranch1` to `ranch4` | Rally Ready's four rallysprints at the Rally Ranch in Dale, Texas | <https://rallyready.com/pages/rallysprint>, <https://rallyready.com/pages/rallysprint-compete> |
 | Old Friends Rallysprint | `mnrs` | Mike Nagle RallySprint | <https://www.americanrallyassociation.org/mike-nagle-rally>, with fees, stages and deadlines from the 2026 supplemental regulations and bulletins on its [notice board](http://webapp.sportity.com/channel/MNRS2026) |
 | Copper Gale Rally | `lspr` | Lake Superior Performance Rally | <https://www.americanrallyassociation.org/_files/ugd/247ab7_0158bbcdf08f4f6ba4ae7ccc67155a41.pdf> |
 | Rallye des Caps | `charlevoix` | Rallye de Charlevoix | <https://carsrally.ca/crc-info/event-calendar/> |
@@ -107,6 +108,15 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | Checking the light bar before night stages | [Frog Racing](https://sites.google.com/site/lefrogracing/tech/rally-service-crew) |
 | Hot brakes, failed scrutineering and finishing just ahead of sweep on a first rally | [DirtFish](https://dirtfish.com/?p=32099) |
 
+## Overnight service
+
+| In the game | Source |
+|---|---|
+| A night of 11 to 13 hours between the last control of one day and the first of the next | The itineraries in the 2026 Olympus Rally and Sno*Drift supplemental regulations: in at 21:35 and out at 11:00, in at 20:07 and out at 8:30, in at 23:01 and out at 11:00 |
+| Being more than a few minutes late out in the morning is penalized, and a day's crew goes to the main time control first | RCR 2027, 4.3 and 4.12.6 |
+| Free work on the car all night | An assumption, and not true everywhere. RCR 4.3.2 lets organizers hold cars in parc fermé between legs, and some service parks close or ban generators at night |
+| How long each big job takes, and what lost sleep does to a driver and crew | Estimates |
+
 ## How rallies change
 
 | In the game | Source |
@@ -115,6 +125,8 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | Rallies called off 13 days out when too few teams enter, with the whole fee refunded | The same regulations, 4.2 and 4.5: at least 20 entries by October 26 for a November 8 event |
 | Entry caps and a waiting list, paid first and refunded in full if there is no room | The same regulations, 4.2: 35 places, first paid first served, with a waitlist. Two bulletins then raised the cap to 37 and 38 |
 | Running the usual road in reverse some years | The same regulations. The 2026 event reversed the road used before |
+| The Ranch Cup: four Saturdays a year, ten stages on four short courses, 37.6 miles, a $450 entry, the last stages in the dark, and the ranch's own cars from $4,000 | Rally Ready's pages above, which describe the December 2026 round. The same format is assumed for the other three. Service times, transit, field size and refunds are estimates |
+| The Ranch Cup points table | Invented. The real rallysprints are four separate events with no season table that I could find |
 | Wet Fern Rally: 35 miles in four stages and a field of 44 | [ARA on the 2025 Tour de Forest](https://www.americanrallyassociation.org/post/huge-field-set-to-take-on-tour-de-forest-rally): 34.6 miles, four stages, 44 cars |
 
 Everything else about how events vary is an estimate: how far lengths, fees and dates move, how often permits fail, snow does not come or a road washes out, how often organizers take a year off, and how often a rally gains or loses its national round.

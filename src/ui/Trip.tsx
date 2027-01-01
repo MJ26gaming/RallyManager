@@ -23,6 +23,7 @@ import { personOf } from '../sim/people';
 import { model } from '../sim/vehicles';
 import type { Entry, GameState } from '../sim/types';
 import { hasNight } from '../sim/rally';
+import { serviceWords } from '../sim/night';
 import { useState } from 'react';
 import { act, go, toast } from './store';
 import { days, money, num, Seg } from './bits';
@@ -146,7 +147,7 @@ export function EventFacts({ g, ev, level, start, end }: { g: GameState; ev: Ral
         {hasNight({ event: ev.id }) && <tr><td>After dark</td><td className="r">Last loop*</td></tr>}
         <tr><td>Surface</td><td className="r">{surfaceText(ev)}</td></tr>
         <tr><td>Roughness</td><td className="r">{ev.rough <= 3 ? 'Smooth' : ev.rough <= 5 ? 'Average' : ev.rough <= 6 ? 'Rough' : 'Very rough'}*</td></tr>
-        <tr><td>Service</td><td className="r">{ev.services.join(', ')} min{est('services')}</td></tr>
+        <tr><td>Service</td><td className="r">{serviceWords(ev, level).join(', ')}{est('services')}</td></tr>
         <tr><td>Entry fee</td><td className="r">{ev.country === 'CA' ? 'C$' : '$'}{num(r.fee)}{est('fee')}{r.late > r.fee && <>, late {ev.country === 'CA' ? 'C$' : '$'}{num(r.late)}{est('late')}</>}</td></tr>
         <tr><td>Counts toward</td><td className="r">{champ ? `${CHAMP_BY_ID[champ].short}, ${pointsFor(ev, level, 1)} points for a win${CHAMP_BY_ID[champ].est ? '*' : ''}` : 'Nothing. It is for fun'}</td></tr>
         <tr><td>Typical field</td><td className="r">About {ev.field}{est('field')}</td></tr>

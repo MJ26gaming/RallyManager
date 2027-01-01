@@ -51,6 +51,10 @@ export interface RallyEvent {
   blurb: string;
   /** One road run several times. Scores toward no championship. */
   sprint?: boolean;
+  /** A series of its own, held on one property. Rounds count toward its table and nothing else. */
+  cup?: 'ranch';
+  /** Passes over each short course, one course to a loop. */
+  courses?: number[];
   /** Set on a season's own version of the event. See src/sim/editions.ts. */
   at?: { start: number; end: number };
   notes?: string[];
@@ -323,6 +327,38 @@ export const EVENTS: RallyEvent[] = [
     surface: { gravel: 1, tarmac: 0, snow: 0, sand: 0 }, rough: 5, speed: 46, weather: { dry: 0.3, wet: 0.68, snow: 0.02, ice: 0 }, temp: [38, 54],
     lateDays: 14, closeDays: 6, refundDays: 7, refundFee: 200, field: 36, est: [],
     blurb: 'One ten-mile forest road, run four times. A rallysprint in name only, and nobody is here for points.',
+  },
+  {
+    id: 'ranch1', name: 'Ranch Opener Rallysprint', series: 'ARA', region: 'Ranch Cup', town: 'Dale', state: 'TX', country: 'US', lat: 29.9261, lon: -97.5653,
+    start: '2027-02-20', end: '2027-02-20', sprint: true, cup: 'ranch', courses: [3, 3, 3, 1],
+    regional: { miles: 37.6, stages: 10, days: 1, fee: 450, late: 450 }, transit: 8, services: [30, 45, 30],
+    surface: { gravel: 1, tarmac: 0, snow: 0, sand: 0 }, rough: 4, speed: 42, weather: { dry: 0.7, wet: 0.3, snow: 0, ice: 0 }, temp: [42, 66],
+    lateDays: 11, closeDays: 2, refundDays: 14, refundFee: 225, field: 18, est: ['stages', 'miles', 'fee', 'transit', 'services', 'refund', 'deadlines', 'field'],
+    blurb: 'The first round of the cup. Cool air, soft ground, and everybody finding out what broke over the winter.',
+  },
+  {
+    id: 'ranch2', name: 'Hill Country Rallysprint', series: 'ARA', region: 'Ranch Cup', town: 'Dale', state: 'TX', country: 'US', lat: 29.9261, lon: -97.5653,
+    start: '2027-05-22', end: '2027-05-22', sprint: true, cup: 'ranch', courses: [3, 3, 3, 1],
+    regional: { miles: 37.6, stages: 10, days: 1, fee: 450, late: 450 }, transit: 8, services: [30, 45, 30],
+    surface: { gravel: 1, tarmac: 0, snow: 0, sand: 0 }, rough: 4, speed: 42, weather: { dry: 0.72, wet: 0.28, snow: 0, ice: 0 }, temp: [68, 90],
+    lateDays: 11, closeDays: 2, refundDays: 14, refundFee: 225, field: 18, est: ['stages', 'miles', 'fee', 'transit', 'services', 'refund', 'deadlines', 'field'],
+    blurb: 'Hot, dusty and done by dinner. Watch the temperature gauge, and drink more water than you want to.',
+  },
+  {
+    id: 'ranch3', name: 'Loblolly Rallysprint', series: 'ARA', region: 'Ranch Cup', town: 'Dale', state: 'TX', country: 'US', lat: 29.9261, lon: -97.5653,
+    start: '2027-10-23', end: '2027-10-23', sprint: true, cup: 'ranch', courses: [3, 3, 3, 1],
+    regional: { miles: 37.6, stages: 10, days: 1, fee: 450, late: 450 }, transit: 8, services: [30, 45, 30],
+    surface: { gravel: 1, tarmac: 0, snow: 0, sand: 0 }, rough: 4, speed: 42, weather: { dry: 0.78, wet: 0.22, snow: 0, ice: 0 }, temp: [56, 80],
+    lateDays: 11, closeDays: 2, refundDays: 14, refundFee: 225, field: 18, est: ['stages', 'miles', 'fee', 'transit', 'services', 'refund', 'deadlines', 'field'],
+    blurb: 'The same four courses with the summer worn into them. The last one is run in the dark.',
+  },
+  {
+    id: 'ranch4', name: 'Last Dust Rallysprint', series: 'ARA', region: 'Ranch Cup', town: 'Dale', state: 'TX', country: 'US', lat: 29.9261, lon: -97.5653,
+    start: '2027-12-11', end: '2027-12-11', sprint: true, cup: 'ranch', courses: [3, 3, 3, 1],
+    regional: { miles: 37.6, stages: 10, days: 1, fee: 450, late: 450 }, transit: 8, services: [30, 45, 30],
+    surface: { gravel: 1, tarmac: 0, snow: 0, sand: 0 }, rough: 4, speed: 42, weather: { dry: 0.72, wet: 0.27, snow: 0, ice: 0.01 }, temp: [42, 64],
+    lateDays: 11, closeDays: 2, refundDays: 14, refundFee: 225, field: 18, est: ['transit', 'services', 'refund', 'field'],
+    blurb: 'The season ender. Ten stages, a bonfire, and the last one under lights.',
   },
 ];
 
