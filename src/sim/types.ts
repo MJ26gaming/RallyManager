@@ -80,6 +80,8 @@ export interface Car {
   /** Rattle can color. */
   paint?: string;
   /** Vinyl, the number on the door, dirt from 0 to 100, and panels that came off another car. */
+  /** The MudWhale sticker. */
+  whale?: boolean;
   deco?: { id: 'belt' | 'twin' | 'low' | 'slash' | 'nose' | 'tail'; color: string };
   num?: number;
   mud?: number;
@@ -429,6 +431,8 @@ export interface EventReport {
   hired?: CareId;
   standings: { name: string; car: string; time: number | null; you: boolean }[];
   points?: { champ: ChampId; cat: Cat; pos: number; pts: number }[];
+  /** What the car was worth on the way there. */
+  worth?: number;
   /** How the weekend went against the others. Missing from reports written before v0.34. */
   fight?: Fight;
 }
@@ -494,6 +498,7 @@ export interface SvcTask {
   swapIn?: string[];
 }
 export interface Rally {
+  worth?: number;
   entry: string;
   event: string;
   phase: 'loadout' | 'tech' | 'recce' | 'loop' | 'stage' | 'snag' | 'service' | 'finish' | 'report';
@@ -744,5 +749,16 @@ export interface GameState {
   lifeDay: number;
   rounds: Round[];
   titles: Title[];
+  /** Super Champios past: who, how high, and where you were. */
+  whales?: {
+    season: number;
+    name: string;
+    car: string;
+    factor: number;
+    of: number;
+    you: { pos: number; factor: number } | null;
+    crew?: { name: string; yours: boolean };
+    vol?: { name: string; yours: boolean };
+  }[];
   goal: Goal | null;
 }

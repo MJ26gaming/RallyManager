@@ -19,7 +19,7 @@ import { contingency } from '../tires';
 import { hasBunk, needsDriver, wearRig } from '../towing';
 import { pulls } from '../travel';
 import type { EventReport, GameState, Skill } from '../types';
-import { carName, model } from '../vehicles';
+import { carName, carValue, model } from '../vehicles';
 import { entryOf, rcar } from './base';
 import { fightOf } from './fight';
 import { standings } from './stage';
@@ -170,6 +170,7 @@ export function buildReport(g: GameState): EventReport {
     ],
     pto: 0,
     fight: fightOf(g),
+    worth: r.worth ?? carValue(c),
     standings: cls.slice(0, 12).map(({ name, car, time, you }) => ({ name, car, time, you })),
   };
   c.history.push({

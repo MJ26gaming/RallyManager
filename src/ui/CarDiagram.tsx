@@ -1,3 +1,4 @@
+import whale from '../assets/whale.webp';
 import type { Spot } from '../sim/decals';
 import { COMP, COMPS, type CompKey } from '../data/cars';
 import { model } from '../sim/vehicles';
@@ -228,11 +229,14 @@ export function CarDiagram({
   sel,
   onPick,
   decals = {},
+  crown,
 }: {
   car: Car;
   sel?: CompKey;
   onPick: (k: CompKey) => void;
   decals?: Partial<Record<Spot, string>>;
+  /** Last year's Super Champio. */
+  crown?: boolean;
 }) {
   const clip = useId();
   const base = SHAPE[model(car).id],
@@ -309,6 +313,12 @@ export function CarDiagram({
               )
             );
           })}
+        {car.whale && !car.project?.length && (
+          <g transform="rotate(-4 505 112)" aria-hidden="true">
+            <image href={whale} x="478" y="103" width="56" height="22.7" />
+            {crown && <path d="M516 105 l-2 -9 l5 4 l3 -6 l3 6 l5 -4 l-2 9 Z" fill="#f2c200" stroke="#17211c" strokeWidth="1" />}
+          </g>
+        )}
         <rect x="300" y={38 + (s.vent ?? 0)} width="34" height="9" rx="2" fill={s.paint} stroke="#17211c" strokeWidth="2" />
         <rect
           x={s.ends?.[0] ?? 42}

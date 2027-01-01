@@ -13,6 +13,7 @@ export type Part =
   | 'upgrades'
   | 'media'
   | 'books'
+  | 'whale'
   | 'season'
   | 'protest'
   | 'contingency'
@@ -83,6 +84,15 @@ export const PARTS: Entry[] = [
     title: 'The full accounts',
     why: 'There is enough in the ledger to add up. You may prefer not to look.',
     to: 'finances',
+    when: (g) => ran(g) > 0,
+  },
+  {
+    id: 'whale',
+    name: 'the MudWhale',
+    title: 'MudWhale Super Champio',
+    why: 'You did not enter this. Nobody does. You have a WhaleFactor now, and it is higher than you would think, because your car is not worth much.',
+    to: 'standings',
+    tab: 'whale',
     when: (g) => ran(g) > 0,
   },
   { id: 'media', name: 'photographers', title: '', why: '', to: 'calendar', quiet: true, when: (g) => ran(g) > 0 },

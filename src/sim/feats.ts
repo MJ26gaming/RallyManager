@@ -222,6 +222,15 @@ export const FEATS: Feat[] = [
     of: 5,
     at: (_, x) => distinct(x.fin.map((r) => r.event)),
   },
+  mile('champio', 'champio', 'Results', 'Super Champio', 'End a year with the highest WhaleFactor'),
+  {
+    id: 'helpchampio',
+    group: 'People',
+    name: 'Somebody Has to Hold the Radio',
+    how: 'Win the Crew 4 Champio for your crew, or the Volunteerer Champio yourself',
+    of: 1,
+    at: (g) => yes(g.whales?.some((w) => w.crew?.yours || w.vol?.yours)),
+  },
   {
     id: 'fifteen',
     group: 'Going places',

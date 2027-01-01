@@ -2096,3 +2096,15 @@ body.testing {
   padding-top: 14px;
   margin: 4px 0 0;
 }
+.whale {
+  background: #000;
+  padding: 0;
+  overflow: hidden;
+}
+.whale img {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  margin: 0 auto;
+}

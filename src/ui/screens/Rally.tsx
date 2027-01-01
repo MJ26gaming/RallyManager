@@ -1,3 +1,4 @@
+import { WhaleLine } from '../Whale';
 import { FAULT } from '../../data/faults';
 import {
   fixAtRally,
@@ -1613,6 +1614,7 @@ export function ReportView({ r }: { r: EventReport }) {
           {r.points.map((p) => `${p.pts} ${p.cat === 'overall' ? 'overall' : `in ${CAT_NAME[p.cat]}`}`).join(', ')}.
         </p>
       )}
+      <WhaleLine r={r} />
       {r.award && <p className="note board">{r.award}</p>}
       <details>
         <summary>Stage by stage</summary>

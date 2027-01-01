@@ -1,3 +1,6 @@
+import { stick } from '../sim/look';
+import { isOpen } from '../sim/unfold';
+import { crowned, whaleOf } from '../sim/whale';
 import { DECO, DECO_COST, doorNumber, mudWord, peel, setNumber, VINYL, wash, WASH_COST, wrap } from '../sim/look';
 import { useEffect, useState } from 'react';
 import { STEPS, SWAP_BY_ID, swapFor, UP } from '../data/builds';
@@ -230,7 +233,8 @@ function wearWords(w: Partial<Record<string, number>> = {}) {
 export function PaintPanel({ c }: { c: Car }) {
   const [no, setNo] = useState(String(doorNumber(c))),
     [roll, setRoll] = useState(c.deco?.color ?? VINYL[0][0]),
-    mud = c.mud ?? 0;
+    mud = c.mud ?? 0,
+    g = useGame();
   useEffect(() => {
     setNo(String(doorNumber(c)));
     setRoll(c.deco?.color ?? VINYL[0][0]);
@@ -344,6 +348,14 @@ export function PaintPanel({ c }: { c: Car }) {
           </button>
         )}
       </div>
+      {(c.whale || (isOpen(g, 'whale') && g.reports.some((r) => whaleOf(r)))) && (
+        <label className="check">
+          <input type="checkbox" checked={!!c.whale} onChange={() => act((s) => stick(s, c.id))} />
+          <span>
+            MudWhale sticker{crowned(g) ? ', with the crown' : ''}. <small>Free. It makes no difference to anything.</small>
+          </span>
+        </label>
+      )}
       <small>
         Vinyl is {money(DECO_COST)} a design. Businesses that want to be seen like a car that looks the part. The ones backing you get their
         name behind the door.

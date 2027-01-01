@@ -168,3 +168,7 @@ Fuel use, upkeep, parking, insurance, the driver's pay, the course, season disco
 Build hours, upgrade gains, swap prices, auction prices and spirit awards are estimates or invented.
 
 The lateness count is simplified: it covers service, and roadside repairs beyond ten minutes.
+
+## MudWhale
+
+The MudWhale Super Champio is real. Its name and artwork are used with permission, and are the one exception to the rule that series in the game are invented. The WhaleFactor formula is theirs. The $3,000 taken off for safety equipment, the $500 floor, and how the Crew 4 and Volunteerer Champios are scored were made up for the game.

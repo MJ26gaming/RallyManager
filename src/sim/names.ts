@@ -16,4 +16,6 @@ export function rename(g: GameState, driver: string, team: string) {
   g.name = t;
   for (const r of g.reports) for (const x of r.standings) if (x.you) x.name = d;
   for (const c of g.titles) for (const x of c.top) if (x.you) x.name = d;
+  for (const w of g.whales ?? []) if (w.you?.pos === 1) w.name = d;
+  for (const w of g.whales ?? []) if (w.vol?.yours) w.vol.name = d;
 }

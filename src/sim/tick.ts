@@ -1,3 +1,4 @@
+import { closeWhale } from './whale';
 import { unfold } from './unfold';
 import { creep, nextYear, raiseFor, trimmed } from './household';
 import { applyLinked, isLinked, laterDay } from './linked';
@@ -260,6 +261,7 @@ function newYear(g: GameState, y: number) {
   }
   // A name fades a little every winter, unless there is not much of one yet.
   g.rep = clamp(g.rep - Math.max(0, g.rep - 30) * 0.1);
+  closeWhale(g, y - 1);
   closeSeason(g, y - 1);
   checkGoal(g);
   rivalWinter(g, y);

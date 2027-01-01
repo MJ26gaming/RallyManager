@@ -26,7 +26,7 @@ import { borrowed, hasBunk, ROAD, roadCrash, semi, towTrouble, wearRig, wreckLoa
 import { brakeRisk, pulledOver, weakSpot } from '../trailer';
 import { canCross, needsPassport, pulls } from '../travel';
 import type { Car, Entry, GameState, Racer, Rally, Stage, Surf } from '../types';
-import { bestTires, reveal, sparePrice, onShow } from '../vehicles';
+import { bestTires, carValue, onShow, reveal, sparePrice } from '../vehicles';
 import { PLATED_TIRES, rims, wheelRoom } from '../wheels';
 import { entryOf, rcar, say } from './base';
 import { defaultKind, presetTires, theirSpares } from './fitting';
@@ -197,6 +197,7 @@ export function beginRally(g: GameState, e: Entry) {
   const theirs = rentalTires(g, e),
     taken = theirs ?? [...main, ...alt].map((t) => t.id).slice(0, wheelRoom(g, e));
   g.rally = {
+    worth: carValue(c),
     entry: e.id,
     event: ev.id,
     phase: 'loadout',

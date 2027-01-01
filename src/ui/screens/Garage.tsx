@@ -1,3 +1,4 @@
+import { crowned } from '../../sim/whale';
 import { isOpen } from '../../sim/unfold';
 import { StillToCome } from '../Later';
 import { placed } from '../../sim/decals';
@@ -238,6 +239,7 @@ function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own' }) {
                 car={c}
                 sel={k}
                 onPick={setK}
+                crown={crowned(g)}
                 decals={Object.fromEntries(Object.entries(placed(g)).map(([k, s]) => [k, s.name]))}
               />
               <div className="stats">

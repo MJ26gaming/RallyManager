@@ -37,6 +37,12 @@ export function peel(g: GameState, carId: string) {
   if (!c.deco) refuse('There is nothing to peel off.');
   delete c.deco;
 }
+/** Free, and crooked however you do it. */
+export function stick(g: GameState, carId: string) {
+  const c = mine(g, carId);
+  if (c.whale) delete c.whale;
+  else c.whale = true;
+}
 /** The number on the door until you choose one. */
 export const doorNumber = (c: Car) => c.num ?? ((c.year * 7 + c.id.length * 31) % 89) + 10;
 export function setNumber(g: GameState, carId: string, n: number) {

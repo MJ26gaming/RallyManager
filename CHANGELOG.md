@@ -1,5 +1,9 @@
 # What changed
 
+## v0.37
+
+The MudWhale Super Champio. No classes, no sanctioning body, no rules, one formula: stage miles times average speed, divided by the value of your car less its safety equipment. Everybody who starts a rally is in it, and the highest WhaleFactor on December 31 wins. A Geo Metro that keeps turning up can beat a Rally2 car that costs more than your house. There is a Crew 4 Champio for whoever kept a car going longest, a Volunteerer Champio for weekends given away, and a sticker.
+
 ## v0.36.1
 
 Realistic is now the hardest difficulty, above Brutal. Only the names changed places: a new career starts on the same balance as before, and careers under way keep theirs.
