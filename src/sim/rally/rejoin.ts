@@ -106,6 +106,8 @@ export function rejoin(g: GameState) {
       x.pos = 0;
       x.gap = 0;
       x.note = 'missed';
+      delete x.place;
+      delete x.lost;
     } else {
       r.next = i;
       settleStage(g, null, ['You were not there. The car was on stands.'], r.aggro);

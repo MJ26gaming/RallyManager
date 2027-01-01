@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { GameState } from '../sim/types';
 import { Refusal } from '../sim/core';
 import { saveGame } from './db';
-import { noteNo } from './Playtest';
+import { noteAct, noteNo } from './Playtest';
 
 export type Screen = 'dashboard' | 'calendar' | 'map' | 'garage' | 'team' | 'finances' | 'rally' | 'standings' | 'career';
 interface Ui {
@@ -41,6 +41,8 @@ const sub = (f: () => void) => {
   };
 };
 
+/** The career on screen, if there is one. */
+export const playing = () => ui.game;
 export const useUi = () => useSyncExternalStore(sub, () => ui);
 export const useGame = () => useUi().game!;
 export const set = (p: Partial<Ui>) => {
@@ -108,6 +110,7 @@ export function act<T>(f: (g: GameState) => T): T | undefined {
     set({ game: next });
     if (had) cheer(Object.keys(next.feats!).filter((k) => had[k] === undefined));
     persist();
+    noteAct();
     return out;
   } catch (e) {
     if (e instanceof Refusal) {

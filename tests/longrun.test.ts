@@ -10,6 +10,7 @@ const fresh = (x = {}) => newGame({ ...DEFAULT_SETUP, seed: 'long', ...x });
 describe('a career that lasts ten years', () => {
   it('lets a household live within a smaller paycheck, slowly', () => {
     const g = fresh();
+    g.jobSince = 0;
     g.job.takeHome = 3800;
     g.job.living = 4200;
     cutBack(g);
@@ -51,6 +52,8 @@ describe('a career that lasts ten years', () => {
       expect(g.over).toBeFalsy();
       expect(g.seasons).toHaveLength(10);
       expect(g.job.takeHome).toBeGreaterThan(g.job.living);
+      // It only means something if the thing it guards against happened.
+      expect(g.ledger.some((t) => t.memo.startsWith('Severance'))).toBe(true);
     },
     20000,
   );

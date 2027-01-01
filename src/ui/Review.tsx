@@ -17,7 +17,7 @@ export function SeasonReview({ year, onClose }: { year: number; onClose: () => v
     }
   };
   return (
-    <Modal wide title={`${year} season review`} onClose={onClose}>
+    <Modal wide title={`${year} season review`} spot="season review" onClose={onClose}>
       <div className="stack">
         <div className="tale">
           {r.text.map((t) => (

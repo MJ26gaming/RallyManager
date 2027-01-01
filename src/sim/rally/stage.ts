@@ -16,7 +16,7 @@ import { bend, cornerWear } from '../wheels';
 import { AGGRO, clock, entryOf, rcar, say } from './base';
 import { startLoop, takenTires } from './fitting';
 import { onPaper } from './fight';
-import { incidentRisk, mechRisk, paceFactors, ruts, SETTING, setWear, skyOf, strange, surfKey } from './pace';
+import { incidentRisk, mechRisk, paceFactors, ruts, SETTING, setWear, skyOf, strange, surfKey, going, ground } from './pace';
 import { stall, turn } from './snag';
 import { autoAssign, byNeed, doService, openService } from './service';
 import { comeback } from './rejoin';
@@ -91,11 +91,7 @@ export function runStage(g: GameState, aggro: Aggro) {
   const sk = surfKey(st, w),
     pct = paceFactors(g, st, aggro).reduce((s, f) => s + f.v, 0);
   const wobble = norm(g) * (1.5 - g.skills.consistency / 110);
-  let time =
-    st.base *
-    (1 + (pct + wobble) / 100) *
-    (w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1) *
-    (st.night ? (c.lights ? 1.01 : 1.035) : 1);
+  let time = st.base * (1 + (pct + wobble) / 100) * ground(g, st);
   const clean = time;
   let crash = 0;
   for (const t of [jumpStart(g, st.n), st.chicane && chicane(g, st.chicane, st.n)]) if (t) lines.push(t);
@@ -344,7 +340,7 @@ const STOPPED = [
 function scratchTime(g: GameState, st: Stage, aggro: Aggro): boolean {
   const r = g.rally!,
     w = skyOf(r, st),
-    mult = w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1,
+    mult = going(w),
     mine = paceFactors(g, st, 'normal').reduce((s, f) => s + f.v, 0);
   const alive = r.field.filter((x) => !x.out).sort((a, b) => a.pace - b.pace),
     ahead = alive.filter((x) => x.pace < mine).length;
@@ -384,7 +380,7 @@ export function settleStage(g: GameState, time: number | null, lines: string[], 
     st = r.stages[r.next],
     w = skyOf(r, st),
     cls = weekendClass(g);
-  const mult = w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1,
+  const mult = going(w),
     was = classNow(g);
   for (const x of r.field) {
     if (x.out) {
@@ -419,6 +415,22 @@ export function settleStage(g: GameState, time: number | null, lines: string[], 
     ...(time === null ? {} : { place: placeNow(g) }),
   });
 }
+/** Time lost after the clock stopped, at the roadside. The stage is not settled until you are moving again. */
+export function addTime(g: GameState, lost: number): string {
+  const r = g.rally!,
+    res = r.results[r.results.length - 1],
+    was = res.place;
+  r.total += lost;
+  if (res.time !== null) {
+    res.time += lost;
+    res.gap += lost;
+    res.lost = (res.lost ?? 0) + lost;
+    res.pos = 1 + r.field.filter((x) => x.cls === weekendClass(g) && (x.times[x.times.length - 1] ?? Infinity) < res.time!).length;
+    res.place = placeNow(g);
+  }
+  return was && res.place && res.place > was ? ` That drops you to P${res.place} in class.` : '';
+}
+/** Your place in class. A tie goes to the other car, here and in the standings. */
 const placeNow = (g: GameState) => classNow(g).ahead.length + 1;
 /** The class as it stands, without you in it. */
 const classNow = (g: GameState) => {
@@ -426,7 +438,7 @@ const classNow = (g: GameState) => {
     cls = weekendClass(g),
     mine = r.total + r.penalties,
     xs = r.field.filter((x) => x.cls === cls && !x.out).sort((a, b) => a.total - b.total);
-  return { xs, ahead: xs.filter((x) => x.total < mine) };
+  return { xs, ahead: xs.filter((x) => x.total <= mine) };
 };
 /** What the stage did to the fight you are in. Nothing on the first stage, when there is no fight yet. */
 function duel(g: GameState, was: ReturnType<typeof classNow>, time: number): string | null {

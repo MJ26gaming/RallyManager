@@ -47,6 +47,19 @@ export const disposable = (g: GameState) =>
   (g.loan?.monthly ?? 0) -
   (g.lien?.monthly ?? 0) -
   (g.cover && g.rig ? coverCost(g) : 0);
+/** Saturdays you have promised to an employer. */
+export const promised = (g: GameState) => [
+  ...(g.later ?? []).filter((l) => l.k === 'cover').map((l) => l.day),
+  ...(g.duty !== undefined && g.duty >= g.day ? [g.duty] : []),
+];
+/** The job ended, and so did everything you owed it. */
+export function quitPromises(g: GameState) {
+  if (g.later) g.later = g.later.filter((l) => l.k !== 'cover');
+  delete g.duty;
+  g.decisions = g.decisions.filter(
+    (d) => !d.choices.some((c) => c.fx.some((f) => f.t === 'standing' || f.t === 'raise' || f.t === 'approve')),
+  );
+}
 export const dayRate = (g: GameState) => Math.round((g.job.takeHome * 12) / 260);
 /** True when the player runs their own shop, so nobody approves or pays for days off. */
 export const boss = (g: GameState) => g.job.id === 'shop';

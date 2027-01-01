@@ -1,7 +1,7 @@
 import { jobMoved } from './workshop';
 import { JOBS, type Job } from '../data/constants';
 import { benefits } from './layoff';
-import { boss, laid, costIndex, dayRate, mail, post, refuse, uid } from './core';
+import { boss, laid, costIndex, dayRate, mail, post, refuse, uid, quitPromises } from './core';
 import { chance, clamp, hash, norm, range } from './rng';
 import type { GameState } from './types';
 
@@ -101,6 +101,7 @@ export function takeJob(g: GameState, job: GameState['job']) {
   if (boss(g)) closeShop(g, true);
   delete g.laid;
   delete g.rumor;
+  quitPromises(g);
   g.job = { ...job };
   g.pto = 2;
   g.standing = 60;
@@ -135,6 +136,7 @@ export function openShop(g: GameState) {
   post(g, 'Shop', -SHOP.cost, 'Lift, welder, deposit and insurance');
   delete g.laid;
   delete g.rumor;
+  quitPromises(g);
   g.clients = 18;
   g.closed = 0;
   g.jobSince = g.day;

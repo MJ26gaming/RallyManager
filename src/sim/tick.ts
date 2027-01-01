@@ -1,3 +1,4 @@
+import { creep, nextYear, raiseFor, trimmed } from './household';
 import { applyLinked, isLinked, laterDay } from './linked';
 import { closing, review } from './review';
 import { clockIn, seenAgain } from './story';
@@ -191,13 +192,10 @@ function awayDay(g: GameState, e: Entry, day: number): number {
   post(g, 'Unpaid leave', -dayRate(g) * (need - paid), `Out of PTO, ${fmtDay(day)}`, { entry: e.id });
   return paid;
 }
-/** Some of every raise is spoken for before it arrives. */
-const creep = (more: number) => Math.max(0, more) * 0.35;
-/** When the pay no longer covers the life it used to, the household cuts back a little each month. */
+/** Living costs for the month, after any cutting back. */
 export function cutBack(g: GameState) {
-  const j = g.job;
-  if (laid(g) || j.takeHome <= 0 || (boss(g) && g.day - (g.jobSince ?? 0) < 365) || j.living <= j.takeHome * 0.88) return;
-  const aim = j.takeHome * 0.8;
+  const living = trimmed(g, g.job, g.day);
+  if (living === g.job.living) return;
   if (!g.mail.some((m) => m.subject === 'The household budget' && g.day - m.day < 300))
     mail(
       g,
@@ -206,7 +204,7 @@ export function cutBack(g: GameState) {
       'We are spending like you still have the old paycheck. The streaming services are gone, the good cheese is gone, and we are looking at a smaller place. It will take a few months to show.',
       'info',
     );
-  j.living = Math.round(Math.max(aim, j.living * 0.96) / 5) * 5;
+  g.job.living = living;
 }
 function newYear(g: GameState, y: number) {
   const reps = g.reports.filter((r) => r.season === y - 1),
@@ -228,9 +226,10 @@ function newYear(g: GameState, y: number) {
   trailerYear(g, y);
   settlePacts(g, y);
   settleCare(g, y);
-  if (laid(g)) g.job.living = Math.round((g.job.living * 1.022) / 5) * 5;
-  else if (boss(g)) {
-    g.job.living = Math.round((g.job.living * 1.022) / 5) * 5;
+  const before = g.job.takeHome,
+    next = nextYear(g, g.job);
+  g.job.living = next.living;
+  if (boss(g)) {
     mail(
       g,
       'Your accountant',
@@ -238,12 +237,10 @@ function newYear(g: GameState, y: number) {
       `The shop is on track for about $${g.job.takeHome.toLocaleString('en-US')} a month. Living costs rose about 2%. Please stop paying for brake pads from the business account.`,
       'info',
     );
-  } else {
-    const raise = clamp((g.standing - 40) * 0.0009, 0, 0.05) + 0.006;
-    const before = g.job.takeHome;
+  } else if (!laid(g)) {
+    const raise = raiseFor(g.standing);
     g.job.salary = Math.round((g.job.salary * (1 + raise)) / 100) * 100;
-    g.job.takeHome = Math.round((g.job.takeHome * (1 + raise)) / 5) * 5;
-    g.job.living = Math.round((g.job.living * 1.022 + creep(g.job.takeHome - before * 1.022)) / 5) * 5;
+    g.job.takeHome = next.takeHome;
     const lost = Math.max(0, g.pto - 5);
     g.pto = Math.min(5, g.pto);
     mail(

@@ -9,7 +9,7 @@ import { fmtFull } from '../../sim/dates';
 import { SCENARIOS, SCENARIO_BY_ID } from '../../data/scenarios';
 import { deleteGame, importGame, listGames, loadGame, type SaveInfo } from '../db';
 import { openGame, toast } from '../store';
-import { Brief } from '../Playtest';
+import { Brief, useSpot } from '../Playtest';
 import { money, Panel, Seg } from '../bits';
 
 export function Title() {
@@ -127,6 +127,7 @@ function localPay(jobId: string, home: string) {
   };
 }
 function Create({ onBack }: { onBack: () => void }) {
+  useSpot('career setup');
   const [s, setS] = useState<Setup>(DEFAULT_SETUP),
     [q, setQ] = useState('Kansas City, MO'),
     [open, setOpen] = useState(false);

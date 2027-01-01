@@ -40,7 +40,7 @@ import { Who } from '../RivalCard';
 import { KNACK } from '../../sim/knack';
 import { clockAt, nightAfter, serviceName, spell } from '../../sim/night';
 import { Board } from '../Board';
-import { FightCard, Places, Tale, worth } from '../Fight';
+import { FightCard, Places, StageTable, Tale, worth } from '../Fight';
 import { Tip } from '../Intro';
 import { chicaneOdds } from '../../sim/protest';
 
@@ -1472,7 +1472,8 @@ function Finish({ g }: { g: GameState }) {
     pos = rows.findIndex((x) => x.you) + 1,
     e = R.entryOf(g),
     chk = estimate(g, e).check,
-    back = R.rejoinOffer(g);
+    back = R.rejoinOffer(g),
+    done = R.fightOf(g);
   return (
     <>
       <StageCard g={g} />
@@ -1495,10 +1496,8 @@ function Finish({ g }: { g: GameState }) {
             ? `${r.out.why}. ${r.out.result === 'crashed' ? 'You are both all right. Winch the car onto the trailer and think about it on the drive.' : 'Strap it down. There will be others.'}`
             : `${R.clock(r.total + r.penalties)} on stage. The car rolls onto the trailer under its own power, which is the whole point.`}
         </p>
-        <Tale lines={R.tale(g)} />
-        {r.paper !== undefined && (
-          <Places f={{ paper: r.paper, rows: r.results.map((x) => [x.time, x.pos, x.place ?? 0]), tale: [] }} of={rows.length} />
-        )}
+        {done && <Tale lines={done.tale} />}
+        {done && <Places f={done} of={rows.length} />}
       </Panel>
       <Board g={g} />
       <Panel title="The way home">
@@ -1617,6 +1616,7 @@ export function ReportView({ r }: { r: EventReport }) {
       {r.award && <p className="note board">{r.award}</p>}
       <details>
         <summary>Stage by stage</summary>
+        {r.fight && <StageTable f={r.fight} />}
         <ul className="list">
           {r.log.map((l, i) => (
             <li key={i}>{l}</li>

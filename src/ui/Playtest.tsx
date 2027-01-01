@@ -1,37 +1,53 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { version } from '../../package.json';
 import { fmtDay, yearOf } from '../sim/dates';
 import { Modal } from './bits';
-import { ASKS, blank, dateKey, refused, see, spend, summary, type Ask, type PlayLog } from './playlog';
-import { toast, useUi } from './store';
+import { acted, ASKS, blank, refused, scrub, see, spend, summary, timer, type Ask, type PlayLog } from './playlog';
+import { playing, toast, useUi } from './store';
 
 const KEY = 'privateer-playtest',
   BEAT = 5,
   IDLE = 90;
-function read(): PlayLog | null {
+/** The stored notes. `ok` is false when this browser will not store anything, which is not the same as having none. */
+function read(): { ok: boolean; log: PlayLog | null } {
+  let raw: string | null;
   try {
-    const x = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return x && typeof x === 'object' && x.marks && x.days ? { ...blank(), ...x } : null;
+    raw = localStorage.getItem(KEY);
   } catch {
-    return null;
+    return { ok: false, log: null };
+  }
+  try {
+    const x = JSON.parse(raw ?? 'null');
+    return { ok: true, log: x && typeof x === 'object' && x.marks ? { ...blank(), ...x } : null };
+  } catch {
+    return { ok: true, log: null };
   }
 }
-let log: PlayLog | null = typeof localStorage === 'undefined' ? null : read();
+const first = read();
+let log = first.log,
+  kept = first.ok;
 const subs = new Set<() => void>();
+const tell = () => subs.forEach((f) => f());
 function put(l: PlayLog | null) {
   log = l;
   try {
     if (l) localStorage.setItem(KEY, JSON.stringify(l));
     else localStorage.removeItem(KEY);
+    kept = true;
   } catch {
-    /* A full or private browser still gets to play. */
+    kept = false; // A full or locked browser still gets to play. The line at the top says so.
   }
-  subs.forEach((f) => f());
+  tell();
 }
-/** Another tab may have written since. The stored copy is the one that counts. */
+/** Another tab may have written, or erased, since. The stored copy is the one that counts, if there is a store. */
 const change = (f: (l: PlayLog) => PlayLog) => {
-  const l = read() ?? log;
+  const s = read(),
+    l = s.ok && kept ? s.log : log;
   if (l?.on) put(f(l));
+  else if (l !== log) {
+    log = l;
+    tell();
+  }
 };
 const sub = (f: () => void) => {
   subs.add(f);
@@ -40,19 +56,58 @@ const sub = (f: () => void) => {
   };
 };
 export const useLog = () => useSyncExternalStore(sub, () => log);
-export const startLog = () => put({ ...(read() ?? blank()), on: true });
-export const noteNo = (text: string) => change((l) => refused(l, text));
+export const startLog = () => put({ ...(log ?? blank()), on: true });
+export const noteNo = (text: string) => change((l) => refused(l, scrub(text, playing())));
 export const noteWords = () => change((l) => ({ ...l, words: l.words + 1 }));
+export const noteAct = () => change((l) => acted(l, new Date()));
 
-/** The link for testers ends in ?playtest. */
-if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('playtest') && !log?.on) startLog();
+/* The link for testers ends in ?playtest. It is taken off the address once used, so a reload does not undo a stop.
+   Opening the link again picks up where the notes left off. */
+if (typeof window !== 'undefined') {
+  const url = new URL(location.href);
+  if (url.searchParams.has('playtest')) {
+    if (!log?.on) startLog();
+    if (kept) {
+      url.searchParams.delete('playtest');
+      history.replaceState(null, '', url);
+    }
+  }
+  addEventListener('storage', (e) => {
+    if (e.key !== null && e.key !== KEY) return;
+    log = read().log;
+    tell();
+  });
+}
 
-function Stuck({ onClose }: { onClose: () => void }) {
+/* ---------- Where they are, and for how long ---------- */
+let base = 'title';
+const open: string[] = [];
+const spot = () => open[open.length - 1] ?? base;
+const SUMMARY = 'playtest summary';
+const clock = timer(IDLE * 1000, (secs) => {
+  const at = spot();
+  if (at !== SUMMARY) change((l) => spend(l, secs, at, new Date(), !!playing()));
+});
+const flush = () => clock.flush(performance.now());
+/** Name the window on top while it is open. */
+export function useSpot(name: string | null) {
+  useEffect(() => {
+    if (name === null) return;
+    flush();
+    open.push(name);
+    return () => {
+      flush();
+      open.splice(open.lastIndexOf(name), 1);
+    };
+  }, [name]);
+}
+
+function Stuck({ at, onClose }: { at: string; onClose: () => void }) {
   const ui = useUi(),
     [ask, setAsk] = useState<Ask>('word'),
     [text, setText] = useState('');
   return (
-    <Modal title="Stuck?" onClose={onClose}>
+    <Modal title="Stuck?" spot={null} onClose={onClose}>
       <form
         className="tight"
         onSubmit={(e) => {
@@ -61,7 +116,7 @@ function Stuck({ onClose }: { onClose: () => void }) {
             day = g ? `${fmtDay(g.day)} ${yearOf(g.day)}` : 'before a career';
           change((l) => ({
             ...l,
-            notes: [...l.notes, { at: l.secs, ask, text: text.trim().slice(0, 300), screen: g ? ui.screen : 'title', day }],
+            notes: [...l.notes, { at: l.secs, ask, text: text.trim().slice(0, 300), screen: at, day }],
           }));
           onClose();
           toast('Noted. Carry on');
@@ -88,24 +143,30 @@ function Stuck({ onClose }: { onClose: () => void }) {
 /** Also in the corner of every window, because the page behind one cannot be clicked. */
 export function StuckButton() {
   const l = useLog(),
-    [open, setOpen] = useState(false);
+    [at, setAt] = useState<string | null>(null);
   if (!l?.on) return null;
   return (
     <>
-      <button type="button" className="quiet" onClick={() => setOpen(true)}>
+      <button type="button" className="quiet" data-stuck onClick={() => setAt(spot())}>
         Stuck?
       </button>
-      {open && <Stuck onClose={() => setOpen(false)} />}
+      {at !== null && <Stuck at={at} onClose={() => setAt(null)} />}
     </>
   );
 }
 function Summary({ l, onClose }: { l: PlayLog; onClose: () => void }) {
-  const text = summary(l, version),
-    [sure, setSure] = useState(false);
+  // Taken when the window opens, so it does not move while somebody is copying it.
+  const [text] = useState(() => summary(l, version)),
+    [sure, setSure] = useState(false),
+    [said, setSaid] = useState(''),
+    box = useRef<HTMLTextAreaElement>(null);
   return (
-    <Modal wide title="Playtest summary" onClose={onClose}>
+    <Modal wide title="Playtest summary" spot={SUMMARY} onClose={onClose}>
       <p>This has not been sent to anybody. Copy it and send it to whoever asked you to play.</p>
-      <pre className="playlog">{text}</pre>
+      <textarea ref={box} className="playlog" readOnly rows={16} aria-label="Playtest summary" value={text} />
+      <p role="status" className="said">
+        {said}
+      </p>
       <div className="row">
         <button
           type="button"
@@ -113,9 +174,11 @@ function Summary({ l, onClose }: { l: PlayLog; onClose: () => void }) {
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(text);
-              toast('Copied');
+              setSaid('Copied.');
             } catch {
-              toast('This browser will not copy. Select the text instead', true);
+              box.current!.focus();
+              box.current!.select();
+              setSaid('This browser will not copy it for you. The text is selected, so copy it the usual way.');
             }
           }}
         >
@@ -149,9 +212,14 @@ function Summary({ l, onClose }: { l: PlayLog; onClose: () => void }) {
 export function PlaytestStrip() {
   const l = useLog(),
     ui = useUi(),
-    [open, setOpen] = useState(false),
+    [sum, setSum] = useState(false),
     on = !!l?.on,
-    where = ui.game ? ui.screen : 'title';
+    r = ui.game?.rally,
+    where = !ui.game
+      ? 'title'
+      : ui.screen === 'rally' && r
+        ? `rally, ${r.svc?.night ? 'overnight' : r.phase}`
+        : `${ui.screen}${ui.tab ? `, ${ui.tab}` : ''}`;
   useEffect(() => {
     if (on && ui.game) change((x) => see(x, ui.game!));
   }, [on, ui.game]);
@@ -159,33 +227,53 @@ export function PlaytestStrip() {
     document.body.classList.toggle('testing', on);
   }, [on]);
   useEffect(() => {
+    flush();
+    base = where;
+  }, [where]);
+  useEffect(() => {
     if (!on) return;
-    let last = Date.now();
-    const here = () => {
-      last = Date.now();
-    };
-    const evs = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'wheel'] as const;
-    evs.forEach((e) => addEventListener(e, here, { passive: true, capture: true }));
-    const t = setInterval(() => {
-      if (document.visibilityState === 'visible' && Date.now() - last < IDLE * 1000)
-        change((x) => spend(x, BEAT, where, dateKey(new Date())));
-    }, BEAT * 1000);
+    clock.flush(performance.now());
+    const touch = () => clock.touch(performance.now()),
+      look = () => clock.show(document.visibilityState === 'visible', performance.now()),
+      evs = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'wheel'] as const;
+    evs.forEach((e) => addEventListener(e, touch, { passive: true, capture: true }));
+    document.addEventListener('visibilitychange', look);
+    addEventListener('pagehide', flush);
+    const t = setInterval(flush, BEAT * 1000);
     return () => {
+      flush();
       clearInterval(t);
-      evs.forEach((e) => removeEventListener(e, here, { capture: true }));
+      evs.forEach((e) => removeEventListener(e, touch, { capture: true }));
+      document.removeEventListener('visibilitychange', look);
+      removeEventListener('pagehide', flush);
     };
-  }, [on, where]);
+  }, [on]);
   if (!on) return null;
   return (
     <div className="playbar">
       <span>
-        Playtest<span className="lg">. Notes stay in this browser</span>
+        Playtest
+        {kept ? (
+          <span className="lg">. Notes stay in this browser</span>
+        ) : (
+          <>
+            . Notes will not be kept
+            <span className="lg">, because this browser will not store them. Copy the summary before you leave</span>
+          </>
+        )}
       </span>
       <StuckButton />
-      <button type="button" className="quiet" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="quiet"
+        onClick={() => {
+          flush();
+          setSum(true);
+        }}
+      >
         Summary
       </button>
-      {open && <Summary l={l!} onClose={() => setOpen(false)} />}
+      {sum && <Summary l={log!} onClose={() => setSum(false)} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Lab } from './Lab';
+import { scrub } from './playlog';
 import { noteWords, PlaytestStrip, startLog } from './Playtest';
 import { useEffect, useState } from 'react';
 import { boss, dayRate, disposable } from '../sim/core';
@@ -283,12 +284,12 @@ function Play() {
         </Modal>
       )}
       {who && (
-        <Modal wide title={who.name} onClose={() => set({ rival: null })}>
+        <Modal wide title={who.name} spot="rival card" onClose={() => set({ rival: null })}>
           <RivalView g={g} r={who} />
         </Modal>
       )}
       {rep && (
-        <Modal wide title={`${rep.name} ${rep.season}`} onClose={() => set({ report: null })}>
+        <Modal wide title={`${rep.name} ${rep.season}`} spot="rally report" onClose={() => set({ report: null })}>
           <ReportView r={rep} />
         </Modal>
       )}
@@ -303,7 +304,7 @@ function Play() {
         />
       )}
       {d && !rep && !g.rally && (
-        <Modal key={d.id} title={d.title}>
+        <Modal key={d.id} title={d.title} spot={`decision, ${scrub(d.title, g)}`}>
           <p>{d.body}</p>
           <div className="tight">
             {d.choices.map((c, i) => (

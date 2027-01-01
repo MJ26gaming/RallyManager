@@ -26,7 +26,7 @@ import { borrowed, hasBunk, ROAD, roadCrash, semi, towTrouble, wearRig, wreckLoa
 import { brakeRisk, pulledOver, weakSpot } from '../trailer';
 import { canCross, needsPassport, pulls } from '../travel';
 import type { Car, Entry, GameState, Racer, Rally, Stage, Surf } from '../types';
-import { bestTires, reveal, sparePrice } from '../vehicles';
+import { bestTires, reveal, sparePrice, onShow } from '../vehicles';
 import { PLATED_TIRES, rims, wheelRoom } from '../wheels';
 import { entryOf, rcar, say } from './base';
 import { defaultKind, presetTires, theirSpares } from './fitting';
@@ -40,7 +40,7 @@ export function startProblems(g: GameState, e: Entry): string[] {
     ev = eventOf(g, e);
   if (!c) return ['You have no car for this entry.'];
   if (c.readyDay > g.day) out.push('The car has not been delivered yet.');
-  if (c.shopUntil > g.day) out.push('The car is still at the shop.');
+  if (c.shopUntil > g.day) out.push(onShow(g, c) ?? 'The car is still at the shop.');
   if (c.project?.length) out.push('The car is not finished. It is still a street car.');
   if (c.totalled) out.push('The shell is written off.');
   if (!e.rental && rims(g).ok < 4) out.push(`You have ${rims(g).ok} straight wheels. The car has four corners.`);

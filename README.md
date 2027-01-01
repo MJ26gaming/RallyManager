@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.34**: the rally first, then the bill. Before every stage you see who is ahead and behind, what it takes to catch them, and how many seconds each way of driving is worth next to its risk. Afterwards the report tells you how the rally went: where you belonged on paper, which stage decided it, who beat you by six seconds and what the spin cost. The spending comes after that. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.35**: somebody else checked the work. An outside review of v0.34 found 23 mistakes and this fixes them. The fight card no longer promises that pushing will catch somebody when you have been pushing all day, and its seconds now count weather and darkness. A roadside repair moves you down the results when it should. The cash forecast knows about raises, prices and the household cutting back. A Saturday promised to an old job ends with the job, a co-driver with a broken wrist misses every rally until it heals, and a wreck on display cannot be repaired while it is out there. Playtest mode counts time, returns and second entries properly. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

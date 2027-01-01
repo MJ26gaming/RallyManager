@@ -412,6 +412,8 @@ export function offerShare(g: GameState, id: string, who: string): boolean {
   );
   return true;
 }
+export const ownerName = (g: GameState, c: Car) =>
+  g.people.find((p) => p.id === c.coOwner?.person)?.name ?? c.coOwner?.name ?? 'Your co-owner';
 export const buyoutPrice = (c: Car) => Math.round((carValue(c) * (c.coOwner?.share ?? 0) * 1.05) / 50) * 50;
 export function buyOut(g: GameState, id: string) {
   atHome(g);
@@ -433,20 +435,14 @@ export function removeCar(g: GameState, id: string) {
 /** Bank a sale, paying out anyone who owns part of the car. */
 export function sellTo(g: GameState, c: Car, amt: number, memo: string) {
   post(g, 'Car sale', amt, memo, { car: c.id });
-  if (c.coOwner)
-    post(
-      g,
-      'Car sale',
-      -amt * c.coOwner.share,
-      `${g.people.find((p) => p.id === c.coOwner!.person)?.name ?? 'Your co-owner'}'s share of the ${model(c).short}`,
-      { car: c.id },
-    );
+  if (c.coOwner) post(g, 'Car sale', -amt * c.coOwner.share, `${ownerName(g, c)}'s share of the ${model(c).short}`, { car: c.id });
   letGo(g, c, Math.round(amt * (1 - (c.coOwner?.share ?? 0))));
   removeCar(g, c.id);
 }
 export function sellNow(g: GameState, id: string) {
   atHome(g);
   const c = getCar(g, id) ?? refuse('No such car.');
+  if (onShow(g, c)) refuse(onShow(g, c)!);
   if (c.shopUntil > g.day) refuse('It is in pieces at the shop. Wait until it comes back.');
   sellTo(g, c, quickOffer(c), `Quick sale, ${carName(c)}`);
 }
@@ -457,6 +453,9 @@ export function listForSale(g: GameState, id: string) {
 }
 
 /* ---------- Workshop ---------- */
+/** Parked outside a sponsor as it is. Nobody touches it until it comes home. */
+export const onShow = (g: GameState, c: Car): string | undefined =>
+  c.shown && c.shown.until > g.day ? `It is on display outside ${c.shown.at} until ${fmtDay(c.shown.until)}.` : undefined;
 export const inShop = (g: GameState, c: Car) => c.shopUntil > g.day;
 /** Used parts for popular cars turn up sooner. 1 for an oddball, about 0.5 for a Subaru. */
 const usedWait = (m: CarModel) => 1 - Math.min(0.5, Math.sqrt(COMMON[KIN[m.id]] / 1000) * 0.85);
@@ -537,18 +536,12 @@ export function orderRepair(g: GameState, carId: string, k: CompKey, method: Met
   atHome(g);
   const c = getCar(g, carId) ?? refuse('No such car.');
   const q = quotes(g, c, k).find((x) => x.method === method)!;
+  if (onShow(g, c)) refuse(onShow(g, c)!);
   if (q.disabled) refuse(q.disabled);
   if (g.tasks.some((t) => t.car === carId && t.comp === k) || g.shop.some((s) => s.car === carId && s.comp === k))
     refuse('That job is already under way.');
   pay(g, 'Repairs', q.cost, `${COMP[k].name}: ${q.label.toLowerCase()}`, { car: carId });
-  if (c.coOwner)
-    post(
-      g,
-      'Repairs',
-      q.cost * c.coOwner.share,
-      `${g.people.find((p) => p.id === c.coOwner!.person)?.name ?? 'Your co-owner'} pays their share`,
-      { car: carId },
-    );
+  if (c.coOwner) post(g, 'Repairs', q.cost * c.coOwner.share, `${ownerName(g, c)} pays their share`, { car: carId });
   if (method === 'pro') {
     const done = Math.max(g.day, c.readyDay) + q.days;
     g.shop.push({ id: uid(g, 'shop'), car: carId, comp: k, done });

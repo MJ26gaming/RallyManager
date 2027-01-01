@@ -204,7 +204,7 @@ describe('people and cars that come back', () => {
     expect(r.car).toBe('Civic');
     expect(linkedNow(g).some((x) => x.x.k === 'kid')).toBe(false);
   });
-  it('parks a wreck outside a sponsor and gives it back', () => {
+  it('parks a wreck outside a sponsor, out of your hands for two weeks', () => {
     const g = ready('window'),
       s = g.sponsors[0];
     s.deal = { since: 0, until: 300, value: 1, events: 0, shows: 0, needEvents: 1, needShows: 1 };
@@ -217,7 +217,7 @@ describe('people and cars that come back', () => {
     expect(s.deal!.shows).toBe(1);
     expect(linkedNow(g).some((x) => x.x.k === 'window')).toBe(false);
   });
-  it('offers the engine only when it fits something you own, and only once', () => {
+  it('offers the engine only when it fits something you own', () => {
     const g = ready('parts'),
       gone = {
         id: 'z',

@@ -128,6 +128,29 @@ export function Places({ f, of }: { f: NonNullable<EventReport['fight']>; of: nu
     </figure>
   );
 }
+/** The same numbers as the chart, for anybody who would sooner read them or cannot point at it. */
+export const StageTable = ({ f }: { f: NonNullable<EventReport['fight']> }) => (
+  <table>
+    <thead>
+      <tr>
+        <th>Stage</th>
+        <th className="r">Time</th>
+        <th className="r">On the stage</th>
+        <th className="r">In class after</th>
+      </tr>
+    </thead>
+    <tbody>
+      {f.rows.map(([t, pos, place], i) => (
+        <tr key={i}>
+          <td>SS{i + 1}</td>
+          <td className="r">{t === null ? 'None' : R.clock(t)}</td>
+          <td className="r">{pos ? `P${pos}` : ''}</td>
+          <td className="r">{place ? `P${place}` : ''}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);
 export const Tale = ({ lines }: { lines: string[] }) =>
   lines.length ? (
     <ul className="tale">

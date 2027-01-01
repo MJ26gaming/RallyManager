@@ -65,7 +65,7 @@ describe('the fight', () => {
     expect(s.up!.gap).toBeCloseTo(20);
     expect(s.up!.need).toBeCloseTo(20 / 30);
     expect(s.up!.trend).toBeCloseTo(-0.5);
-    expect(s.down!.word).toMatch(/sandwich/);
+    expect(s.down!.word).toMatch(/Safe/);
   });
   it('says when you are already catching them, and a spin does not hide it', () => {
     const g = rally([590, 590, 690, 590], [600, 600, 600, 600], [800, 800, 800, 800], 20);

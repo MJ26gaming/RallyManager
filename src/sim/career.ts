@@ -6,9 +6,9 @@ import { BIZ } from '../data/names';
 import { EVENTS, SCHOOLS } from '../data/events';
 import { K } from '../data/constants';
 import { cityOf, road } from '../data/geo';
-import { boss, laid, car as getCar, costIndex, country, mail, pay, post, refuse, uid } from './core';
+import { boss, laid, car as getCar, costIndex, country, mail, pay, post, refuse, uid, promised } from './core';
 import { calledOff, eventsIn } from './editions';
-import { eventDates, isWeekend, isWorkday, yearOf, ymd } from './dates';
+import { eventDates, isWeekend, isWorkday, yearOf, ymd, fmtDay } from './dates';
 import { bestTires, model, reveal } from './vehicles';
 import { meetPeople } from './people';
 import { lockUp } from './work';
@@ -415,7 +415,8 @@ const navigator = (g: GameState) =>
   g.people.filter((p) => p.role === 'codriver' && p.rel >= 38 && p.blackout <= g.day).sort((a, b) => b.rel - a.rel)[0];
 const busy = (g: GameState, a: number, b: number) =>
   g.entries.some((e) => (e.status === 'entered' || e.status === 'planned') && e.depart <= b && e.back >= a) ||
-  g.training.some((t) => t.start - t.lead <= b && t.end >= a);
+  g.training.some((t) => t.start - t.lead <= b && t.end >= a) ||
+  promised(g).some((d) => d >= a && d <= b);
 export function trainingSlot(g: GameState, o: TrainOption): number {
   if (o.at !== undefined) return o.at;
   for (
@@ -445,6 +446,8 @@ export function bookTraining(g: GameState, o: TrainOption) {
   if (g.training.some((t) => t.kind === o.kind)) refuse('You already have one of these booked.');
   const d = trainingSlot(g, o);
   if (d < 0) refuse('No free dates in the next few months.');
+  const owed = promised(g).find((x) => x >= d - o.lead && x <= d + o.days - 1);
+  if (owed !== undefined) refuse(`You promised to work ${fmtDay(owed)}.`);
   const pto = boss(g) || laid(g) ? 0 : g.job.flex === 'High' ? Math.max(0, o.pto - 0.5) : o.pto;
   if (g.pto + ((d - g.day) / 30) * (g.job.pto / 12) < pto) refuse(`You need ${pto} days of PTO by then.`);
   pay(g, 'Training', o.cost, o.name);

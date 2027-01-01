@@ -1,3 +1,4 @@
+import { cityOf } from '../data/geo';
 import { boss, car as getCar, country, laid, mail, post, uid } from './core';
 import { fmtDay, isWorkday, yearOf, ymd } from './dates';
 import { free } from './pact';
@@ -5,7 +6,7 @@ import { firstName, makePerson } from './people';
 import { eventOf, live } from './plan';
 import { makeRival } from './rivals';
 import { clamp, hash, int, pick } from './rng';
-import { tow } from './towing';
+import { tow, wearRig } from './towing';
 import type { Choice, Entry, Fx, GameState, Person } from './types';
 import { model } from './vehicles';
 
@@ -101,11 +102,21 @@ export const LINKED: Linked[] = [
       };
       e.codriver = null;
       e.invites[p.id] = { state: 'no', day: g.day, why: 'Cannot make it after all' };
-      if (/wrist|back/.test(why)) p.blackout = Math.max(p.blackout, g.day + 45);
+      const hurt = /wrist|back/.test(why),
+        also: string[] = [];
+      if (hurt) {
+        p.blackout = Math.max(p.blackout, g.day + 45);
+        for (const x of g.entries)
+          if (x !== e && ['planned', 'entered'].includes(x.status) && x.codriver === p.id && x.depart < p.blackout) {
+            x.codriver = null;
+            x.invites[p.id] = { state: 'no', day: g.day, why: 'Still healing' };
+            also.push(eventOf(g, x).name);
+          }
+      }
       decide(
         g,
         `${p.name} is out of ${ev.name}`,
-        `${firstName(p)} ${why}. You leave in ${left} days. Somebody in a group chat knows a ${guest.name}, who has done this for years and will do it for ${dollars(guest.rate)}. You have never met.`,
+        `${firstName(p)} ${why}.${also.length ? ` That rules out ${also.join(' and ')} too.` : ''} You leave in ${left} days. Somebody in a group chat knows a ${guest.name}, who has done this for years and will do it for ${dollars(guest.rate)}. You have never met.`,
         [
           {
             label: `Take the stranger, ${dollars(guest.rate)}`,
@@ -261,6 +272,7 @@ export const LINKED: Linked[] = [
         flex: 92,
         reliable: 90,
         share: 0,
+        town: cityOf(g.home).name,
         job: 'Auto program student',
         note: 'Asks why about everything. Writes the answers down.',
       };
@@ -341,8 +353,10 @@ export function offerDeal(g: GameState, e: Entry): boolean {
     (hash(`${g.seed}|deal|${e.id}|${g.day}`) >>> 0) % 100 >= 65
   )
     return false;
-  const day = saturday(e.back + 12 + ((hash(`${g.seed}|sat|${e.id}`) >>> 0) % 24)),
-    hit = tripOn(g, day),
+  let day = saturday(e.back + 12 + ((hash(`${g.seed}|sat|${e.id}`) >>> 0) % 24));
+  // A rally that weekend is your problem. A school you have paid for is not something they would ask you to miss.
+  for (let i = 0; i < 8 && g.training.some((t) => t.start - t.lead <= day && t.end >= day); i++) day += 7;
+  const hit = tripOn(g, day),
     ev = eventOf(g, e);
   decide(
     g,
@@ -385,8 +399,7 @@ export function applyLinked(g: GameState, f: LinkedFx) {
     if (e && live(e)) e.pto = 'approved';
   }
   if (f.t === 'rigwear') {
-    const t = tow(g);
-    if (t && g.tow) g.tow.cond = clamp(t.cond - f.d);
+    wearRig(g, 0, f.d);
   }
   if (f.t === 'window') {
     const c = getCar(g, f.car),
@@ -405,8 +418,20 @@ export function applyLinked(g: GameState, f: LinkedFx) {
   if (f.t === 'rookie') {
     const p = g.people.find((x) => x.id === f.id);
     if (!p) return;
-    const r = makeRival(g, () => p.name, true);
-    Object.assign(r, { car: 'Civic', cls: 'L2WD', skill: clamp(34 + p.skill * 0.3), national: false, pal: f.pal, home: p.town, met: 1 });
+    const near = cityOf(g.home),
+      r = makeRival(g, () => p.name, true);
+    Object.assign(r, {
+      car: 'Civic',
+      cls: 'L2WD',
+      skill: clamp(34 + p.skill * 0.3),
+      national: false,
+      pal: f.pal,
+      home: `${near.name}, ${near.state}`,
+      lat: near.lat,
+      lon: near.lon,
+    });
+    // They may still own part of a car of yours. Crew or not, it is their name on it.
+    for (const c of g.cars) if (c.coOwner?.person === p.id) c.coOwner.name = p.name;
     (r.tale ??= []).push({ y: yearOf(g.day), t: 'Learned to hold a wrench in your garage.' });
     g.rivals.push(r);
     g.people = g.people.filter((x) => x !== p);
@@ -418,14 +443,16 @@ export function applyLinked(g: GameState, f: LinkedFx) {
 /** Whatever was going to come back, coming back. Nothing arrives while you are at a rally. */
 export function laterDay(g: GameState) {
   for (const l of [...(g.later ?? [])]) {
-    if (l.k === 'cover' ? g.day < l.day - 1 : g.day < l.day) continue;
+    const trip = l.k === 'cover' ? tripOn(g, l.day) : undefined;
+    // If you would be away, the time to choose is the night before you leave.
+    if (l.k === 'cover' ? g.day < Math.min(l.day, trip?.status === 'entered' ? trip.depart : l.day) - 1 : g.day < l.day) continue;
     const done = () => {
       g.later = g.later!.filter((x) => x !== l);
     };
     if (l.k === 'cover') {
       done();
       if (boss(g) || laid(g)) continue;
-      const e = tripOn(g, l.day),
+      const e = trip,
         late = g.day > l.day;
       if (late || (e && e.status === 'active')) {
         g.standing = clamp(g.standing - 17);
@@ -435,8 +462,8 @@ export function laterDay(g: GameState) {
       const away = e?.status === 'entered' ? eventOf(g, e).name : '';
       decide(
         g,
-        'Tomorrow is the Saturday you promised',
-        `You said you would cover it, and your manager has already told everybody.${away ? ` It is also the weekend of ${away}.` : ''}`,
+        g.day === l.day - 1 ? 'Tomorrow is the Saturday you promised' : `You promised to work ${fmtDay(l.day)}`,
+        `You said you would cover it, and your manager has already told everybody.${away ? ` It is also the weekend of ${away}, and you would be leaving ${e!.depart === g.day + 1 ? 'tomorrow' : fmtDay(e!.depart)}.` : ''}`,
         [
           {
             label: 'Go in',
@@ -448,7 +475,7 @@ export function laterDay(g: GameState) {
               ...(away ? [{ t: 'withdraw' as const, entry: e!.id }] : []),
             ],
           },
-          { label: 'Call in sick', note: 'They will know', fx: [{ t: 'standing', d: -17 }] },
+          { label: away ? 'Go to the rally' : 'Call in sick', note: 'They will know', fx: [{ t: 'standing', d: -17 }] },
         ],
       );
       return;
@@ -458,16 +485,25 @@ export function laterDay(g: GameState) {
       const p = g.people.find((x) => x.id === l.id),
         r = g.reports.find((x) => x.entry === l.entry);
       if (!p || !r || r.codriver !== p.name) continue;
-      const good = r.result === 'finished';
-      p.rate = good ? 220 : 400;
-      p.rel = clamp(p.rel + (good ? 22 : 8));
+      const good = r.result === 'finished',
+        drove = r.stagesDone > 0,
+        rate = good ? 220 : 400,
+        again = `Call me if you want another go. ${dollars(rate)}`;
+      p.rate = rate;
+      p.rel = clamp(p.rel + (good ? 22 : drove ? 8 : 2));
       mail(
         g,
         p.name,
         good ? 'That was more fun than my usual' : 'These things happen',
         good
           ? `I normally sit with people who have engineers. Nobody gave me a sandwich until Saturday. If you need me again it is ${dollars(p.rate)}, and bring the sandwiches.`
-          : `I have been towed out of better ditches, but not many. Call me if you want another go. ${dollars(p.rate)}, since I feel partly responsible.`,
+          : !drove
+            ? `That is the furthest I have traveled to sit in a parking lot. ${again}, and I would like to see a stage this time.`
+            : r.result === 'crashed'
+              ? `I have been in better ditches, but not many. ${again}, since I feel partly responsible.`
+              : r.result === 'broke'
+                ? `The car gave up before either of us did. ${again}, if it ever runs again.`
+                : `We did not get to the end, but I have had worse weekends with better cars. ${again}.`,
         'good',
       );
     }

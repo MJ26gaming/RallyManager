@@ -1,4 +1,4 @@
-import { StuckButton } from './Playtest';
+import { StuckButton, useSpot } from './Playtest';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 export const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -144,11 +144,28 @@ export function Seg<T extends string>({
     </div>
   );
 }
-export function Modal({ title, onClose, children, wide }: { title: string; onClose?: () => void; children: ReactNode; wide?: boolean }) {
+/** `spot` is what a playtest calls this window. Null leaves it out. */
+export function Modal({
+  title,
+  onClose,
+  children,
+  wide,
+  spot = title,
+}: {
+  title: string;
+  onClose?: () => void;
+  children: ReactNode;
+  wide?: boolean;
+  spot?: string | null;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
+  useSpot(spot);
   useEffect(() => {
     const d = ref.current!;
     if (!d.open) d.showModal();
+    // The playtest button is never the thing to press first.
+    if (document.activeElement?.hasAttribute('data-stuck'))
+      d.querySelector<HTMLElement>('button:not([data-stuck]), input, textarea, select')?.focus();
     return () => d.close();
   }, []);
   return (
@@ -167,7 +184,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div className="dialog-in">
         <header>
           <h2>{title}</h2>
-          {title !== 'Stuck?' && title !== 'Playtest summary' && <StuckButton />}
+          {spot !== null && title !== 'Playtest summary' && <StuckButton />}
           {onClose && (
             <button type="button" className="quiet" onClick={onClose}>
               Close

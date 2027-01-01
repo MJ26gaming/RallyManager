@@ -1,3 +1,4 @@
+import { nextYear, trimmed } from './household';
 import { COMPS } from '../data/cars';
 import { boss, disposable, laid } from './core';
 import { carValue, model, sparePrice, tireResale } from './vehicles';
@@ -29,10 +30,16 @@ export interface Forecast {
 export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): Forecast {
   const flows: Flow[] = [];
   const pto: { day: number; d: number }[] = [];
+  // Rent, loans and storage stay as they are. Pay and living costs move the way the calendar will move them.
+  const fixed = g.job.takeHome - g.job.living - disposable(g);
+  let home = { takeHome: g.job.takeHome, living: g.job.living };
   for (let d = g.day + 1; d <= until; d++)
     if (ymd(d).d === 1) {
-      flows.push({ day: d, amt: disposable(g), label: 'Pay less living costs', kind: 'income' });
+      if (g.laid && d >= g.laid.until) home.takeHome = 0;
+      home.living = trimmed(g, home, d);
+      flows.push({ day: d, amt: home.takeHome - home.living - fixed, label: 'Pay less living costs', kind: 'income' });
       pto.push({ day: d, d: g.job.pto / 12 });
+      if (ymd(d).m === 0) home = nextYear(g, home);
     }
   let committed = 0;
   const bought = new Set<string>();

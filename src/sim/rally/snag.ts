@@ -3,12 +3,11 @@ import { post, refuse } from '../core';
 import { nextDoor } from '../pit';
 import { eventOf } from '../plan';
 import { chance, clamp, hash, int, pick, rand, range } from '../rng';
-import { weekendClass } from '../tech';
 import type { GameState, Surf } from '../types';
 import { addTires } from '../vehicles';
 import { clock, entryOf, rcar, say } from './base';
 import { skyOf } from './pace';
-import { advance, onward } from './stage';
+import { addTime, advance, onward } from './stage';
 import { finishOut } from './finish';
 
 /* Trouble on the road. */
@@ -206,27 +205,18 @@ export function resolveSnag(g: GameState, id: SnagChoice['id']) {
   if (id === 'fix') {
     const p = fixOdds(g);
     const lost = range(g, 240, 840);
-    r.total += lost;
+    const drop = addTime(g, lost);
     r.lateMin = (r.lateMin ?? 0) + Math.max(0, Math.round(lost / 60) - 10);
-    if (res.time !== null) {
-      res.time += lost;
-      res.gap += lost;
-    }
-    const pool = r.field
-      .filter((x) => x.cls === weekendClass(g))
-      .map((x) => x.times[x.times.length - 1])
-      .filter((t): t is number => t !== null);
-    res.pos = 1 + pool.filter((t) => t < res.time!).length;
     if (chance(g, p)) {
       delete r.limp[s.comp!];
       c.comps[s.comp!].cond = Math.max(c.comps[s.comp!].cond, 32);
-      res.lines.push(`Fixed at the roadside with zip ties and bad language. ${clock(lost)} lost.`);
+      res.lines.push(`Fixed at the roadside with zip ties and bad language. ${clock(lost)} lost.${drop}`);
     } else if (s.kind === 'stuck') {
       res.lines.push(`You tried for ${clock(lost)}. It is not going to happen here.`);
       r.snag = null;
       finishOut(g, 'broke', `${COMP[s.comp!].name} on SS${s.stage}`);
       return;
-    } else res.lines.push(`${clock(lost)} spent and no better for it. You carry on as you were.`);
+    } else res.lines.push(`${clock(lost)} spent and no better for it. You carry on as you were.${drop}`);
   }
   r.snag = null;
   delete r.broke;

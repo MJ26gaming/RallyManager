@@ -27,6 +27,9 @@ export function strange(r: Rally, st: Stage) {
   const was = r.stages[st.n - 2];
   return !!was && (skyOf(r, was) !== skyOf(r, st) || was.surface !== st.surface || was.night !== st.night);
 }
+/** What the weather and the dark do to everybody's time, and to yours without lights. */
+export const going = (w: Surf) => (w === 'wet' ? 1.03 : w === 'snow' ? 1.05 : w === 'ice' ? 1.09 : 1);
+export const ground = (g: GameState, st: Stage) => going(skyOf(g.rally!, st)) * (st.night ? (rcar(g).lights ? 1.01 : 1.035) : 1);
 export function paceFactors(g: GameState, st: Stage, aggro: Aggro): { label: string; v: number }[] {
   const r = g.rally!,
     c = rcar(g),

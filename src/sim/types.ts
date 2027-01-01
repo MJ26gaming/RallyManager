@@ -113,7 +113,8 @@ export interface Car {
   faults?: { id: FaultId; known: boolean; due?: boolean }[];
   cert?: number;
   certPaid?: number;
-  coOwner?: { person: string; share: number };
+  /** The name is kept once they are no longer on your crew list. */
+  coOwner?: { person: string; share: number; name?: string };
   /** Parked outside a sponsor, wrecked, on purpose. */
   shown?: { at: string; until: number };
   /** Its life before you, how it was the day you got it, and your hours on it since. */

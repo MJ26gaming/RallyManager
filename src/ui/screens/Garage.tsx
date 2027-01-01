@@ -97,6 +97,7 @@ import {
   tireResale,
   wearRate,
   type TireDeal,
+  ownerName,
 } from '../../sim/vehicles';
 import type { Car, Listing, Tire } from '../../sim/types';
 import { act, toast, useGame, useUi } from '../store';
@@ -433,7 +434,7 @@ function CarTab({ toMarket }: { toMarket: () => void }) {
                 {c.coOwner && (
                   <p>
                     <b>
-                      {g.people.find((p) => p.id === c.coOwner!.person)?.name} owns {Math.round(c.coOwner.share * 100)}% of this car
+                      {ownerName(g, c)} owns {Math.round(c.coOwner.share * 100)}% of this car
                     </b>
                     , pays that share of repairs, and gets it back when you sell.
                   </p>
@@ -482,7 +483,7 @@ function Shared({ c }: { c: Car }) {
   const g = useGame(),
     list = partners(g, c),
     o = c.coOwner,
-    who = o && g.people.find((p) => p.id === o.person)?.name,
+    who = o && ownerName(g, c),
     wait = (g.asked ?? 0) > g.day;
   if (c.totalled || (!o && !list.length)) return null;
   return (

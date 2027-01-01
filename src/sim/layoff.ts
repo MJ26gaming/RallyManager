@@ -1,4 +1,4 @@
-import { boss, dayRate, laid, mail, post } from './core';
+import { boss, dayRate, laid, mail, post, quitPromises } from './core';
 import { chance, clamp, hash, int } from './rng';
 import type { GameState } from './types';
 
@@ -68,7 +68,7 @@ export function letGo(g: GameState) {
   g.job = { id: 'none', title: 'Between jobs', salary: 0, takeHome: help, living: was.living, pto: 0, flex: 'High', overtime: 0 };
   for (const e of g.entries) if (['planned', 'entered', 'active'].includes(e.status)) e.pto = 'none';
   for (const t of g.training) t.ptoDays = 0;
-  g.decisions = g.decisions.filter((d) => !d.choices.some((c) => c.fx.some((f) => f.t === 'standing' || f.t === 'raise')));
+  quitPromises(g);
   mail(
     g,
     'Human resources',

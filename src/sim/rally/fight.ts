@@ -2,7 +2,7 @@ import { hash } from '../rng';
 import { weekendClass } from '../tech';
 import type { Aggro, EventReport, GameState, Racer, Stage } from '../types';
 import { clock } from './base';
-import { paceFactors } from './pace';
+import { ground, paceFactors } from './pace';
 import { standings } from './stage';
 
 /* Who you are racing, what it would take, and how it turned out. Everything here is read from times already set. It rolls no dice. */
@@ -24,7 +24,7 @@ export function onPaper(g: GameState): { pos: number; of: number; near?: Racer }
 }
 /** Seconds this way of driving saves over these stages, against driving normally. Negative costs time. */
 export const saves = (g: GameState, a: Aggro, left: Stage[]) =>
-  left.reduce((s, st) => s + (st.base * (pace(g, st, 'normal') - pace(g, st, a))) / 100, 0);
+  left.reduce((s, st) => s + (st.base * ground(g, st) * (pace(g, st, 'normal') - pace(g, st, a))) / 100, 0);
 
 export interface Foe {
   id: string;
@@ -42,16 +42,20 @@ const middle = (xs: number[]) => {
   return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2;
 };
 /** Seconds a mile you have taken from them over the last few stages. The middle one, so a spin does not count as pace. */
-function trend(g: GameState, x: Racer): number | null {
+function trend(g: GameState, x: Racer): { seen: number; normal: number } | null {
   const r = g.rally!,
-    ds: number[] = [];
+    ds: number[] = [],
+    ns: number[] = [];
   for (let i = r.results.length - 1; i >= 0 && ds.length < 4; i--) {
     const a = r.results[i].time,
       b = x.times[i];
     if (a === null || b === null || b === undefined || r.results[i].note === 'given') continue;
-    ds.push((b - a) / r.stages[i].miles);
+    const st = r.stages[i];
+    ds.push((b - a) / st.miles);
+    // What it would have been without pushing, so that pushing is not counted twice.
+    ns.push((b - a - saves(g, r.results[i].aggro, [st])) / st.miles);
   }
-  return ds.length ? middle(ds) : null;
+  return ds.length ? { seen: middle(ds), normal: middle(ns) } : null;
 }
 export function history(g: GameState, id: string): string {
   const v = g.rivals.find((x) => x.id === id);
@@ -73,7 +77,9 @@ export function stakes(g: GameState): { pos: number; of: number; miles: number; 
   if (me < 0) return null;
   const left = r.stages.slice(r.next),
     miles = left.reduce((s, x) => s + x.miles, 0),
-    rate = (a: Aggro) => saves(g, a, left) / miles;
+    // Judged on this loop. Nobody knows the weather for the next one.
+    here = left.filter((s) => s.loop === left[0].loop),
+    rate = (a: Aggro) => saves(g, a, here) / here.reduce((s, x) => s + x.miles, 0);
   const foe = (i: number, chase: boolean): Foe | undefined => {
     const row = on[i],
       x = row && r.field.find((y) => y.id === row.id);
@@ -81,23 +87,26 @@ export function stakes(g: GameState): { pos: number; of: number; miles: number; 
     const gap = Math.abs(on[me].time! - row.time!),
       need = gap / miles,
       t = trend(g, x),
-      now = t ?? 0;
+      now = t?.seen ?? 0,
+      base = t?.normal ?? 0;
     const word = chase
       ? now > 0 && need <= now
         ? 'You are catching them fast enough'
-        : need <= now + rate('push')
+        : need <= base + rate('push')
           ? 'In reach if you push'
-          : need <= now + rate('max')
+          : need <= base + rate('max')
             ? 'Only if you risk everything'
             : 'Too far, unless they have trouble'
       : need <= -now
         ? 'At this rate they catch you'
-        : need < 0.5
+        : gap < 20
           ? 'One mistake from you would do it'
-          : need < 1.5
+          : gap < 200
             ? 'A puncture from you would do it'
-            : 'You could stop for a sandwich';
-    return { id: x.id, name: x.name, gap, need, trend: t, word, past: history(g, x.id) };
+            : gap < 420
+              ? 'Safe, unless something breaks'
+              : 'You could stop for a sandwich';
+    return { id: x.id, name: x.name, gap, need, trend: t?.seen ?? null, word, past: history(g, x.id) };
   };
   return { pos: me + 1, of: rows.length, miles, stages: left.length, up: foe(me - 1, true), down: foe(me + 1, false) };
 }
@@ -187,7 +196,8 @@ export function tale(g: GameState): string[] {
     const before = g.reports.filter((x) => x.result === 'finished'),
       best = before.filter((x) => x.of >= 4).reduce((m, x) => Math.min(m, x.pos), 99);
     if (!before.length) out.push('Your first finish.');
-    else if (of >= 4 && pos < of && pos < best && best < 99) out.push(`Your best result yet. It was ${ahead(best)} before.`);
+    else if (of >= 4 && pos < of && pos < best && best < 99)
+      out.push(`Your best yet in a class of four or more. It was ${ahead(best)} before.`);
     const beaten = rows
       .slice(pos)
       .filter((x) => x.time !== null)
@@ -208,11 +218,9 @@ export function tale(g: GameState): string[] {
 }
 export const fightOf = (g: GameState): EventReport['fight'] => {
   const r = g.rally!;
-  return r.paper === undefined
-    ? undefined
-    : {
-        paper: r.paper,
-        rows: r.results.map((x) => [x.time === null ? null : Math.round(x.time * 10) / 10, x.pos, x.place ?? 0]),
-        tale: tale(g),
-      };
+  if (r.paper === undefined) return undefined;
+  const rows: Fight['rows'] = r.results.map((x) => [x.time === null ? null : Math.round(x.time * 10) / 10, x.pos, x.place ?? 0]);
+  // Penalties and protests after the last stage count, so the last point is the result.
+  if (!r.out && rows.length) rows[rows.length - 1][2] = standings(g, weekendClass(g)).findIndex((x) => x.you) + 1;
+  return { paper: r.paper, rows, tale: tale(g) };
 };
