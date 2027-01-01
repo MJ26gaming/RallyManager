@@ -1,4 +1,5 @@
 import { Lab } from './Lab';
+import { noteWords, PlaytestStrip, startLog } from './Playtest';
 import { useEffect, useState } from 'react';
 import { boss, dayRate, disposable } from '../sim/core';
 import { fmtFull, fmtDay, fmtSpan, yearOf } from '../sim/dates';
@@ -66,6 +67,7 @@ export function App() {
   const ui = useUi();
   return (
     <>
+      <PlaytestStrip />
       {ui.game ? <Play /> : <Title />}
       {ui.toast && (
         <div key={ui.toast.n} className={`toast ${ui.toast.bad ? 'bad' : ''}`} role="status">
@@ -85,6 +87,9 @@ function Play() {
   useEffect(() => {
     scrollTo(0, 0);
   }, [ui.screen]);
+  useEffect(() => {
+    if (terms) noteWords();
+  }, [terms]);
   const todo = outstanding(g).length,
     racing = !!g.rally || !!departing(g);
   const who = ui.rival ? g.rivals.find((r) => r.id === ui.rival) : null;
@@ -259,6 +264,15 @@ function Play() {
                   }}
                 >
                   Developer view
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenu(false);
+                    startLog();
+                  }}
+                >
+                  Record a playtest
                 </button>
               </div>
             </div>

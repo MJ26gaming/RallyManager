@@ -243,8 +243,8 @@ th button.quiet[aria-pressed='true'] {
   display: flex;
   flex-direction: column;
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: var(--strip, 0px);
+  height: calc(100vh - var(--strip, 0px));
 }
 .rail .brand {
   font: 600 25px/1 var(--head);
@@ -315,7 +315,7 @@ th button.quiet[aria-pressed='true'] {
   align-items: stretch;
   flex-wrap: wrap;
   position: sticky;
-  top: 0;
+  top: var(--strip, 0px);
   z-index: 20;
 }
 .top .date {
@@ -1156,7 +1156,7 @@ button.on {
 
 /* Title and setup */
 .title {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--strip, 0px));
   background: var(--pine);
   color: var(--pine-ink);
   display: grid;
@@ -1961,4 +1961,47 @@ i.train {
   .life li button {
     padding: 6px 0;
   }
+}
+body.testing {
+  --strip: 32px;
+}
+.playbar {
+  position: sticky;
+  top: 0;
+  z-index: 21;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+  background: var(--board);
+  color: var(--ink);
+  font-size: 13px;
+}
+.playbar > span {
+  margin-right: auto;
+}
+.playbar > button {
+  min-height: 32px;
+  padding: 0 10px;
+  color: var(--ink);
+}
+.playbar dialog {
+  font-size: 15px;
+}
+.playlog {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--sheet2);
+  border: 1px solid var(--line);
+  font:
+    400 13px/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 46vh;
+  overflow: auto;
+}
+.title .left .note {
+  color: var(--ink);
 }

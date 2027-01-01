@@ -1,5 +1,9 @@
 # What changed
 
+## v0.33
+
+Ready for other people. Open the game with `?playtest` at the end of the address and it times the steps to a first rally, counts the times it says no, and adds a Stuck? button. The notes stay in that browser until the tester copies them to you. How to run one is in `docs/PLAYTEST.md`.
+
 ## v0.32.1
 
 No change to play. The rally weekend code is now nine files with one job each, in `src/sim/rally/`, and the source is formatted by Prettier (`npm run format`).

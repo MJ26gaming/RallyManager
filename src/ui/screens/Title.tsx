@@ -9,6 +9,7 @@ import { fmtFull } from '../../sim/dates';
 import { SCENARIOS, SCENARIO_BY_ID } from '../../data/scenarios';
 import { deleteGame, importGame, listGames, loadGame, type SaveInfo } from '../db';
 import { openGame, toast } from '../store';
+import { Brief } from '../Playtest';
 import { money, Panel, Seg } from '../bits';
 
 export function Title() {
@@ -27,6 +28,7 @@ export function Title() {
           You have a job, a little money, a few days off and a car that was never meant for this. Run an amateur stage rally team across
           North America, and try to be at work on Monday.
         </p>
+        <Brief />
       </div>
       <div className="right">
         <button type="button" className="go" onClick={() => setMaking(true)}>

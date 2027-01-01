@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { GameState } from '../sim/types';
 import { Refusal } from '../sim/core';
 import { saveGame } from './db';
+import { noteNo } from './Playtest';
 
 export type Screen = 'dashboard' | 'calendar' | 'map' | 'garage' | 'team' | 'finances' | 'rally' | 'standings' | 'career';
 interface Ui {
@@ -111,6 +112,7 @@ export function act<T>(f: (g: GameState) => T): T | undefined {
   } catch (e) {
     if (e instanceof Refusal) {
       toast(e.message, true);
+      noteNo(e.message);
       return undefined;
     }
     throw e;

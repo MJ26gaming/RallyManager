@@ -1,3 +1,4 @@
+import { StuckButton } from './Playtest';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 export const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -166,6 +167,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div className="dialog-in">
         <header>
           <h2>{title}</h2>
+          {title !== 'Stuck?' && title !== 'Playtest summary' && <StuckButton />}
           {onClose && (
             <button type="button" className="quiet" onClick={onClose}>
               Close

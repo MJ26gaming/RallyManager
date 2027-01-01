@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.32.1**: ten years of it. Entry fees rise a little each year, and some of every raise is spoken for before it arrives, so a long career stays a matter of choosing which rallies to skip. Lose a good job and take a smaller one, and the household cuts back over a few months instead of paying for the old life until the bank calls. A well-known name fades a little each winter. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.33**: ready for other people. Open the game with `?playtest` at the end of the address and it times the steps to a first rally, counts the times it says no, and adds a Stuck? button. The notes stay in that browser until the tester copies them to you. How to run one is in `docs/PLAYTEST.md`. It runs entirely in the browser, with no server, account or API key. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Run it
 
