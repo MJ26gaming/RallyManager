@@ -385,7 +385,7 @@ function Inbox() {
                 {m.from}, {fmtShort(m.day)}
               </small>
             </div>
-            <p>{m.body}</p>
+            <p style={{ whiteSpace: 'pre-line' }}>{m.body}</p>
           </li>
         ))}
       </ul>

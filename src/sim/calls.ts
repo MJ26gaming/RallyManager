@@ -1,7 +1,23 @@
-import type { RallyEvent } from '../data/events';
+import { EVERY, type RallyEvent } from '../data/events';
 import { mail, post } from './core';
-import { yearOf } from './dates';
-import { calledOff, COUNT, datesIn, eventIn, fire, keyOf, LOOK, noSnow, settle, SETTLE, shutdown, thaw, tooFew, washout } from './editions';
+import { eventDates, fmtSpan, yearOf, ymd } from './dates';
+import {
+  homeIn,
+  calledOff,
+  COUNT,
+  datesIn,
+  eventIn,
+  fire,
+  keyOf,
+  LOOK,
+  noSnow,
+  settle,
+  SETTLE,
+  shutdown,
+  thaw,
+  tooFew,
+  washout,
+} from './editions';
 import { cancelRental } from './rental';
 import { hash, pick } from './rng';
 import type { GameState } from './types';
@@ -45,8 +61,35 @@ function shorten(g: GameState, ev: RallyEvent, season: number, text: string) {
     );
   }
 }
+/** Mid November, when next year's calendar comes out. Everything about it that is not the same as this year. */
+export function newCalendar(g: GameState) {
+  const y = yearOf(g.day),
+    { m, d } = ymd(g.day);
+  if (m !== 10 || d !== 13 || y + 1 < (g.moved ?? 2028)) return;
+  const moved: string[] = [],
+    news: string[] = [],
+    gone: string[] = [],
+    rest: string[] = [];
+  for (const { id } of EVERY) {
+    const a = eventIn(g, id, y),
+      b = eventIn(g, id, y + 1);
+    if (a.gone && b.gone) continue;
+    const both = !a.gone && !b.gone && !b.dark;
+    if (a.gone) {
+      const { start, end } = eventDates(b, y + 1);
+      news.push(`${b.name} joins the calendar, in ${b.town}, ${b.state}, on ${fmtSpan(start, end)}.`);
+    } else if (b.gone) gone.push(`${a.name} is finished. The organizers thank everybody and would like their radios back.`);
+    else if (b.dark && !a.dark) gone.push(`${a.name} is taking a year off.`);
+    else if (homeIn(g, id, y + 1).since === y + 1) moved.push(`${b.name}. ${b.notes![0]}`);
+    if (both && a.national && !b.national) rest.push(`${a.name} loses its national round.`);
+    if (both && !a.national && b.national) rest.push(`${a.name} becomes a national round.`);
+  }
+  const say = [...moved, ...news, ...gone, ...rest];
+  if (say.length) mail(g, 'Series office', `The ${y + 1} calendar is out`, say.join('\n'), 'info');
+}
 /** News from organizers: permits, entries, fire, snow and roads. Every draw has its own seed, so the player's luck is untouched. */
 export function organizers(g: GameState) {
+  newCalendar(g);
   const y = yearOf(g.day);
   for (const season of [y, y + 1])
     for (const { ev, start } of datesIn(g, season)) {

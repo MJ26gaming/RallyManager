@@ -208,3 +208,20 @@ Counted from the calendars and results at https://rallyracingnews.com/ (read Jan
 What gets a rally shortened or called off follows things that happened: a federal shutdown voiding a forest permit (https://rallyracingnews.com/ra/ra-pr-10-12-13.html), fire danger closing the forest for the hot part of the day (https://rallyracingnews.com/ra/ra-pr-9-14-12.html), an ice storm on a gravel rally (https://rallyracingnews.com/ra/ra-pr-2-22-08a.html), and a hard winter wrecking the roads (https://rallyracingnews.com/nasa/arc-pr-6-9-10.html).
 
 The histories in `src/data/past.ts` use the towns, months, starters and winning times on the same site's results pages, including https://rallyracingnews.com/ra/ra-pr-3-19-08.html for the year a rally moved 300 miles. The jokes are ours.
+
+## Rallies that move, fold and start
+
+`src/data/moves.ts` lists where each rally might settle next. Most entries are a town or a month its real counterpart has used, from the results pages at https://rallyracingnews.com/. The reasons given for moving are made up, apart from roads not being available.
+
+`src/data/later.ts` has the rallies that are not on the 2027 calendar. Everything in their `est` list is an estimate made for the game.
+
+| In the game | Id | Modelled on | Source |
+|---|---|---|---|
+| Blue Haze Rally | `overmtn` | Overmountain Rally Tennessee | <https://rallyracingnews.com/ara/ara-res26.html> |
+| Blackfly Forest Rally | `nefr` | New England Forest Rally | <https://rallyracingnews.com/ara/ara-res23.html> |
+| End of the Earth Rally | `rim` | Rim of the World Rally | <https://rallyracingnews.com/2007rallyschedule.html> |
+| Grapevine Grade Rally | `gorman` | Gorman Ridge Rally | <https://rallyracingnews.com/nasa/index.html> |
+| Potato Cellar Rally | `idaho` | Idaho Rally International | <https://rallyracingnews.com/ra/ra-res14.html> |
+| Woodstove Winter Rally | `wellsboro` | Waste Management Winter Rally | <https://rallyracingnews.com/ra/ra-res15.html> |
+| Borscht Belt Rally | `nyrally` | Rally New York, Empire State Performance Rally | <https://rallyracingnews.com/nasa/index.html> |
+| Snowbank Summer Rally | `snowsum` | Summer Sno*Drift | <https://rallyracingnews.com/ara/ara-res22.html> |

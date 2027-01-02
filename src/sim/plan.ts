@@ -6,7 +6,7 @@ import { canCross, needsPassport, carTrip, lodgingBlock, pulls, roomSurge, tolls
 import { ranchRules, SERIES_CODE, type RallyEvent } from '../data/events';
 import { COMPS } from '../data/cars';
 import { K, type Lodging, type Transport } from '../data/constants';
-import { road } from '../data/geo';
+import { roadTo } from '../data/geo';
 import { boss, car as getCar, dayRate, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
 import { calledOff, eventIn } from './editions';
 import { DETOUR, RESTED, roomBill, stopBlock, stopsBack } from './road';
@@ -45,7 +45,7 @@ export const entryFee = (g: GameState, ev: RallyEvent, level: Entry['level'], st
 
 /** Towing hours one way, including fuel and rest stops. */
 export function towTime(g: GameState, ev: RallyEvent, t: Transport = 'owned') {
-  const r = road(g.home, ev.id);
+  const r = roadTo(g.home, ev);
   const h = pulls(t) ? r.hours * (t === 'owned' && semi(g) ? 1.2 : 1.14) : t === 'plated' ? r.hours * 1.1 : carTrip(g, ev).hours;
   const border = ev.country !== country(g) ? 0.8 : 0;
   return { miles: r.miles, hours: h + Math.floor(h / 4) * 0.4 + border };

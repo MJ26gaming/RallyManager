@@ -7,6 +7,8 @@
  * the source (usually the 2025 or 2026 supplemental regulations, the latest available).
  * Later seasons are projected onto the same weekend of the year by `eventDates()`.
  */
+import { LATER } from './later';
+
 /** Internal codes, kept because saves use them. Players see SERIES_CODE and SERIES_NAME. */
 export type Series = 'ARA' | 'NRS' | 'CRC';
 export type EstField =
@@ -72,6 +74,10 @@ export interface RallyEvent {
   shaky?: boolean;
   /** Set on a season's own version of the event. See src/sim/editions.ts. */
   at?: { start: number; end: number };
+  /** Where its road distances are, when that is not under its own id. */
+  road?: string;
+  /** Not held any more, or not started yet. */
+  gone?: boolean;
   notes?: string[];
   dark?: boolean;
   tbc?: boolean;
@@ -1155,7 +1161,9 @@ export const EVENTS: RallyEvent[] = [
  * need no restrictor. Every other rallysprint is run to the full rally rules and only leaves out the points. */
 export const ranchRules = (ev: Pick<RallyEvent, 'cup'>) => !!ev.cup;
 
-export const EVENT_BY_ID: Record<string, RallyEvent> = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+/** Every rally that could ever be on a calendar, including ones nobody has started yet. */
+export const EVERY: RallyEvent[] = [...EVENTS, ...LATER];
+export const EVENT_BY_ID: Record<string, RallyEvent> = Object.fromEntries(EVERY.map((e) => [e.id, e]));
 
 export const SERIES_CODE: Record<Series, string> = { ARA: 'USRA', NRS: 'SPACE', CRC: 'ACR' };
 export const SERIES_NAME: Record<Series, string> = {

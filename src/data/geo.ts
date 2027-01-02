@@ -37,6 +37,8 @@ export function road(cityId: string, dest: string): { miles: number; hours: numb
   const i = destIndex.get(dest)!;
   return { miles: Math.max(5, c.mi[i]), hours: Math.max(0.2, c.min[i] / 60) };
 }
+/** The same, to wherever the rally is being held this year. */
+export const roadTo = (cityId: string, ev: { id: string; road?: string }) => road(cityId, ev.road ?? ev.id);
 /** Great-circle miles, inflated for roads. Used only for market listings and people, never for towing estimates. */
 export function crow(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const r = Math.PI / 180;

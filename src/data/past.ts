@@ -41,4 +41,14 @@ export const PAST: Record<string, string> = {
   bigwhite: 'December since 2009, on roads that belong to the snowplow the rest of the week.',
   nemadji: 'It used to run two or three times a year, and in 2011 was called off twice. Once a year, in winter, turned out to be enough.',
   mnrs: 'In 2021 it was a small regional across the river in Washington, in May. It is a rallysprint now, when the permits come through.',
+  overmtn:
+    'A national rally from 2024 to 2026, out of Johnson City and then Newport. It sat out 2027 and nobody would say whether it was resting.',
+  nefr: 'It ran for about thirty years, sometimes twice in one, once with snow on the ground and once without. The last one was in 2023.',
+  rim: 'It ran from 1976 to 2007, in the mountains above the desert, and everybody who did it has a story that starts with the sun going down.',
+  gorman: 'Every August from 2000 to 2019, with up to 50 starters, and once more in 2021 in July.',
+  idaho: 'It ran from 2007 to 2019, out of Bruneau, Mountain Home, Boise and finally the hills. It had 59 starters two years running.',
+  wellsboro: 'It ran from 2011 to 2016, in February, with between six and fourteen cars. The ones who came still talk about it.',
+  nyrally: 'There has been some kind of rally in these hills, on and off, since 2001, under four names and in five months of the year.',
+  snowsum:
+    'The winter rally has tried a summer one on the same roads several times since 2015. One year it was a national round. One year the town had something else on.',
 };

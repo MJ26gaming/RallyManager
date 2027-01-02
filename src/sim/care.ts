@@ -2,7 +2,8 @@ import { CARE_BY, SHOPS, type CareId, type CareLevel } from '../data/care';
 import { COMP, COMPS, type CompKey } from '../data/cars';
 import { K } from '../data/constants';
 import { FAULT } from '../data/faults';
-import { road } from '../data/geo';
+import { roadTo } from '../data/geo';
+import { eventIn } from './editions';
 import { rentalPlan } from '../data/rentals';
 import { atHome, canPay, car as getCar, dealFactor, mail, pay, post, refuse } from './core';
 import { yearOf } from './dates';
@@ -27,7 +28,7 @@ const covered = (g: GameState, e: Pick<Entry, 'season'>) => g.care?.season === e
 export function carePrice(g: GameState, e: Entry, id: CareId): number {
   const c = CARE_BY[id],
     days = route(eventOf(g, e), e.level).days + 2,
-    miles = road(g.home, e.event).miles * 2;
+    miles = roadTo(g.home, eventIn(g, e.event, e.season)).miles * 2;
   return Math.round(((c.day * days + c.prep + miles * 0.7) * (covered(g, e) ? 1 - SEASON_OFF : 1)) / 10) * 10;
 }
 /** They only have so many people. Season customers are never turned away. */

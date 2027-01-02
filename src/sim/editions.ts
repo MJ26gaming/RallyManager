@@ -1,13 +1,15 @@
-import { EVENT_BY_ID, EVENTS, type RallyEvent, type Route } from '../data/events';
-import { dayFrom, eventDates, yearOf, ymd } from './dates';
+import { EVENT_BY_ID, EVERY, type RallyEvent, type Route } from '../data/events';
+import { dayFrom, eventDates, MONTHS, yearOf, ymd } from './dates';
 import { chance, hash, int, pick, range, type HasRng } from './rng';
 import type { GameState } from './types';
+import { LATER } from '../data/later';
+import { BACK, HOMES } from '../data/moves';
 
 /**
  * No rally is quite the same two years running. Each season gets its own version of every event, worked out from the
  * career's seed, so it never disturbs the player's luck and always comes out the same.
  */
-type World = Pick<GameState, 'seed' | 'vary' | 'shrink' | 'off' | 'cut'>;
+type World = Pick<GameState, 'seed' | 'vary' | 'shrink' | 'moved' | 'off' | 'cut'>;
 /** Days before the start when an unsettled rally finds out. */
 export const SETTLE = 45;
 /** What a rally that loses a road has left. */
@@ -47,15 +49,77 @@ function standing(g: World, ev: RallyEvent, season: number): { dark: boolean; na
   }
   return { dark, national };
 }
+/** The first season a rally may have moved, folded or started in. 2027 is the published calendar. */
+const turn = (g: World) => Math.max(2028, g.moved ?? 2028);
+/** Where a rally has settled: 0 is where it was in 2027. `since` is the season of its last move. */
+export function homeIn(g: World, id: string, season: number): { at: number; since: number } {
+  const n = HOMES[id]?.length ?? 0;
+  let at = 0,
+    since = 0;
+  if (n)
+    for (let y = turn(g); y <= season; y++) {
+      const h = roll(g, 'home', id, y);
+      // Nobody moves a rally again straight after moving it.
+      if (!chance(h, 0.06) || (since && y - since < 3)) continue;
+      let to = int(h, 0, n - 1);
+      if (to >= at) to++;
+      at = to;
+      since = y;
+    }
+  return { at, since };
+}
+/** Whether a rally exists at all in a season, and when it last started or stopped. */
+export function lifeOf(g: World, id: string, season: number): { on: boolean; since: number } {
+  const ev = EVENT_BY_ID[id],
+    joins = LATER.find((e) => e.id === id)?.joins,
+    ends = ev.cup || (ev.national && !joins) ? 0 : joins ? 0.07 : ev.shaky ? 0.025 : 0.005;
+  let on = !joins,
+    since = 0;
+  for (let y = turn(g); y <= season; y++) {
+    if (since && y - since < 3) continue;
+    if (chance(roll(g, 'life', id, y), on ? ends : since || !joins ? 0.08 : joins)) {
+      on = !on;
+      since = y;
+    }
+  }
+  return { on, since };
+}
+/** Whether it has been held in this career before. */
+const everBefore = (g: World, id: string, season: number) => {
+  for (let y = turn(g); y < season; y++) if (lifeOf(g, id, y).on) return true;
+  return false;
+};
+const monthOf = (ev: RallyEvent, season: number) => MONTHS[ymd(eventDates(ev, season).start).m];
+/** The rally as it stands after any moves, and what its page says about them. */
+function settled(g: World, base: RallyEvent, season: number): { ev: RallyEvent; say?: string } {
+  const { at, since } = homeIn(g, base.id, season);
+  if (!since) return { ev: base };
+  const fresh = since === season;
+  if (!at) {
+    const why = pick(roll(g, 'back', base.id, since), BACK);
+    return { ev: base, say: fresh ? `${why} The rally is back in ${base.town}, in ${monthOf(base, season)}.` : undefined };
+  }
+  const { why, weeks = 0, ...place } = HOMES[base.id][at - 1],
+    w = eventDates(base, season),
+    at2 = { start: w.start + weeks * 7, end: w.end + weeks * 7 },
+    ev: RallyEvent = { ...base, ...place, ...(weeks ? { at: at2 } : {}) },
+    what = [place.town && `based in ${place.town}, ${place.state}`, weeks && `held in ${monthOf(ev, season)}`]
+      .filter(Boolean)
+      .join(' and ');
+  return { ev, say: fresh ? `${why} The rally is now ${what}.` : `It has been ${what} since ${since}.` };
+}
 /** The Clearcut ran as a rallysprint for a year in real life, then went back to being a points round. It can happen again. */
 const asSprint = (g: World, ev: RallyEvent, season: number) =>
   ev.id === 'wildwest' && season >= Math.max(2028, g.shrink ?? 2028) && chance(roll(g, 'shrink', ev.id, season), 0.25);
-function edition(g: World, base: RallyEvent, season: number): RallyEvent {
-  const cut = !!g.cut?.includes(keyOf(base.id, season));
-  if (season < (g.vary ?? 2027)) return base;
+function edition(g: World, was: RallyEvent, season: number): RallyEvent {
+  const cut = !!g.cut?.includes(keyOf(was.id, season)),
+    life = lifeOf(g, was.id, season);
+  if (!life.on) return { ...was, gone: true, dark: true };
+  if (season < (g.vary ?? 2027)) return was;
+  const { ev: base, say } = settled(g, was, season);
   const h = roll(g, 'edition', base.id, season),
     first = season === 2027,
-    notes: string[] = [],
+    notes: string[] = say ? [say] : [],
     { dark, national } = standing(g, base, season);
   let ev: RallyEvent = { ...base, field: Math.round(base.field * range(h, first ? 0.94 : 0.85, first ? 1.06 : 1.15)) };
   if (base.cup) {
@@ -103,6 +167,12 @@ function edition(g: World, base: RallyEvent, season: number): RallyEvent {
       );
   }
   if (!ev.both) ev.transit = Math.round(base.transit * (0.4 + (0.6 * ev.regional.miles) / base.regional.miles));
+  if (life.since === season)
+    notes.unshift(
+      LATER.some((e) => e.id === base.id) && !everBefore(g, base.id, season)
+        ? 'New on the calendar this year.'
+        : 'Back on the calendar this year, with new organizers and some of the old signs.',
+    );
   if (!first) {
     const fee = range(h, 0.95, 1.08) * 1.025 ** Math.max(0, season - 2027),
       price = (r: Route): Route => ({ ...r, fee: near5(r.fee * fee), late: near5(r.late * fee) });
@@ -151,11 +221,12 @@ interface Book {
 }
 const cache = new Map<string, Book>();
 function book(g: World, season: number) {
-  const key = `${g.seed}|${g.vary ?? 2027}|${g.shrink ?? 2028}|${season}|${g.cut?.length ? g.cut.filter((x) => x.endsWith(`:${season}`)).join() : ''}`;
+  const key = `${g.seed}|${g.vary ?? 2027}|${g.shrink ?? 2028}|${g.moved ?? 2028}|${season}|${g.cut?.length ? g.cut.filter((x) => x.endsWith(`:${season}`)).join() : ''}`;
   let b = cache.get(key);
   if (!b) {
-    const list = EVENTS.map((e) => edition(g, e, season));
-    b = { list, by: new Map(list.map((e) => [e.id, e])), dates: list.map((ev) => ({ ev, ...eventDates(ev, season) })) };
+    const all = EVERY.map((e) => edition(g, e, season)),
+      list = all.filter((e) => !e.gone);
+    b = { list, by: new Map(all.map((e) => [e.id, e])), dates: list.map((ev) => ({ ev, ...eventDates(ev, season) })) };
     if (cache.size > 40) cache.clear();
     cache.set(key, b);
   }
@@ -168,7 +239,12 @@ export const datesIn = (g: World, season: number) => book(g, season).dates;
 export const eventIn = (g: World, id: string, season: number) => book(g, season).by.get(id)!;
 /** Why a rally is not happening, or undefined when it is. */
 export const offWhy = (g: World, id: string, season: number): string | undefined =>
-  g.off?.[keyOf(id, season)] ?? (eventIn(g, id, season).dark ? 'The organizers are taking the year off.' : undefined);
+  g.off?.[keyOf(id, season)] ??
+  (eventIn(g, id, season).gone
+    ? 'It is not on the calendar this year.'
+    : eventIn(g, id, season).dark
+      ? 'The organizers are taking the year off.'
+      : undefined);
 export const calledOff = (g: World, id: string, season: number) => offWhy(g, id, season) !== undefined;
 /** The day an unsettled rally finds out. */
 export const settleDay = (ev: RallyEvent, season: number) => eventDates(ev, season).start - SETTLE;
@@ -189,7 +265,8 @@ export const noSnow = (g: World, ev: RallyEvent, season: number) =>
   ev.surface.snow > 0.5 && chance(roll(g, 'snow', ev.id, season), odds(EVENT_BY_ID[ev.id]).snow);
 export const washout = (g: World, ev: RallyEvent, season: number) =>
   ev.surface.snow <= 0.5 && chance(roll(g, 'washout', ev.id, season), 0.05);
-const month = (day: number) => ymd(day).m;
+/** 1 is January. `ymd` counts from 0. */
+const month = (day: number) => ymd(day).m + 1;
 /** The thaw takes the roads with it. Small rallies in spring, and not often. */
 export const thaw = (g: World, ev: RallyEvent, season: number, start: number) =>
   !ev.national &&
@@ -203,9 +280,9 @@ const WEST = ['WA', 'OR', 'CA', 'CO', 'AZ', 'BC', 'AB'];
 /** A dry summer out west. Mostly it means shorter days. For a small rally it can mean no rally. */
 export function fire(g: World, ev: RallyEvent, season: number, start: number): 'short' | 'off' | null {
   const m = month(start);
-  if (m < 4 || m > 9 || !WEST.includes(ev.state) || ev.surface.gravel < 0.5) return null;
+  if (m < 5 || m > 10 || !WEST.includes(ev.state) || ev.surface.gravel < 0.5) return null;
   const n = hash(`${g.seed}|fire|${keyOf(ev.id, season)}`) >>> 0;
-  if (n % 100 >= (m >= 6 && m <= 8 ? 6 : 3)) return null;
+  if (n % 100 >= (m >= 7 && m <= 9 ? 6 : 3)) return null;
   return (n >>> 8) % (ev.national ? 12 : 3) === 0 ? 'off' : 'short';
 }
 /** Some Octobers the federal government shuts, and every permit for a national forest stops counting until it opens. */
@@ -213,7 +290,7 @@ export function shutdown(g: World, ev: RallyEvent, season: number, start: number
   if (ev.country !== 'US' || ev.sprint || ev.surface.gravel < 0.5) return false;
   const h = roll(g, 'shutdown', 'us', season);
   if (!chance(h, 0.1)) return false;
-  const first = dayFrom(season, 10, 1);
+  const first = dayFrom(season, 9, 1);
   return start >= first + 3 && start <= first + int(h, 12, 40);
 }
 /** A rally that is normally on gravel, and this year is on ice. */

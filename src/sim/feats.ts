@@ -1,6 +1,6 @@
 import { DRINKS } from '../data/drinks';
 import { CARS } from '../data/cars';
-import { EVENTS } from '../data/events';
+import { EVERY } from '../data/events';
 import { mail } from './core';
 import { fans } from './posts';
 import type { EventReport, GameState } from './types';
@@ -35,7 +35,7 @@ export interface Feat {
   /** The older record of the same thing, which knows the day. */
   key?: string;
 }
-const EV = new Map(EVENTS.map((e) => [e.id, e])),
+const EV = new Map(EVERY.map((e) => [e.id, e])),
   ODD = CARS.filter((c) => c.odd).map((c) => c.name);
 const distinct = (xs: unknown[]) => new Set(xs).size,
   most = (xs: string[]) => {

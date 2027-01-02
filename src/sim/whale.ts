@@ -1,6 +1,6 @@
 import { CARS } from '../data/cars';
 import { fieldCar } from '../data/entries';
-import { EVENTS } from '../data/events';
+import { EVERY } from '../data/events';
 import { FIRST, LAST } from '../data/names';
 import { YOU } from './champ';
 import { mail, refuse } from './core';
@@ -115,7 +115,7 @@ const best = (a: { factor: number }, b: { factor: number }) => b.factor - a.fact
 export const given = (g: GameState, season = yearOf(g.day)) =>
   g.trainingLog
     .filter((t) => t.text.startsWith('Volunteered at ') && yearOf(t.day) === season)
-    .map((t) => EVENTS.find((e) => t.text.startsWith(`Volunteered at ${e.name}:`))?.id ?? '');
+    .map((t) => EVERY.find((e) => t.text.startsWith(`Volunteered at ${e.name}:`))?.id ?? '');
 
 export function whaleSeason(g: GameState, season = yearOf(g.day)): WhaleSeason {
   const rest = others(g, season),

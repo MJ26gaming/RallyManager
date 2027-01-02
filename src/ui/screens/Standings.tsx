@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CAT_NAME, CHAMP_BY_ID, CHAMPS, type Cat, type ChampId, champOf, pointsFor } from '../../data/championships';
-import { EVENTS } from '../../data/events';
+import { EVENT_BY_ID, EVENTS } from '../../data/events';
 import { road } from '../../data/geo';
 import { calendar, myTables, placed, table, YOU } from '../../sim/champ';
 import { car } from '../../sim/core';
@@ -29,7 +29,7 @@ const SHORT: Record<Cat, string> = {
 type Row = ReturnType<typeof table>[number];
 /** Where somebody's points came from, and which rounds were dropped. */
 function roundsOf(r: Row): string | undefined {
-  const say = (xs: Row['scores']) => xs.map((s) => `${EVENTS.find((e) => e.id === s.event)!.name} ${s.pts}`).join(', '),
+  const say = (xs: Row['scores']) => xs.map((s) => `${EVENT_BY_ID[s.event].name} ${s.pts}`).join(', '),
     got = r.scores.filter((s) => s.pts > 0 && s.counts),
     lost = r.scores.filter((s) => s.pts > 0 && !s.counts && !s.away);
   if (!got.length) return;
@@ -136,7 +136,7 @@ export function Standings() {
                                 .map((s, k) => (
                                   <span
                                     key={k}
-                                    title={`${EVENTS.find((e) => e.id === s.event)!.name}: ${s.pos ? `P${s.pos}` : 'did not finish'}${s.away ? ', out of region' : ''}`}
+                                    title={`${EVENT_BY_ID[s.event].name}: ${s.pos ? `P${s.pos}` : 'did not finish'}${s.away ? ', out of region' : ''}`}
                                     style={{ textDecoration: s.counts ? undefined : 'line-through' }}
                                   >
                                     {k ? ', ' : ''}

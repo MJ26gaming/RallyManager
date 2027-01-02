@@ -44,7 +44,7 @@ describe('balance targets', () => {
     const cr = (gs: GameState[]) =>
       gs.flatMap((g) => g.reports).filter((r) => r.result === 'crashed').length / gs.flatMap((g) => g.reports).length;
     // Crashes are rare, so this needs more careers than the other checks.
-    const many = Array.from({ length: 45 }, (_, i) => `c${i}`);
+    const many = Array.from({ length: 100 }, (_, i) => `c${i}`);
     expect(cr(many.map((seed) => career({ seed }, { aggro: 'max' })))).toBeGreaterThan(cr(many.map((seed) => career({ seed }, {}))) * 3);
   }, 20000);
   it('careers go on for many seasons', () => {

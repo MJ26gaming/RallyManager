@@ -6,6 +6,8 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { EVENTS, SCHOOLS } from '../src/data/events.ts';
+import { LATER } from '../src/data/later.ts';
+import { HOMES } from '../src/data/moves.ts';
 import { project } from '../src/data/projection.ts';
 
 const cities = createRequire(import.meta.url)('all-the-cities');
@@ -25,7 +27,9 @@ for (const c of pool) {
 }
 console.log('cities', kept.length);
 
-const dests = [...EVENTS, ...SCHOOLS];
+// Rallies that may appear later, and towns a rally may move to, are stored under their `road` key.
+const extra = new Map([...LATER, ...Object.values(HOMES).flat()].filter((p) => p.road && p.lat && !EVENTS.some((e) => e.id === p.road)).map((p) => [p.road, { id: p.road, lat: p.lat, lon: p.lon }]));
+const dests = [...EVENTS, ...SCHOOLS, ...extra.values()];
 const destStr = dests.map((d) => `${d.lon},${d.lat}`).join(';');
 const size = 100 - dests.length;
 const batches = [];

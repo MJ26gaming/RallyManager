@@ -685,6 +685,8 @@ export interface GameState {
   vary?: number;
   /** First season in which a small rally can spend a year as a rallysprint. */
   shrink?: number;
+  /** The first season in which rallies may move, fold or start. */
+  moved?: number;
   /** Garage hours so far, and when you were last promoted. */
   wrenched?: number;
   wrenchedAt?: number;

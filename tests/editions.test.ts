@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EVENT_BY_ID, EVENTS } from '../src/data/events';
 import { organizers } from '../src/sim/calls';
 import { champOf } from '../src/data/championships';
-import { eventDates, yearOf, ymd } from '../src/sim/dates';
+import { eventDates, fmtShort, yearOf, ymd } from '../src/sim/dates';
 import { PAST } from '../src/data/past';
 import { calledOff, eventIn, eventsIn, frozen, settle, settleDay, shutdown } from '../src/sim/editions';
 import { outlook, skies, skyDay } from '../src/sim/outlook';
@@ -33,7 +33,7 @@ describe('events change from year to year', () => {
     for (let s = 1; s <= 60; s++)
       for (let y = 2027; y < 2035; y++) {
         const list = eventsIn(world(s * 7919), y);
-        expect(list).toHaveLength(EVENTS.length);
+        if (y === 2027) expect(list.map((e) => e.id)).toEqual(EVENTS.map((e) => e.id));
         for (const ev of list) {
           const base = EVENT_BY_ID[ev.id],
             d = eventDates(ev, y),
@@ -68,7 +68,7 @@ describe('events change from year to year', () => {
     const later = (n * 7) / 8;
     for (const [x, lo, hi] of [
       [dark, 0.008, 0.035],
-      [moved, 0.1, 0.22],
+      [moved, 0.15, 0.36],
       [short, 0.06, 0.18],
       [lost, 0.01, 0.08],
       [won, 0.005, 0.08],
@@ -146,7 +146,7 @@ describe('events change from year to year', () => {
       if (hit.length) years++;
       for (const ev of hit) {
         expect(ev.country).toBe('US');
-        expect([10, 11]).toContain(ymd(eventDates(ev, 2028).start).m);
+        expect(['Oct', 'Nov']).toContain(fmtShort(eventDates(ev, 2028).start).slice(0, 3));
       }
     }
     expect(years / 300).toBeGreaterThan(0.04);

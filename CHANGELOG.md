@@ -1,5 +1,17 @@
 # What changed
 
+## v0.51
+
+**Rallies move.** From 2028 a rally can change its town or its month, and stay that way for years. The distance, the weather and the drive change with it. Most of the places are ones the real event has used. About one rally a season does this.
+
+**Rallies come and go.** Eight more rallies might join a later calendar, from Maine to Idaho, including a small winter one in Pennsylvania and a summer version of the Snowbank. Small rallies can fold, and sometimes somebody brings one back.
+
+**The new calendar.** In the middle of November the series office writes with everything that is different next year. Each rally's page says where it was before, and why it moved.
+
+Your 2027 calendar is unchanged, and careers already under way keep every season they have plans in.
+
+**Fixes to v0.50.** Government shutdowns were arriving in November and now come in October. Spring thaws and ice storms were a month late.
+
 ## v0.50
 
 **Far fewer rallies are called off.** The game was cancelling about one in seven. Real calendars from 2006 to 2013 show none of 113 national rounds called off, and about one in eleven of the smaller ones, often the same few. So nationals now nearly always run, most small rallies are dependable, and a handful of them are not. The ranch series runs every round in most years. This applies to careers already under way.

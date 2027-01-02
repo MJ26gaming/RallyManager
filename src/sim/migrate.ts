@@ -54,6 +54,7 @@ export function migrate(g: GameState): GameState | null {
   // Plans already made keep the events they were made for.
   if (g.tow) g.tow.since ??= g.day;
   g.vary ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season)) + 1;
+  g.moved ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season), ...g.training.map((t) => yearOf(t.start))) + 1;
   g.shrink ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season)) + 1;
   rename(g);
   if (g.version === SAVE_VERSION) {

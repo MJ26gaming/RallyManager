@@ -3,9 +3,9 @@ import { presence } from './look';
 import { fans, pullOf, WANT_POSTS } from './posts';
 import { MEDIA_COVERS } from './media';
 import { BIZ } from '../data/names';
-import { EVENTS, SCHOOLS } from '../data/events';
+import { EVENT_BY_ID, SCHOOLS } from '../data/events';
 import { K } from '../data/constants';
-import { cityOf, road } from '../data/geo';
+import { cityOf, road, roadTo } from '../data/geo';
 import { boss, laid, car as getCar, costIndex, country, dayRate, mail, pay, post, refuse, uid, promised } from './core';
 import { calledOff, eventsIn } from './editions';
 import { eventDates, isWeekend, isWorkday, yearOf, ymd, fmtDay } from './dates';
@@ -391,7 +391,7 @@ function nextVolunteer(g: GameState): TrainOption | null {
       if (calledOff(g, ev.id, y)) continue;
       const { start, end } = eventDates(ev, y);
       if (start < g.day + 5 || start > g.day + 120) continue;
-      const r = road(g.home, ev.id);
+      const r = roadTo(g.home, ev);
       if (r.miles > 420 || busy(g, start, end)) continue;
       let pto = 0;
       for (let d = start; d <= end; d++) if (isWorkday(d, country(g))) pto++;
@@ -500,7 +500,7 @@ export function runTraining(g: GameState) {
   for (const t of g.training.filter((x) => x.end <= g.day)) {
     if (t.kind === 'volunteer') {
       (g.vols ??= {})[t.school!.split(':')[0]] = g.day;
-      const ev = EVENTS.find((e) => e.id === t.school!.split(':')[0])!;
+      const ev = EVENT_BY_ID[t.school!.split(':')[0]];
       g.training = g.training.filter((x) => x !== t);
       useCourse(g, t.ptoDays, ev.name);
       g.fatigue = clamp(g.fatigue + 6);
