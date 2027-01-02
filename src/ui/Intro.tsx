@@ -45,7 +45,11 @@ export function FirstSteps({ onTerms }: { onTerms: () => void }) {
             className={now.wait ? '' : 'go'}
             onClick={() => {
               act((s) => dismiss(s, 'hello'));
-              go(now.to!, { tab: now.tab ?? null, ...(now.plan ? { plan: now.plan } : {}) });
+              go(now.to!, {
+                tab: now.tab ?? null,
+                ...(now.plan ? { plan: now.plan } : {}),
+                ...(now.event ? { event: now.event.id, season: now.event.season } : {}),
+              });
             }}
           >
             {now.label}

@@ -202,7 +202,9 @@ export function closeSeason(g: GameState, season: number) {
       won.length ? 'You are a champion' : alone ? 'You are a champion, technically' : `${season} final standings`,
       mine
         .slice(0, 4)
-        .map((m) => `P${m.pos} of ${m.of} in ${CHAMP_BY_ID[m.champ].short}, ${CAT_NAME[m.cat]}, with ${m.pts} points.`)
+        .map(
+          (m) => `P${m.pos} of ${m.of} in ${CHAMP_BY_ID[m.champ].short}, ${CAT_NAME[m.cat]}, with ${m.pts} point${m.pts === 1 ? '' : 's'}.`,
+        )
         .join(' ') + (alone && !won.length ? ' Nobody else in the class scored all year. The trophy is the same size.' : ''),
       pod.length || won.length ? 'good' : 'info',
     );

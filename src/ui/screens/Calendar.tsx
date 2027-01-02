@@ -6,7 +6,7 @@ import { dayFrom, fmtDay, fmtShort, fmtSpan, holidayOn, isWeekend, isWorkday, MO
 import { deadlines, estimate, eventOf, live } from '../../sim/plan';
 import { go, set, useGame, useUi } from '../store';
 import type { GameState, Training } from '../../sim/types';
-import { jump, Empty, money, num, Panel, Seg, usePhone } from '../bits';
+import { days, jump, Empty, money, num, Panel, Seg, usePhone } from '../bits';
 import { CostTable, TripEditor } from '../Trip';
 import { WorkList } from '../WorkList';
 
@@ -145,7 +145,7 @@ export function CalendarScreen() {
             <Panel
               key={sel.id}
               title={`${eventOf(g, sel).name}, ${fmtSpan(sel.start, sel.end)}`}
-              side={<small>{sel.start - g.day} days away</small>}
+              side={<small>Starts in {days(sel.start - g.day)}</small>}
             >
               <TripEditor g={g} e={sel} />
             </Panel>

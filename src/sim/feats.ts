@@ -179,7 +179,16 @@ export const FEATS: Feat[] = [
     name: 'I Can Hear Colors',
     how: 'Get through four energy drinks in one day',
     of: 4,
-    at: (g) => g.cansBest ?? 0,
+    at: (g) => Math.min(4, g.cansBest ?? 0),
+  },
+  {
+    id: 'heart',
+    group: 'Keeping at it',
+    name: 'Check Engine Light',
+    how: 'Have a heart attack. It was the cans',
+    of: 1,
+    at: (g) => yes(g.heart),
+    secret: true,
   },
   {
     id: 'row',
@@ -411,6 +420,14 @@ export const FEATS: Feat[] = [
     how: 'Get introduced to somebody who sells works cars',
     of: 1,
     at: (g) => yes(g.doors?.length),
+  },
+  {
+    id: 'press',
+    group: 'People',
+    name: 'Any Publicity',
+    how: 'Give three interviews',
+    of: 3,
+    at: (g) => g.press?.said.length ?? 0,
   },
   { id: 'fans', group: 'People', name: 'Mostly Your Relatives', how: 'Reach 1,000 followers', of: 1000, at: (g) => Math.round(fans(g)) },
 

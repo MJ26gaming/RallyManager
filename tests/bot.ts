@@ -9,7 +9,7 @@ import { advanceTime, departing, goHome, resolveDecision, startWeekend } from '.
 import { addTask, bestTires, buyCar, buyTires, orderRepair, quotes, reshell } from '../src/sim/vehicles';
 import { STEPS } from '../src/data/builds';
 import { fitUpgrade, orderSwap, startStep, upsFor } from '../src/sim/build';
-import { boss, laid } from '../src/sim/core';
+import { boss, laid, Refusal } from '../src/sim/core';
 import { apply, hireOdds, openings, openShop, SHOP } from '../src/sim/work';
 import type { FaultId } from '../src/data/faults';
 import { certified, certify, faultsOf, fixAtRally, moveUp, orderFix, plead } from '../src/sim/tech';
@@ -63,8 +63,10 @@ function builder(g: GameState, p: Policy) {
 const attempt = <T>(f: () => T): T | null => {
   try {
     return f();
-  } catch {
-    return null;
+  } catch (e) {
+    // The game saying no is an answer. Anything else is a bug, and has to be heard.
+    if (e instanceof Refusal) return null;
+    throw e;
   }
 };
 
@@ -81,7 +83,9 @@ export function playRally(g: GameState, e: Entry, aggro: Aggro) {
   if (r().phase === 'tech') R.passTech(g);
   if (r().phase === 'recce') R.doRecce(g, r().late ? 'once' : 'twice');
   for (let i = 0; i < 200 && r().phase !== 'finish'; i++) {
-    const p = r().phase;
+    const p = r().phase,
+      on = [...r().mounted, ...r().carried];
+    if (new Set(on).size !== on.length) throw new Error(`one tire in two places: ${on}`);
     if (p === 'loop') {
       if (!attempt(() => (R.startLoop(g), true))) {
         R.buyAtEvent(g, 'used');
@@ -217,9 +221,12 @@ export function step(g: GameState, p: Policy) {
   if (p.shop && !boss(g) && g.cash > SHOP.cost + 3500) attempt(() => openShop(g));
   advanceTime(g, 3, false);
 }
-export function career(setup: Partial<Setup>, policy: Partial<Policy>, years = 1): GameState {
+export function career(setup: Partial<Setup>, policy: Partial<Policy>, years = 1, look?: (g: GameState) => void): GameState {
   const g = newGame({ ...DEFAULT_SETUP, seed: 'a', ...setup }),
     p = { ...SENSIBLE, ...policy };
-  for (let i = 0; i < 3000 && yearOf(g.day) < 2027 + years && !g.over; i++) step(g, p);
+  for (let i = 0; i < 3000 && yearOf(g.day) < 2027 + years && !g.over; i++) {
+    step(g, p);
+    look?.(g);
+  }
   return g;
 }

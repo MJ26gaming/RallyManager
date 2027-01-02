@@ -5,6 +5,8 @@ import { boss, laid, country, mail, uid } from './core';
 import { hasBunk } from './towing';
 import { chance, clamp, int, norm, pick, rand, range } from './rng';
 import type { Entry, GameState, Person } from './types';
+import { nDays } from './words';
+import { crewPull } from './press';
 
 const JOBS_ = [
   'Welder',
@@ -109,7 +111,7 @@ export function willing(g: GameState, p: Person, e: Entry): { p: number; why: st
   const recent = p.asks.filter((a) => g.day - a < 120).length;
   const parts: [string, number][] = [
     ['Barely knows you', (p.rel - 40) * 0.009],
-    [`${days} days off work`, -days * (0.17 - p.flex * 0.0013)],
+    [`${nDays(days)} off work`, -days * (0.17 - p.flex * 0.0013)],
     ['You have asked a lot lately', -recent * (p.pay === 'dayrate' ? 0.03 : 0.11)],
     [
       'Not keen on sleeping in a truck',
@@ -125,6 +127,7 @@ export function willing(g: GameState, p: Person, e: Entry): { p: number; why: st
               ? 0.06
               : 0,
     ],
+    ['They have read what you say in interviews', crewPull(g)],
     ['Short notice', e.depart - g.day < 14 ? -0.15 : e.depart - g.day < 28 ? -0.04 : 0.04],
   ];
   const base = p.pay === 'dayrate' ? 0.82 : p.role === 'codriver' ? 0.76 : 0.7;

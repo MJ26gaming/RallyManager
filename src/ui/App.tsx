@@ -4,7 +4,8 @@ import { noteWords, PlaytestStrip, startLog } from './Playtest';
 import { useEffect, useState } from 'react';
 import { boss, dayRate, disposable } from '../sim/core';
 import { fmtFull, fmtDay, fmtSpan, yearOf } from '../sim/dates';
-import { eventOf, nextEntry, ptoHeld } from '../sim/plan';
+import { eventOf, nextEntry } from '../sim/plan';
+import { afterBooked } from '../sim/leave';
 import { advanceTime, departing, resolveDecision } from '../sim/tick';
 import { readiness } from '../sim/vehicles';
 import { car } from '../sim/core';
@@ -359,7 +360,7 @@ function TopBar() {
     dep = departing(g),
     ready = c ? readiness(c) : null;
   const atRally = g.rally && g.entries.find((e) => e.id === g.rally!.entry);
-  const held = ptoHeld(g),
+  const booked = afterBooked(g),
     todo = outstanding(g).length,
     blocked = !!g.rally || !!g.over;
   const adv = (n: number, news: boolean) => {
@@ -389,7 +390,7 @@ function TopBar() {
           <dt>Cash</dt>
           <dd className={g.cash < 0 ? 'neg' : ''}>{money(g.cash)}</dd>
         </div>
-        <div className="lo">
+        <div className="lo spare">
           <dt>Left each month</dt>
           <dd className={disposable(g) < 0 ? 'neg' : ''}>{money(disposable(g))}</dd>
         </div>
@@ -400,16 +401,23 @@ function TopBar() {
           </div>
         ) : (
           <div>
-            <dt>PTO{held ? ', after booked' : ''}</dt>
-            <dd>
+            <dt>PTO</dt>
+            <dd
+              className={booked && booked.short > 0 ? 'neg' : ''}
+              title={
+                booked
+                  ? `${num(booked.left, 1)} left after the trips and courses already booked, counting what you earn on the way`
+                  : undefined
+              }
+            >
               {num(g.pto, 1)}
-              {held ? ` → ${num(g.pto - held, 1)}` : ''}
+              {booked ? ` → ${num(booked.left, 1)}` : ''}
             </dd>
           </div>
         )}
         <div className="lo next">
           <dt>Next event</dt>
-          <dd>
+          <dd title={next && !g.rally ? `You leave for ${eventOf(g, next).name} on ${fmtDay(next.depart)}` : undefined}>
             {g.rally
               ? eventOf(
                   g,
@@ -426,7 +434,7 @@ function TopBar() {
             {ready === null ? 'None' : ready === 0 ? (car(g)?.project?.length ? 'In build' : 'Not fit') : `${ready}% ready`}
           </dd>
         </div>
-        <div className="lo">
+        <div className="lo left">
           <dt>To do</dt>
           <dd>{todo || 'Clear'}</dd>
         </div>

@@ -6,12 +6,16 @@ import { BIZ } from '../data/names';
 import { EVENTS, SCHOOLS } from '../data/events';
 import { K } from '../data/constants';
 import { cityOf, road } from '../data/geo';
-import { boss, laid, car as getCar, costIndex, country, mail, pay, post, refuse, uid, promised } from './core';
+import { boss, laid, car as getCar, costIndex, country, dayRate, mail, pay, post, refuse, uid, promised } from './core';
 import { calledOff, eventsIn } from './editions';
 import { eventDates, isWeekend, isWorkday, yearOf, ymd, fmtDay } from './dates';
 import { bestTires, model, reveal } from './vehicles';
 import { meetPeople } from './people';
 import { lockUp } from './work';
+import { committed, leaveFor, takeLeave } from './leave';
+import { nDays } from './words';
+import { image, sponsorPull } from './press';
+import { VOICE } from '../data/press';
 import { chance, clamp, int, pick, range } from './rng';
 import type { GameState, Skill, Sponsor, Training } from './types';
 
@@ -79,6 +83,12 @@ export function pitchOdds(g: GameState, s: Sponsor): { p: number; reasons: strin
       p += look.p;
       reasons.push(look.why);
     }
+  }
+  const known = image(g),
+    pull = sponsorPull(g, s);
+  if (known && Math.abs(pull) >= 0.005) {
+    p += pull;
+    reasons.push(`Known for: ${VOICE[known.v].known.toLowerCase()}${pull < 0 ? ', which does not help' : ''}`);
   }
   if (!g.cars.length) {
     p *= 0.2;
@@ -419,6 +429,11 @@ const busy = (g: GameState, a: number, b: number) =>
   promised(g).some((d) => d >= a && d <= b);
 export function trainingSlot(g: GameState, o: TrainOption): number {
   if (o.at !== undefined) return o.at;
+  const pto = coursePto(g, o),
+    others = pto ? committed(g) : [],
+    afford = (d: number) => !pto || leaveFor(g, [{ day: d + o.days - 1, days: pto }], others).short === 0;
+  // A date you have no days off for is only offered when there is no better one.
+  let poor = -1;
   for (
     let d = g.day + (o.kind === 'school' ? 21 : o.kind === 'test' || o.kind === 'sprint' || o.kind === 'coach' ? 7 : 2);
     d < g.day + (o.kind === 'ice' ? 365 : 150);
@@ -427,7 +442,8 @@ export function trainingSlot(g: GameState, o: TrainOption): number {
     if (o.kind === 'school') {
       let ok = !busy(g, d - o.lead, d + o.days - 1);
       for (let i = -o.lead; i < o.days; i++) ok &&= isWorkday(d + i, country(g));
-      if (ok) return d;
+      if (ok && afford(d)) return d;
+      if (ok && poor < 0) poor = d;
     } else if (
       isWeekend(d) &&
       isWeekend(d - 1) &&
@@ -439,8 +455,11 @@ export function trainingSlot(g: GameState, o: TrainOption): number {
     )
       return d;
   }
-  return -1;
+  return poor;
 }
+/** What a course takes off the balance. Flexible jobs let you work the first morning from the hotel. */
+export const coursePto = (g: GameState, o: Pick<TrainOption, 'pto'>) =>
+  boss(g) || laid(g) ? 0 : g.job.flex === 'High' ? Math.max(0, o.pto - 0.5) : o.pto;
 export function bookTraining(g: GameState, o: TrainOption) {
   if (o.block) refuse(o.block);
   if (g.training.some((t) => t.kind === o.kind)) refuse('You already have one of these booked.');
@@ -448,8 +467,11 @@ export function bookTraining(g: GameState, o: TrainOption) {
   if (d < 0) refuse('No free dates in the next few months.');
   const owed = promised(g).find((x) => x >= d - o.lead && x <= d + o.days - 1);
   if (owed !== undefined) refuse(`You promised to work ${fmtDay(owed)}.`);
-  const pto = boss(g) || laid(g) ? 0 : g.job.flex === 'High' ? Math.max(0, o.pto - 0.5) : o.pto;
-  if (g.pto + ((d - g.day) / 30) * (g.job.pto / 12) < pto) refuse(`You need ${pto} days of PTO by then.`);
+  const pto = coursePto(g, o);
+  if (pto) {
+    const x = leaveFor(g, [{ day: d + o.days - 1, days: pto }], committed(g));
+    if (x.short > 0) refuse(`You need ${nDays(pto)} of PTO by ${fmtDay(d)}, and would have ${nDays(x.have)} free.`);
+  }
   pay(g, 'Training', o.cost, o.name);
   g.training.push({
     id: uid(g, 'tr'),
@@ -468,13 +490,19 @@ export function cancelTraining(g: GameState, id: string) {
   if (back) post(g, 'Training', back, 'Training cancellation refund');
   g.training = g.training.filter((x) => x !== t);
 }
+/** The days a course costs. Any you no longer have, because you changed jobs or went to a wedding, are unpaid. */
+function useCourse(g: GameState, need: number, name: string) {
+  if (boss(g) || laid(g)) return;
+  const gap = need - takeLeave(g, need);
+  if (gap > 0.01) post(g, 'Training', -dayRate(g) * gap, `Unpaid days off, ${name}`);
+}
 export function runTraining(g: GameState) {
   for (const t of g.training.filter((x) => x.end <= g.day)) {
     if (t.kind === 'volunteer') {
       (g.vols ??= {})[t.school!.split(':')[0]] = g.day;
       const ev = EVENTS.find((e) => e.id === t.school!.split(':')[0])!;
       g.training = g.training.filter((x) => x !== t);
-      g.pto -= t.ptoDays;
+      useCourse(g, t.ptoDays, ev.name);
       g.fatigue = clamp(g.fatigue + 6);
       gain(g, 'notes', 1.1);
       gain(g, 'sympathy', 0.6);
@@ -534,7 +562,7 @@ export function runTraining(g: GameState) {
     }
     if (t.kind === 'school') {
       if (boss(g)) lockUp(g, o.pto, `Shop closed for ${o.name}`);
-      else g.pto = g.pto - t.ptoDays;
+      else useCourse(g, t.ptoDays, o.name);
     }
     const got = (Object.entries(o.gains) as [Skill, number][]).map(
       ([s, v]) => `${SKILL_NAME[s]} +${gain(g, s, v * range(g, 0.8, 1.2)).toFixed(1)}`,

@@ -25,7 +25,7 @@ import {
 import type { Car } from '../sim/types';
 import { model, paceGain } from '../sim/vehicles';
 import { jobHours, weldBlock } from '../sim/workshop';
-import { money, num, Panel } from './bits';
+import { days, money, num, Panel } from './bits';
 import { act, toast, useGame } from './store';
 
 const queued = () => toast('Added to the work list');
@@ -147,7 +147,7 @@ export function UpgradePanel({ c }: { c: Car }) {
                   <br />
                   <small>
                     {u.note} {words(paceGain(base, u.pace)) || 'No change in pace'}. {wearWords(u.weak)}
-                    {num(jobHours(g, u.hours), 1)} hours, parts in {u.wait} days.
+                    {num(jobHours(g, u.hours), 1)} hours, parts in {days(u.wait)}.
                   </small>
                 </div>
                 <button
@@ -203,7 +203,7 @@ export function UpgradePanel({ c }: { c: Car }) {
             </button>
           </div>
           <small>
-            {num(home.hours)} hours at home{weld ? `. ${weld}` : ''}. The shop takes about {shop.wait} days. The car cannot start a rally
+            {num(home.hours)} hours at home{weld ? `. ${weld}` : ''}. The shop takes about {days(shop.wait)}. The car cannot start a rally
             while it is apart.
           </small>
         </div>

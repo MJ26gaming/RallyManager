@@ -1,5 +1,19 @@
 # What changed
 
+## v0.46
+
+**Weather.** From ten days out there is a forecast for every rally you are going to: the chance of dry, rain and snow for each day, on the trip, the load-out and the dashboard. It firms up as the weekend gets closer, and it is right about as often as it says it is. If snow is likely and you own no winter tires, you are told while there is still time to buy some.
+
+**Your heart.** The cooler still holds four safe-ish cans. After that there is a machine by the restrooms, and it does not care. Three in a day is harmless. Past that you can have a heart attack, which ends the rally, costs a hospital bill and keeps you out of the car for six weeks. The game warns you before every can that could do it. A second one ends your career.
+
+**Wet Gravel.** The rally school also runs the website everybody in the service park pretends not to read. They may call after a rally, more often if you won, crashed, brought something strange or took their course. What you say wins followers, warms or cools local businesses, and reaches your manager. Say the same kind of thing often enough and you are known for it, which changes who will crew for you and who will put their name on the car. They do not always quote you correctly.
+
+**Getting started.** The guide now names a good first rally for where you live. The entry button lists what it is about to take, with the license and safety gear you only buy the once shown separately. The garage says what to fix before the next rally, what can wait, and what will do.
+
+**Sums that were wrong.** The cash forecast now counts a rental deposit going out and coming back. Courses can no longer take your days off below zero. Changing between regional and national with a rental booked no longer keeps the old price. The forecast of your days off respects the limit on what carries into January, and ignores courses after the rally.
+
+**Tidying.** The new career cards sit three by two, the top bar stays on one row, the event table no longer runs off the side, and one day is no longer "1 days".
+
 ## v0.45.2
 
 The visit counter added in v0.45.1 loaded but never counted anybody. Now it does.

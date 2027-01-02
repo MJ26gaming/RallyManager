@@ -26,7 +26,9 @@ import {
 import { FAULT, FAULTS } from '../../data/faults';
 import { certFee, certified, certify, faultsOf, orderFix } from '../../sim/tech';
 import { TRAILERS, TRUCKS } from '../../data/rigs';
-import { borrowsLeft, restricted } from '../../sim/plan';
+import { borrowsLeft, eventOf, nextEntry, restricted, route } from '../../sim/plan';
+import { need, type Need, type Road, triage, USUAL } from '../../sim/triage';
+import { learned, teaching } from '../../sim/intro';
 import { bent, bodyCost, bodyHours, dent, dentWord, hanging, orderBody, SIDE, SIDES, starved } from '../../sim/body';
 import { orderRust, rot, rustCost, rustHours, rustOf, rustWord, seized, symptomOf, verdict, WELD_AT } from '../../sim/parts';
 import { choices, LABEL_NAME, labelText, LABELS, lapsed, onList, RENEW, renew } from '../../sim/labels';
@@ -104,7 +106,7 @@ import {
 } from '../../sim/vehicles';
 import type { Car, Listing, Tire } from '../../sim/types';
 import { act, toast, useGame, useUi } from '../store';
-import { count, Bar, condWord, Empty, money, num, jump, Panel, Seg, Stat, useShort } from '../bits';
+import { count, Bar, condWord, days, Empty, money, num, jump, Panel, Seg, Stat, useShort } from '../bits';
 import { buyLights, LIGHTS } from '../../sim/rally';
 import { PaintPanel, ProjectPanel, UpgradePanel } from '../BuildPanels';
 import { STEPS, swapFor, SWAP_BY_ID, UP } from '../../data/builds';
@@ -154,6 +156,55 @@ export function Garage() {
     </>
   );
 }
+const NEED: Record<Need, string> = { now: 'Fix this first', watch: 'Keep an eye on it', fine: 'Will do' };
+/** The next rally this car is going to, or an ordinary one if there is none. */
+function ahead(g: GameState, c: Car): { name?: string; road: Road } {
+  const e = nextEntry(g);
+  if (!e || e.rental || (e.car ?? g.activeCar) !== c.id) return { road: USUAL };
+  const ev = eventOf(g, e);
+  return { name: ev.name, road: { miles: route(ev, e.level).miles, rough: ev.rough } };
+}
+/** Three short lists, so nobody has to fix eight bars to find out that two of them mattered. */
+function Triage({ c, onPick }: { c: Car; onPick: (k: CompKey) => void }) {
+  const g = useGame(),
+    { name, road } = ahead(g, c),
+    t = triage(c, road),
+    list = (ks: CompKey[]) =>
+      ks.map((k, i) => (
+        <span key={k}>
+          {i ? ', ' : ''}
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              onPick(k);
+              jump('system');
+            }}
+          >
+            {COMP[k].name.toLowerCase()}
+          </button>
+        </span>
+      ));
+  return (
+    <div className={`note ${t.now.length ? 'bad' : ''}`}>
+      <p>
+        <b>{name ? `Before ${name}` : 'Before an ordinary rally'}:</b>{' '}
+        {t.now.length ? (
+          <>
+            fix the {list(t.now)}. {t.now.length > 1 ? 'Any of those' : 'That'} could end it.
+          </>
+        ) : (
+          'nothing here is likely to stop you.'
+        )}
+        {t.watch.length > 0 && <> Worn, but can wait: {list(t.watch)}.</>}
+        {t.fine.length > 0 && t.now.length + t.watch.length > 0 && ' The rest will do.'}
+      </p>
+      {!learned(g) && teaching(g) && t.now.length + t.watch.length > 0 && (
+        <small>A used rally car is never finished. Do the first list, pack a spare for the second, and go.</small>
+      )}
+    </div>
+  );
+}
 function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own' }) {
   const g = useGame(),
     c = car(g),
@@ -179,7 +230,8 @@ function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own' }) {
     shop = c.shopUntil > g.day,
     coming = c.readyDay > g.day,
     queued = g.tasks.find((t) => t.car === c.id && t.comp === k),
-    atShop = g.shop.some((s) => s.car === c.id && s.comp === k);
+    atShop = g.shop.some((s) => s.car === c.id && s.comp === k),
+    road = ahead(g, c).road;
   return (
     <>
       {g.cars.length > 1 && (
@@ -345,9 +397,11 @@ function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own' }) {
                 </div>
               }
             >
+              {!c.totalled && !c.project?.length && <Triage c={c} onPick={setK} />}
               <div>
                 {COMPS.map((y) => {
-                  const z = c.comps[y];
+                  const z = c.comps[y],
+                    n = need(c, y, road);
                   return (
                     <button
                       key={y}
@@ -363,6 +417,7 @@ function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own' }) {
                       <Bar v={z.known} err={z.err} />
                       <span className="r">{condWord(z.known)}</span>
                       <small>
+                        {n !== 'fine' && !c.totalled && !c.project?.length && <b className={n === 'now' ? 'neg' : 'amb'}>{NEED[n]}. </b>}
                         {symptomOf(c, y)}. {Math.round(failChance(c, y) * 100)}% chance of trouble per 100 stage miles.
                       </small>
                     </button>
@@ -402,7 +457,7 @@ function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own' }) {
                           <br />
                           <small>
                             {q.result}. {q.hours ? `${q.hours} hours of your time` : 'No work for you'}
-                            {q.days ? `, ${q.hours ? 'parts in' : 'back in'} about ${q.days} days` : ''}
+                            {q.days ? `, ${q.hours ? 'parts in' : 'back in'} about ${days(q.days)}` : ''}
                             {q.disabled && !c.totalled ? `. ${q.disabled}` : ''}
                           </small>
                         </div>

@@ -3,8 +3,9 @@ import { COMPS } from '../data/cars';
 import { boss, disposable, laid } from './core';
 import { carValue, model, sparePrice, tireResale } from './vehicles';
 import { dayFrom, fmtShort, yearOf, ymd } from './dates';
-import { deadlines, estimate, eventOf, live, oneOffs, ptoCost } from './plan';
-import { tripWorkdays } from './people';
+import { deadlines, estimate, eventOf, live, oneOffs } from './plan';
+import { courseUses, leaveLine, tripUses, type LeaveLine } from './leave';
+import { nDays } from './words';
 import { rallySpend } from './tick';
 import { K } from '../data/constants';
 import type { Entry, GameState } from './types';
@@ -21,15 +22,22 @@ export interface Forecast {
   end: number;
   low: { day: number; cash: number };
   ptoEnd: number;
+  /** The fewest days left at any point, or minus the number that would be unpaid. */
   ptoLow: number;
   committed: number;
-  leave: { day: number; left: number }[];
+  /** Days off the plan wants and your job does not owe you. */
+  ptoShort: number;
 }
 
+/** Days off for everything in the plan, asked for or not. A trip that has started only counts if it was approved. */
+const wanted = (g: GameState, until: number): LeaveLine =>
+  leaveLine(g, until, [
+    ...g.entries.filter((e) => live(e) && (e.status !== 'active' || e.pto === 'approved')).flatMap((e) => tripUses(g, e)),
+    ...courseUses(g),
+  ]);
 /** Project cash and PTO to a date from pay, living costs and every planned or entered rally. */
 export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): Forecast {
   const flows: Flow[] = [];
-  const pto: { day: number; d: number }[] = [];
   // Rent, loans and storage stay as they are. Pay and living costs move the way the calendar will move them.
   const fixed = g.job.takeHome - g.job.living - disposable(g);
   let home = { takeHome: g.job.takeHome, living: g.job.living };
@@ -38,7 +46,6 @@ export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): 
       if (g.laid && d >= g.laid.until) home.takeHome = 0;
       home.living = trimmed(g, home, d);
       flows.push({ day: d, amt: home.takeHome - home.living - fixed, label: 'Pay less living costs', kind: 'income' });
-      pto.push({ day: d, d: g.job.pto / 12 });
       if (ymd(d).m === 0) home = nextYear(g, home);
     }
   let committed = 0;
@@ -60,9 +67,12 @@ export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): 
     if (e.start > until) continue;
     flows.push({ day: Math.max(g.day, e.depart), amt: -travel, label: `${name}: travel and crew`, kind: 'event' });
     flows.push({ day: Math.min(until, e.back + 10), amt: -later, label: `${name}: tires and repairs`, kind: 'upkeep' });
-    pto.push({ day: e.depart, d: -ptoCost(g, tripWorkdays(g, e)) });
+    // The deposit is only lent, but it has to be in the account on the day.
+    if (e.rental) flows.push({ day: Math.max(g.day, e.depart), amt: -e.rental.deposit, label: `${name}: rental deposit`, kind: 'event' });
   }
-  for (const t of g.training) pto.push({ day: t.start, d: -t.ptoDays });
+  for (const e of g.entries)
+    if (e.rental && live(e) && e.start <= until && e.back <= until)
+      flows.push({ day: e.back, amt: e.rental.deposit, label: `${eventOf(g, e).name}: deposit returned`, kind: 'event' });
   flows.sort((a, b) => a.day - b.day);
   let cash = g.cash,
     low = { day: g.day, cash };
@@ -75,16 +85,17 @@ export function forecast(g: GameState, until = dayFrom(yearOf(g.day), 11, 31)): 
   }
   for (const p of points) if (p.cash < low.cash) low = { day: p.day, cash: p.cash };
   points.push({ day: until, cash });
-  pto.sort((a, b) => a.day - b.day || b.d - a.d);
-  let bal = g.pto,
-    ptoLow = g.pto;
-  const leave = [{ day: g.day, left: bal }];
-  for (const p of pto) {
-    bal += p.d;
-    ptoLow = Math.min(ptoLow, bal);
-    leave.push({ day: p.day, left: bal });
-  }
-  return { flows, points, end: cash, low, ptoEnd: bal, ptoLow, committed, leave };
+  const leave = wanted(g, until);
+  return {
+    flows,
+    points,
+    end: cash,
+    low,
+    ptoEnd: leave.end,
+    ptoLow: leave.short > 0 ? -leave.short : Math.min(...leave.points.map((p) => p.left)),
+    ptoShort: leave.short,
+    committed,
+  };
 }
 export type Reach = 'ok' | 'credit' | 'no';
 export interface After {
@@ -108,28 +119,26 @@ export function afterTrip(g: GameState, e: Entry): After {
   const from = Math.min(Math.max(g.day, deadlines(eventOf(g, e), e.start).open), e.depart),
     mine = all.points.filter((p) => p.day >= from && p.day <= e.back + 10);
   const min = (ps: { day: number; cash: number }[]) => ps.reduce((a, p) => (p.cash < a.cash ? p : a), { day: e.back, cash: at.end });
-  let low = min(mine),
-    pto = Math.min(...all.leave.filter((p) => p.day >= e.depart && p.day <= e.back).map((p) => p.left), at.ptoEnd);
+  let low = min(mine);
   // What it does to rallies later in the plan counts as well, unless they were already in trouble without it.
   if (others.some((y) => y.back > e.back)) {
     const bare = forecast({ ...g, entries: others }, far),
       late = min(all.points.filter((p) => p.day >= from)),
       was = Math.min(...bare.points.filter((p) => p.day >= from).map((p) => p.cash), bare.end);
     if (late.cash < low.cash && grade(late.cash) !== grade(was)) low = late;
-    const left = Math.min(...all.leave.filter((p) => p.day >= e.depart).map((p) => p.left), all.ptoEnd),
-      had = Math.min(...bare.leave.filter((p) => p.day >= e.depart).map((p) => p.left), bare.ptoEnd);
-    if (left < -0.01 && had >= -0.01) pto = Math.min(pto, left);
   }
-  const noLeave = !laid(g) && !boss(g) && pto < -0.01,
+  // Days this trip would leave unpaid, its own or a later one's.
+  const gap = all.ptoShort - wanted({ ...g, entries: others }, far).short,
+    noLeave = !laid(g) && !boss(g) && gap > 0.01,
     reach = noLeave ? 'no' : grade(low.cash);
   const why = noLeave
-    ? `You would be ${Math.round(-pto * 10) / 10} days of PTO short`
+    ? `You would be ${nDays(gap)} of PTO short`
     : reach === 'no'
       ? `It needs $${Math.round(-low.cash - K.creditLimit).toLocaleString('en-US')} more than your savings and credit, around ${fmtShort(low.day)}`
       : reach === 'credit'
         ? `You would borrow up to $${Math.round(-low.cash).toLocaleString('en-US')}, around ${fmtShort(low.day)}`
         : 'No borrowing needed';
-  return { cash: at.end, pto: at.ptoEnd, low, reach, why };
+  return { cash: at.end, pto: noLeave ? -gap : at.ptoEnd, low, reach, why };
 }
 const grade = (cash: number): Reach => (cash >= 0 ? 'ok' : cash >= -K.creditLimit ? 'credit' : 'no');
 export function careerStats(g: GameState) {

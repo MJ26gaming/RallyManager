@@ -1,4 +1,5 @@
 import { EVENT_BY_ID } from '../../data/events';
+import { Sky } from '../Sky';
 import { Drinks } from '../Drinks';
 import { counts, speedOf } from '../../sim/seeding';
 import { sfText } from '../Speed';
@@ -606,6 +607,7 @@ function Loadout({ g }: { g: GameState }) {
     too = over(g, e);
   return (
     <Panel title="Load-out">
+      <Sky g={g} e={e} />
       <h3>
         Tires to bring, {r.taken.length}
         {!e.rental && ` on ${rims(g).ok} wheels`}

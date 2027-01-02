@@ -130,10 +130,12 @@ describe('determinism and saves', () => {
 });
 
 describe('money', () => {
-  it('reconciles every transaction across long careers from different places', () => {
-    for (const home of ['Kansas City|MO', 'Corvallis|OR', 'Burlington|VT', 'Calgary|AB'])
+  it.each(['Kansas City|MO', 'Corvallis|OR', 'Burlington|VT', 'Calgary|AB'])(
+    'reconciles every transaction across long careers from %s',
+    (home) => {
       for (const car of ['jetta', 'wrx']) reconcile(career({ seed: home, home }, { car }, 4));
-  });
+    },
+  );
   it('event reports match the ledger', () => {
     const g = career({ seed: 'rep' }, {}, 3);
     expect(g.reports.length).toBeGreaterThan(3);

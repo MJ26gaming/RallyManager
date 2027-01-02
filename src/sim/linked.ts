@@ -9,6 +9,7 @@ import { clamp, hash, int, pick } from './rng';
 import { tow, wearRig } from './towing';
 import type { Choice, Entry, Fx, GameState, Person } from './types';
 import { model } from './vehicles';
+import { nDays } from './words';
 
 /* Decisions that touch more than one part of the game, and the things they lead to weeks later. */
 
@@ -116,7 +117,7 @@ export const LINKED: Linked[] = [
       decide(
         g,
         `${p.name} is out of ${ev.name}`,
-        `${firstName(p)} ${why}.${also.length ? ` That rules out ${also.join(' and ')} too.` : ''} You leave in ${left} days. Somebody in a group chat knows a ${guest.name}, who has done this for years and will do it for ${dollars(guest.rate)}. You have never met.`,
+        `${firstName(p)} ${why}.${also.length ? ` That rules out ${also.join(' and ')} too.` : ''} You leave in ${nDays(left)}. Somebody in a group chat knows a ${guest.name}, who has done this for years and will do it for ${dollars(guest.rate)}. You have never met.`,
         [
           {
             label: `Take the stranger, ${dollars(guest.rate)}`,
@@ -138,7 +139,7 @@ export const LINKED: Linked[] = [
                 },
               ]
             : []),
-          { label: 'Find somebody yourself', note: `${left} days, and nobody in the seat yet`, fx: [{ t: 'rel', id: p.id, d: 3 }] },
+          { label: 'Find somebody yourself', note: `${nDays(left)}, and nobody in the seat yet`, fx: [{ t: 'rel', id: p.id, d: 3 }] },
         ],
       );
     },
@@ -249,7 +250,7 @@ export const LINKED: Linked[] = [
         [
           {
             label: `Tow it over, ${dollars(amt)}`,
-            note: `You cannot touch the car until ${fmtDay(until)}${next ? `, and ${eventOf(g, next).name} is ${next.depart - g.day} days away` : ''}`,
+            note: `You cannot touch the car until ${fmtDay(until)}${next ? `, and ${eventOf(g, next).name} is ${nDays(next.depart - g.day)} away` : ''}`,
             fx: [
               { t: 'cash', amt, cat: 'Sponsor', memo: `${s.name}, wreck on display` },
               { t: 'window', car: c.id, until, sponsor: s.id },

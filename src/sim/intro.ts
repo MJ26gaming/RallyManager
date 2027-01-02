@@ -1,7 +1,9 @@
 import type { Screen } from '../ui/store';
 import { boss, car } from './core';
-import { fmtDay } from './dates';
+import { fmtDay, fmtShort } from './dates';
+import { nDays } from './words';
 import { leaveDays } from './people';
+import { openers } from './opener';
 import { deadlines, eventOf, live, nextEntry } from './plan';
 import type { GameState } from './types';
 import { bestTires, readiness } from './vehicles';
@@ -16,6 +18,8 @@ export interface Lesson {
   label?: string;
   tab?: string;
   plan?: string;
+  /** An event to have open on the map. */
+  event?: { id: string; season: number };
   wait?: boolean;
 }
 export const teaching = (g: GameState) => !!g.intro && !g.intro.off;
@@ -63,6 +67,9 @@ function carLesson(g: GameState): Lesson {
     text: `${why ? `${why}. ` : ''}It happens to about one car in four, and everybody in the service park has a story like it. ${c.hold ? 'The logbook is on hold, so the chassis has to be repaired and inspected first.' : `The car is ${r}% ready. Start with the shortest bar, and do not chase the rest to perfect.`}`,
   };
 }
+const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
+/** A rally more than this much sooner is worth mentioning to somebody who is waiting for one. */
+const SOONER = 50;
 export function lessons(g: GameState): Lesson[] {
   const e = nextEntry(g) ?? g.entries.find(live),
     ev = e && eventOf(g, e),
@@ -71,6 +78,10 @@ export function lessons(g: GameState): Lesson[] {
     in_ = !!e && e.status !== 'planned',
     ride = carLesson(g);
   const leave = !!e && in_ && (boss(g) || leaveDays(g, e) <= 0 || e.pto === 'approved' || e.pto === 'asked');
+  // Name one, so nobody has to guess what a good first rally looks like, or wait until July to find out.
+  const waiting = !!e && !in_ && g.day < open,
+    [best, other] = !e || waiting ? openers(g) : [],
+    early = waiting && best && e!.start - best.start >= SOONER ? best : undefined;
   const snow = !!ev && ev.surface.snow > 0.5,
     tires = bestTires(g, snow ? 'winter' : 'gravel', 8).filter((t) => t.tread > 30).length;
   return [
@@ -80,10 +91,13 @@ export function lessons(g: GameState): Lesson[] {
       title: again ? 'Pick another rally' : 'Pick a rally',
       done: !!e,
       to: 'map',
-      label: 'Open the event map',
+      label: best && !e ? `Look at ${best.name}` : 'Open the event map',
+      event: best && !e ? { id: best.id, season: best.season } : undefined,
       text: again
         ? 'Choose one that leaves you time to fix the car and save up again. Shorter is better. What you learned last time still counts, and so do your license and your helmet.'
-        : 'Look for one close to home, on gravel, two or three months away. A one-day regional is plenty. Sort the list by total cost if you are not sure. Adding it to your plan is free.',
+        : best
+          ? `${best.name} on ${fmtDay(best.start)} is the soonest one that suits you: on gravel, ${best.miles.toLocaleString('en-US')} miles there and back, ${best.pto ? nDays(best.pto) : 'no days'} off work, about ${usd(Math.round(best.total / 50) * 50)} altogether.${other ? ` ${other.name} on ${fmtShort(other.start)} would do as well.` : ''} Adding one to your plan is free.`
+          : 'Look for one close to home, on gravel, two or three months away. A one-day regional is plenty. Sort the list by total cost if you are not sure. Adding it to your plan is free.',
     },
     {
       id: 'enter',
@@ -95,7 +109,7 @@ export function lessons(g: GameState): Lesson[] {
       wait: !!e && !in_ && g.day < open,
       text:
         e && !in_ && g.day < open
-          ? `Entries for ${ev!.name} open on ${fmtDay(open)}. Until then you can work on the car. The buttons at the top move time forward.`
+          ? `Entries for ${ev!.name} open on ${fmtDay(open)}. Until then you can work on the car. The buttons at the top move time forward.${early ? ` If that sounds like a long wait, ${early.name} on ${fmtShort(early.start)} also fits, and a plan can hold both.` : ''}`
           : in_
             ? 'You are entered. Now ask your manager for the days off, before somebody else asks for the same week.'
             : 'The fee goes up in the last few weeks and entries close soon after, so pay early if you can.',

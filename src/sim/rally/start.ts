@@ -10,7 +10,7 @@ import { careCrew, careOf, readyCar, shopName } from '../care';
 import { gain } from '../career';
 import { strain } from '../cargo';
 import { canPay, car as getCar, country, post, refuse } from '../core';
-import { yearOf, ymd } from '../dates';
+import { yearOf, ymd, fmtDay } from '../dates';
 import { gearCheck } from '../gear';
 import { booked, payMedia } from '../media';
 import { signed } from '../pact';
@@ -31,6 +31,8 @@ import type { Car, Entry, GameState, Racer, Rally, Stage, Surf } from '../types'
 import { bestTires, carValue, onShow, reveal, sparePrice } from '../vehicles';
 import { PLATED_TIRES, rims, wheelRoom } from '../wheels';
 import { entryOf, rcar, say } from './base';
+import { grounded } from '../heart';
+import { skies, snowSoon } from '../outlook';
 import { defaultKind, presetTires, theirSpares } from './fitting';
 import { finishOut } from './finish';
 
@@ -52,6 +54,7 @@ export function startProblems(g: GameState, e: Entry): string[] {
   if (!c.project?.length && g.tasks.some((t) => t.car === c.id && t.kind === 'build' && t.done > 0))
     out.push('The car is in pieces with an upgrade half finished.');
   if (g.tasks.some((t) => t.car === c.id && t.kind === 'reshell')) out.push('The car is between shells.');
+  if (grounded(g)) out.push(`Your doctor has not cleared you to race. That is ${fmtDay(g.heart!.ok)} at the earliest.`);
   if (rentalShort(g, e)) out.push(`The rental needs $${rentalDue(e).toLocaleString()} today, deposit included.`);
   if (needsPassport(g, ev) && !canCross(g, e.depart))
     out.push(g.passport ? 'Your passport has not arrived.' : 'You need a passport to get there.');
@@ -176,17 +179,7 @@ export function beginRally(g: GameState, e: Entry) {
     lost.push(co.name);
     co = undefined;
   }
-  const loops = ev.services.length + 1;
-  const draw = (w: Record<Surf, number>): Surf => {
-    let x = rand(g) * (w.dry + w.wet + w.snow + w.ice);
-    for (const k of ['dry', 'wet', 'snow', 'ice'] as Surf[]) {
-      x -= w[k];
-      if (x < 0) return k;
-    }
-    return 'dry';
-  };
-  const weather: Surf[] = [];
-  for (let i = 0; i < loops; i++) weather.push(i && chance(g, 0.6) ? weather[i - 1] : draw(ev.weather));
+  const weather = skies(g, e);
   const forecast = weather.map((w, i) => {
     const conf = 0.62 - i * 0.07,
       f = {} as Record<Surf, number>;
@@ -194,8 +187,10 @@ export function beginRally(g: GameState, e: Entry) {
     return f;
   });
   const winter = ev.surface.snow > 0.5;
-  const main = bestTires(g, winter ? 'winter' : 'gravel', 8),
-    alt = bestTires(g, winter ? 'gravel' : 'winter', main.length < 4 ? 4 : 0);
+  const white = snowSoon(g, e),
+    alt = bestTires(g, winter ? 'gravel' : 'winter', bestTires(g, winter ? 'winter' : 'gravel', 8).length < 4 || white ? 4 : 0),
+    // Leave room for the snow tires, if anybody is forecasting snow.
+    main = bestTires(g, winter ? 'winter' : 'gravel', white ? Math.max(4, Math.min(8, wheelRoom(g, e) - alt.length)) : 8);
   const theirs = rentalTires(g, e),
     taken = theirs ?? [...main, ...alt].map((t) => t.id).slice(0, wheelRoom(g, e));
   g.rally = {

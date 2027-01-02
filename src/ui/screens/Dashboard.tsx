@@ -13,8 +13,9 @@ import { COMP, COMPS } from '../../data/cars';
 import { afterTrip, careerStats, forecast } from '../../sim/forecast';
 import type { GameState } from '../../sim/types';
 import { act, go, set, useGame, type Screen } from '../store';
-import { Bar, condWord, Empty, money, num, Panel, Stat } from '../bits';
+import { Bar, condWord, days, Empty, money, num, Panel, Stat } from '../bits';
 import { WorkList } from '../WorkList';
+import { skyLine } from '../Sky';
 
 const PLACE: Partial<Record<Screen, string>> = { garage: 'Garage', calendar: 'Trip', team: 'Team', map: 'Event map' };
 function Row({
@@ -161,14 +162,14 @@ function NextUp() {
       }
     >
       <div className="stats four">
-        <Stat label={left > 0 ? 'You leave in' : 'You leave'} value={left > 0 ? `${left} day${left === 1 ? '' : 's'}` : 'Today'} />
+        <Stat label={left > 0 ? 'You leave in' : 'You leave'} value={left > 0 ? days(left) : 'Today'} />
         <Stat label="Sorted" value={`${ok.length} of ${list.length}`} />
         <Stat label="Still to spend" value={money(est.cash)} />
         <Stat label="Savings when home" value={money(after.cash)} bad={after.cash < 0} />
       </div>
       <p>
         {ev.town}, {ev.state}. Leave {fmtDay(next.depart)}
-        {next.afterWork ? ' after work' : ''}, compete from {fmtDay(next.start)}, home {fmtDay(next.back)}.
+        {next.afterWork ? ' after work' : ''}, compete from {fmtDay(next.start)}, home {fmtDay(next.back)}.{skyLine(g, next)}
       </p>
       {after.reach !== 'ok' && (
         <p className={`note ${after.reach === 'no' ? 'bad' : 'board'}`}>
@@ -183,7 +184,7 @@ function NextUp() {
           </span>{' '}
           <span>
             Sorted: {ok.map((x) => x.text).join(', ')}.
-            {after.reach === 'ok' ? ` No borrowing needed${free ? '' : `, and ${num(after.pto, 1)} days off left when you are home`}.` : ''}
+            {after.reach === 'ok' ? ` No borrowing needed${free ? '' : `, and ${days(after.pto)} off left when you are home`}.` : ''}
           </span>
         </p>
       )}
@@ -208,7 +209,11 @@ export function Dashboard() {
           <h1>{g.team}</h1>
           <p>
             {g.driver}, {g.job.title.toLowerCase()}.{' '}
-            {next ? `${eventOf(g, next).name} is ${next.start - g.day} days out.` : 'Nothing on the schedule yet.'}
+            {g.rally
+              ? 'At a rally.'
+              : next
+                ? `${eventOf(g, next).name} starts in ${days(next.start - g.day)}.`
+                : 'Nothing on the schedule yet.'}
           </p>
         </div>
       </div>

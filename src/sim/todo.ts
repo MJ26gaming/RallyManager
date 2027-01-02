@@ -11,6 +11,8 @@ import { faultsOf } from './tech';
 import type { Entry, GameState } from './types';
 import { bestTires, model, readiness } from './vehicles';
 import { rims } from './wheels';
+import { grounded } from './heart';
+import { needsWinter, winterTires } from './outlook';
 
 /** `about` names the trip and the part of it, so a screen that already lists that part can leave it out. */
 export interface Todo {
@@ -21,6 +23,7 @@ export interface Todo {
   urgent?: boolean;
   about?: string;
 }
+const count4 = (n: number) => ['no', 'one', 'two', 'three'][n] ?? String(n);
 /** Things the player has left undone. Shared by the dashboard, the top bar and the nav badge. */
 export function outstanding(g: GameState): Todo[] {
   const out: Todo[] = [],
@@ -83,6 +86,13 @@ export function outstanding(g: GameState): Todo[] {
         urgent: n < 4,
         about: `${next.id}:tires`,
       });
+    if (needsWinter(g, next))
+      out.push({
+        text: `Snow is possible at ${eventOf(g, next).name}, and you have ${count4(winterTires(g))} winter tires`,
+        to: 'garage',
+        tab: 'tires',
+        urgent: true,
+      });
     if (rims(g).ok < 6)
       out.push({
         text: `Only ${rims(g).ok} straight wheels for ${eventOf(g, next).name}`,
@@ -93,6 +103,13 @@ export function outstanding(g: GameState): Todo[] {
     const weak = COMPS.filter((k) => own.comps[k].known < 40);
     if (weak.length) out.push({ text: `Look at the ${weak.map((k) => COMP[k].name.toLowerCase()).join(', ')}`, to: 'garage' });
   }
+  if (next && grounded(g, next.depart))
+    out.push({
+      text: `Your doctor has not cleared you in time for ${eventOf(g, next).name}. Withdraw, or lose the fee`,
+      to: 'calendar',
+      plan: next.id,
+      urgent: true,
+    });
   for (const d of covers(g)) {
     const e = tripOn(g, d);
     if (e && e.status !== 'active')

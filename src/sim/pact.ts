@@ -3,6 +3,8 @@ import { mail, refuse } from './core';
 import { eventOf } from './plan';
 import { personOf, tripWorkdays } from './people';
 import type { Entry, GameState, Person } from './types';
+import { nDays } from './words';
+import { crewPull } from './press';
 
 /* Somebody who says yes to the whole season, and not one rally at a time. */
 export interface Pact {
@@ -49,7 +51,8 @@ export function seasonOdds(g: GameState, p: Person, season: number): { p: number
   if (trips.length && trips.every((e) => p.blackout > e.depart)) return { p: 0, why: 'Not free at the moment' };
   const parts: [string, number][] = [
     ['Does not know you well enough', (p.rel - 48) * 0.011],
-    [`${days} days off work over the season`, -days * (0.034 - p.flex * 0.00028) * (paid ? 0.3 : 1)],
+    [`${nDays(days)} off work over the season`, -days * (0.034 - p.flex * 0.00028) * (paid ? 0.3 : 1)],
+    ['They have read what you say in interviews', crewPull(g)],
     ['That is a lot of weekends', -Math.max(0, trips.length - 6) * (paid ? 0.01 : 0.03)],
     ['Not keen on sleeping in a truck', (-0.16 * trips.filter((e) => e.lodging === 'truck').length) / Math.max(1, trips.length)],
   ];

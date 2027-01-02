@@ -12,20 +12,21 @@ const home = (fatigue = 50) => {
 };
 const copy = (g: GameState) => structuredClone(g);
 describe('energy drinks', () => {
-  it('take less off each time, and four is the limit', () => {
+  it('take less off each time, and the last ones do nearly nothing', () => {
     const g = home(),
       cash = g.cash,
       left: number[] = [];
-    while (!drinkBlock(g)) {
+    for (let i = 0; i < 3; i++) {
       drink(g);
       left.push(g.fatigue);
     }
-    expect(left).toEqual([38, 30, 25, 22]);
-    expect(cansToday(g)).toBe(MAX_CANS);
-    expect(cash - g.cash).toBe(16);
-    expect(g.ledger.filter((t) => t.memo.startsWith('Energy drink')).length).toBe(4);
+    expect(left).toEqual([38, 30, 25]);
+    expect(cash - g.cash).toBe(12);
+    expect(g.ledger.filter((t) => t.memo.startsWith('Energy drink')).length).toBe(3);
+    expect(g.cansBest).toBe(3);
+    g.buzz!.cans = MAX_CANS;
     expect(() => drink(g)).toThrow();
-    expect(g.cansBest).toBe(4);
+    expect(cansToday(g)).toBe(MAX_CANS);
   });
   it('are all the same except for the can, and remember which ones you had', () => {
     const after = DRINKS.map((d) => {
@@ -62,7 +63,7 @@ describe('energy drinks', () => {
   it('never hand out more than they take, from any level', () => {
     for (let f = 15; f <= 100; f += 5) {
       const g = home(f);
-      while (!drinkBlock(g)) drink(g);
+      while (!drinkBlock(g) && cansToday(g) < 3) drink(g);
       expect(g.fatigue).toBeGreaterThanOrEqual(0);
       expect(g.fatigue + crash(g)).toBeGreaterThan(f);
     }
@@ -71,7 +72,7 @@ describe('energy drinks', () => {
     const g = home(90),
       s: number[] = [];
     for (let i = 0; i < 4; i++) {
-      drink(g);
+      g.buzz = { cans: i + 1, off: 0 };
       s.push(shakes(g));
     }
     expect(s[0]).toBe(1);

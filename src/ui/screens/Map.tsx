@@ -10,6 +10,8 @@ import { CHAMP_BY_ID, champOf, pointsFor } from '../../data/championships';
 import { lineFor } from '../../sim/waitlist';
 import { afterTrip, type After, type Reach } from '../../sim/forecast';
 import { clashes, dropPlans, GROUP, type GroupId, GROUPS, inGroup, levelFor, openTo, planAll, plansIn, slateCost } from '../../sim/slate';
+import { openers } from '../../sim/opener';
+import { learned, teaching } from '../../sim/intro';
 import { act, go, set, toast, useGame, useUi } from '../store';
 import { jump, days, Modal, money, num, Panel, Seg, toggle } from '../bits';
 import { CostTable, EventFacts, entryOf, surfaceText, TripEditor } from '../Trip';
@@ -69,11 +71,15 @@ export function MapScreen() {
   const gone = all.filter(over).length,
     timely = ui.past ? all : all.filter((r) => !over(r)),
     rows = timely.filter((r) => fits(r.ev.id)),
+    // Until they have finished one, say which of these would make a good first.
+    starters = useMemo(() => (teaching(g) && !learned(g) ? openers(g) : []), [g]),
+    good = (id: string) => starters.findIndex((o) => o.id === id && o.season === season),
     picks = cmp.filter((id) => rows.some((r) => r.ev.id === id)),
     asked = all.find((r) => r.ev.id === ui.event);
   const selId =
     (asked && over(asked) && !ui.past ? null : ui.event) ??
     rows.find((r) => r.mine && live(r.mine))?.ev.id ??
+    rows.find((r) => good(r.ev.id) === 0)?.ev.id ??
     rows.filter((r) => !r.closed).sort((a, b) => a.x.roundTrip - b.x.roundTrip)[0]?.ev.id ??
     rows[0]?.ev.id ??
     EVENTS[0].id;
@@ -82,7 +88,10 @@ export function MapScreen() {
     lv = mine ? mine.level : ev.national ? level : 'regional',
     e = mine ?? draft(g, selId, season, lv);
   const closed = !mine && g.day > deadlines(ev, e.start).close,
-    rep = g.reports.find((r) => r.event === selId && r.season === season);
+    rep = g.reports.find((r) => r.event === selId && r.season === season),
+    once = estimate(g, e)
+      .lines.filter((l) => l.once)
+      .reduce((s, l) => s + l.amt, 0);
   const Th = ({ k, children }: { k: Sort; children: string }) => (
     <button type="button" className="quiet" aria-pressed={sort === k} onClick={() => setSort(k)}>
       {children}
@@ -167,7 +176,7 @@ export function MapScreen() {
                   Every {season} rally here has been run. Look at {season + 1}, or show the finished ones.
                 </p>
               ))}
-            <div className="scroll" hidden={!rows.length} style={{ maxHeight: 900 }} tabIndex={0} aria-label="Event list">
+            <div className="scroll events" hidden={!rows.length} style={{ maxHeight: 900 }} tabIndex={0} aria-label="Event list">
               <table>
                 <thead>
                   <tr>
@@ -178,10 +187,10 @@ export function MapScreen() {
                     <th>
                       <Th k="date">Date</Th>
                     </th>
-                    <th className="hm">Region</th>
-                    <th className="hm">Surface</th>
+                    <th className="hm wide">Region</th>
+                    <th className="hm wide">Surface</th>
                     <th className="r hm">
-                      <Th k="miles">Tow, round trip</Th>
+                      <Th k="miles">Tow miles</Th>
                     </th>
                     <th className="r hm">
                       <Th k="pto">PTO</Th>
@@ -236,6 +245,16 @@ export function MapScreen() {
                                     : 'Permits pending'}
                           </small>
                         )}
+                        {good(v.id) >= 0 && (
+                          <small className="pos">
+                            {' '}
+                            <b>{good(v.id) === 0 ? 'Good first rally' : 'Would do as a first'}</b>
+                          </small>
+                        )}
+                        <small className="thin">
+                          <br />
+                          {v.region}, {surfaceText(v)}
+                        </small>
                         <small className="ph">
                           <br />
                           {v.region}, {surfaceText(v)}
@@ -244,8 +263,8 @@ export function MapScreen() {
                         </small>
                       </td>
                       <td className="nowrap">{fmtSpan(d.start, d.end)}</td>
-                      <td className="hm">{v.region}</td>
-                      <td className="hm">{surfaceText(v)}</td>
+                      <td className="hm wide">{v.region}</td>
+                      <td className="hm wide">{surfaceText(v)}</td>
                       <td className="r hm">{num(x.roundTrip)}</td>
                       <td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td>
                       <td className="r">
@@ -296,6 +315,17 @@ export function MapScreen() {
                   <strong>{num(estimate(g, e).check.hours)} h each way</strong>
                 </div>
               </div>
+              {!mine && good(selId) >= 0 && (
+                <p className="note">
+                  <b>{good(selId) === 0 ? 'A good first rally.' : 'This would do as a first rally.'}</b> Close enough, on gravel, and you
+                  can pay for it without borrowing.{good(selId) === 0 ? ' Nothing that suits you as well comes sooner.' : ''}
+                </p>
+              )}
+              {once > 0 && !rep && (
+                <p className="soft">
+                  The total includes {money(once)} you pay {g.gear ? 'once a year for the license' : 'once, for a license and safety gear'}.
+                </p>
+              )}
               {means.get(selId) && means.get(selId)!.reach !== 'ok' && (
                 <p className={`note ${means.get(selId)!.reach === 'no' ? 'bad' : 'board'}`}>
                   <b>{means.get(selId)!.reach === 'no' ? 'Out of reach.' : 'Needs credit.'}</b> {means.get(selId)!.why}, with everything you

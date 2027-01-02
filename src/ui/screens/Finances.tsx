@@ -12,7 +12,7 @@ import { flow, RALLY_CATS } from '../../sim/tick';
 import { SavingsSoFar } from '../Graphs';
 import { commit, imagine, openTo } from '../../sim/slate';
 import { act, go, toast, useGame } from '../store';
-import { count, Empty, money, num, Panel, Seg, signed, Stat, toggle, usePhone } from '../bits';
+import { count, days, Empty, money, num, Panel, Seg, signed, Stat, toggle, usePhone } from '../bits';
 
 export function Finances() {
   const g = useGame(),
@@ -160,7 +160,7 @@ export function Finances() {
         ) : (
           <p>
             Lowest point: {money(f.low.cash)} around {fmtShort(f.low.day)}.{' '}
-            {f.ptoLow < 0 && <b className="neg">You run out of PTO. {num(-f.ptoLow, 1)} days would be unpaid.</b>} This leaves out crashes,
+            {f.ptoLow < 0 && <b className="neg">You run out of PTO. {days(-f.ptoLow)} would be unpaid.</b>} This leaves out crashes,
             household surprises and anything you have not planned.
           </p>
         )}

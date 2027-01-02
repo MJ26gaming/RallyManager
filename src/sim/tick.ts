@@ -11,13 +11,18 @@ import { boss, laid, car as getCar, dayRate, country, disposable, mail, post, re
 import { isWeekend, isWorkday, fmtDay, ymd, holidayOn, yearOf, dayFrom } from './dates';
 import { checkDeals, gain, resolvePitch, runTraining, signDeal, SKILL_NAME } from './career';
 import { leaveDays, processInvites, tripWorkdays } from './people';
-import { deadlines, eventOf, processPto, ptoCost, withdraw } from './plan';
+import { deadlines, eventOf, processPto, withdraw } from './plan';
+import { earned, ptoCost, rolled, ROLLOVER, takeLeave } from './leave';
+import { nDays } from './words';
 import { beginRally, closeRally } from './rally';
 import { addTires, carValue, finishRepair, model, refreshMarket, reveal, sellTo } from './vehicles';
 import { dropRig, finishCdl, finishFavor, moodLender, rigValue } from './towing';
 import { hasTool, helpToday, where } from './workshop';
 import { mediaDay } from './media';
 import { wearOff } from './drinks';
+import { LAST } from './heart';
+import { skyDay } from './outlook';
+import { pressDay, speak } from './press';
 import { doorDay } from './works';
 import { earn } from './feats';
 import { finishPost, type Topic } from './posts';
@@ -186,13 +191,8 @@ function awayDay(g: GameState, e: Entry, day: number): number {
     post(g, 'Unpaid leave', -dayRate(g) * need, `Unapproved day off, ${fmtDay(day)}`, { entry: e.id });
     return 0;
   }
-  if (g.pto >= need) {
-    g.pto = Math.round((g.pto - need) * 100) / 100;
-    return need;
-  }
-  const paid = Math.max(0, g.pto);
-  g.pto -= paid;
-  post(g, 'Unpaid leave', -dayRate(g) * (need - paid), `Out of PTO, ${fmtDay(day)}`, { entry: e.id });
+  const paid = takeLeave(g, need);
+  if (need - paid > 0.001) post(g, 'Unpaid leave', -dayRate(g) * (need - paid), `Out of PTO, ${fmtDay(day)}`, { entry: e.id });
   return paid;
 }
 /** Living costs for the month, after any cutting back. */
@@ -244,13 +244,13 @@ function newYear(g: GameState, y: number) {
     const raise = raiseFor(g.standing);
     g.job.salary = Math.round((g.job.salary * (1 + raise)) / 100) * 100;
     g.job.takeHome = next.takeHome;
-    const lost = Math.max(0, g.pto - 5);
-    g.pto = Math.min(5, g.pto);
+    const lost = Math.max(0, g.pto - ROLLOVER);
+    g.pto = rolled(g.pto);
     mail(
       g,
       'Human resources',
       `Your ${y} statement`,
-      `Your pay changes by ${(raise * 100).toFixed(1)}%, from $${before.toLocaleString('en-US')} to $${g.job.takeHome.toLocaleString('en-US')} a month after tax. Living costs rose about 2%${creep(g.job.takeHome - before * 1.022) >= 15 ? ', and the household found a use for some of the rest' : ''}.${lost > 0.2 ? ` ${lost.toFixed(1)} days of PTO over the 5-day rollover limit expired.` : ''}`,
+      `Your pay changes by ${(raise * 100).toFixed(1)}%, from $${before.toLocaleString('en-US')} to $${g.job.takeHome.toLocaleString('en-US')} a month after tax. Living costs rose about 2%${creep(g.job.takeHome - before * 1.022) >= 15 ? ', and the household found a use for some of the rest' : ''}.${lost > 0.2 ? ` ${nDays(lost)} of PTO over the ${ROLLOVER}-day rollover limit expired.` : ''}`,
       raise > 0.02 ? 'good' : 'info',
     );
   }
@@ -335,7 +335,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
     payLoan(g);
     payRig(g);
     if (g.cash < 0) post(g, 'Interest', Math.min(-1, g.cash * K.creditMonthly), 'Credit card interest');
-    g.pto = Math.round((g.pto + g.job.pto / 12) * 100) / 100;
+    g.pto = earned(g, g.pto);
     g.standing = clamp(g.standing + (72 - g.standing) * 0.07);
   }
   if (d.d === 1 && d.m === 0) newYear(g, d.y);
@@ -375,7 +375,19 @@ export function tick(g: GameState, away: Entry | null = null): number {
     work(g);
     g.fatigue = clamp(g.fatigue + EFFORT[g.effort].tired - (g.fatigue > 40 ? 0.9 : 0));
   }
-  if (!g.rally) wearOff(g);
+  if (!g.rally) {
+    wearOff(g);
+    if (g.habit) g.habit = g.habit < 0.2 ? undefined : g.habit * 0.9;
+    if (g.heart && g.heart.n > 1) g.over ??= LAST;
+    if (g.heart?.ok === g.day && !g.over)
+      mail(
+        g,
+        'Your cardiologist',
+        'You can race again',
+        'Your tests look good. I have signed the form. Water exists, and it is very cheap.',
+        'good',
+      );
+  }
 
   tireDay(g);
   mediaDay(g);
@@ -432,6 +444,8 @@ export function tick(g: GameState, away: Entry | null = null): number {
       'The photo makes you look like a customs problem. You can cross the border to rally now.',
       'good',
     );
+  if (!away) skyDay(g);
+  if (!away) pressDay(g);
   processInvites(g);
   processPacts(g);
   if (!away) careDay(g);
@@ -569,6 +583,10 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
   const d = g.decisions.find((x) => x.id === id)!;
   g.decisions = g.decisions.filter((x) => x !== d);
   for (const f of d.choices[choice].fx) {
+    if (f.t === 'press') {
+      speak(g, f);
+      continue;
+    }
     if (isLinked(f)) {
       applyLinked(g, f);
       continue;
@@ -586,7 +604,11 @@ export function resolveDecision(g: GameState, id: string, choice: number) {
     if (f.t === 'rep') g.rep = clamp(g.rep + f.d);
     if (f.t === 'pto') {
       if (boss(g)) lockUp(g, -f.d, 'Shop closed for family');
-      else if (!laid(g)) g.pto += f.d;
+      else if (f.d > 0) g.pto = laid(g) ? g.pto : g.pto + f.d;
+      else if (!laid(g)) {
+        const gap = -f.d - takeLeave(g, -f.d);
+        if (gap > 0.01) post(g, 'Household', -dayRate(g) * gap, `Unpaid days off, ${d.title.charAt(0).toLowerCase()}${d.title.slice(1)}`);
+      }
     }
     if (f.t === 'clients' && boss(g)) g.clients = clamp((g.clients ?? 0) + f.d, 0, 92);
     if (f.t === 'twist') {

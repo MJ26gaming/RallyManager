@@ -13,8 +13,11 @@ export const loopOf = (r: Rally) => r.stages[Math.min(r.next, r.stages.length - 
 export const loopStages = (r: Rally, l = loopOf(r)) => r.stages.filter((s) => s.loop === l);
 export const takenTires = (g: GameState): Tire[] => g.rally!.taken.map((id) => g.tires.find((t) => t.id === id)!).filter(Boolean);
 export type Preset = 'best' | 'worn' | 'winter';
-export const defaultKind = (g: GameState): Preset =>
-  eventOf(g, entryOf(g)).surface.snow > 0.5 && bestTires(g, 'winter', 4, takenTires(g)).length >= 4 ? 'winter' : 'best';
+export function defaultKind(g: GameState): Preset {
+  const f = g.rally!.forecast[loopOf(g.rally!)],
+    white = eventOf(g, entryOf(g)).surface.snow > 0.5 || (f?.snow ?? 0) + (f?.ice ?? 0) >= 50;
+  return white && bestTires(g, 'winter', 4, takenTires(g)).length >= 4 ? 'winter' : 'best';
+}
 export function presetTires(g: GameState, p: Preset) {
   const r = g.rally!,
     pool = takenTires(g);

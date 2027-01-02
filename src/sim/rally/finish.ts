@@ -7,6 +7,7 @@ import { country, mail, post, uid } from '../core';
 import { payPodium } from '../decals';
 import { wearOff } from '../drinks';
 import { shootRally } from '../media';
+import { noticedBy } from '../press';
 import { meetPeople, personOf } from '../people';
 import { checkTrip, estimate, eventOf, haulCost, route } from '../plan';
 import { closeBoard, lookedAt, openBoard } from '../protest';
@@ -238,6 +239,7 @@ export function closeRally(g: GameState): EventReport {
   e.status = 'done';
   g.reports.push(rep);
   g.rally = null;
+  noticedBy(g, rep);
   return rep;
 }
 const result = (r: EventReport) => r.result !== 'dns';

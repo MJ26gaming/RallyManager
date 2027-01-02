@@ -4,6 +4,7 @@ import { RENTALS, rentalPlan, type RentalKind, type RentalPlan } from '../data/r
 import { canPay, costIndex, pay, post, refuse } from './core';
 import { yearOf } from './dates';
 import { eventOf, finishes, restricted, route } from './plan';
+import { snowSoon } from './outlook';
 import { hash, pick } from './rng';
 import { addTires, makeCar, model } from './vehicles';
 import type { Entry, GameState } from './types';
@@ -97,6 +98,7 @@ export function rentalTires(g: GameState, e: Entry): string[] | null {
   const snow = eventOf(g, e).surface.snow > 0.5,
     kind = snow ? 'winter' : 'gravel';
   const t = [...addTires(g, 4, kind, 'new', 100, 0), ...addTires(g, 4, kind, 'used', 62, 0)];
+  if (snowSoon(g, e)) t.push(...addTires(g, 4, 'winter', 'used', 70, 0));
   for (const x of t) x.loan = true;
   return t.map((x) => x.id);
 }

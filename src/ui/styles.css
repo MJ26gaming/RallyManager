@@ -1026,7 +1026,8 @@ button.on {
 .cost td {
   padding-block: 4px;
 }
-.cost small {
+.cost small,
+.sky small {
   display: block;
 }
 
@@ -1287,8 +1288,18 @@ button.on {
 }
 .pickjob {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+@media (max-width: 860px) {
+  .pickjob {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .pickjob {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .pickjob button {
   text-align: left;
@@ -1305,8 +1316,46 @@ button.on {
 }
 
 /* Shared helpers */
-.ph {
+.ph,
+.thin {
   display: none;
+}
+/* The event list loses two columns when its panel is narrow, and says the same under the name. */
+.events {
+  container-type: inline-size;
+}
+@container (max-width: 940px) {
+  .events .wide {
+    display: none;
+  }
+}
+@media (min-width: 621px) {
+  @container (max-width: 940px) {
+    .events .thin {
+      display: inline;
+    }
+  }
+}
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cost caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 4px;
+}
+.bill {
+  display: grid;
+  gap: 6px;
+  max-width: 460px;
 }
 .rail nav .more {
   display: none !important;
@@ -1361,6 +1410,46 @@ button.on {
     order: 3;
   }
 }
+/* One row, whatever the numbers say. The name of the next event gives way first. */
+@media (min-width: 861px) {
+  .top dl {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+  .top dl div {
+    flex: none;
+    min-width: 0;
+    padding: 7px 12px;
+  }
+  .top dl .next {
+    flex: 0 1 auto;
+    min-width: 90px;
+  }
+  .top dl .next dd {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (min-width: 861px) and (max-width: 1120px) {
+  .top dl .spare {
+    display: none;
+  }
+}
+/* The menu already counts what is left to do, and the dashboard names the next event. */
+@media (min-width: 861px) and (max-width: 1030px) {
+  .top dl .left {
+    display: none;
+  }
+}
+@media (min-width: 861px) and (max-width: 970px) {
+  .top dl .next {
+    display: none;
+  }
+  .top dl div {
+    padding-inline: 10px;
+  }
+}
 @media (max-width: 860px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
@@ -1381,8 +1470,7 @@ button.on {
   .c11,
   .c111,
   .rally,
-  .title,
-  .pickjob {
+  .title {
     grid-template-columns: minmax(0, 1fr);
   }
   h1 {

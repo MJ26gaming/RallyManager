@@ -3,7 +3,17 @@ import { green, isOpen } from '../../sim/unfold';
 import { StillToCome } from '../Later';
 import { closed, moveName, placed, podiumPay, type Spot, SPOTS, spotOf, wantsTop } from '../../sim/decals';
 import { mood } from '../../sim/layoff';
-import { bookTraining, cancelTraining, dealText, pitch, pitchOdds, SKILL_NAME, trainingOptions, trainingSlot } from '../../sim/career';
+import {
+  bookTraining,
+  cancelTraining,
+  coursePto,
+  dealText,
+  pitch,
+  pitchOdds,
+  SKILL_NAME,
+  trainingOptions,
+  trainingSlot,
+} from '../../sim/career';
 import { boss, laid, dayRate } from '../../sim/core';
 import { apply, APPLY_HOURS, clientWord, hireOdds, openings, openShop, SHOP, shopBlock, shopPotential } from '../../sim/work';
 import { useState } from 'react';
@@ -12,8 +22,10 @@ import { careerStats } from '../../sim/forecast';
 import type { Skill } from '../../sim/types';
 import { attention, fans, POST_HOURS, startPost, TOPIC, type Topic, topicBlock } from '../../sim/posts';
 import { records, tally } from '../../sim/records';
+import { image } from '../../sim/press';
+import { OUTLET, VOICE } from '../../data/press';
 import { act, set, toast, useGame, useUi } from '../store';
-import { Bar, Empty, money, CardTable, num, Panel, Seg, Stat, usePhone } from '../bits';
+import { Bar, days, Empty, money, CardTable, num, Panel, Seg, Stat, usePhone } from '../bits';
 import { Names } from '../Names';
 import { Achievements, NextFeats } from '../Feats';
 import { RallyHistory } from '../Graphs';
@@ -141,6 +153,44 @@ function Work() {
           )}
         </div>
       </div>
+    </Panel>
+  );
+}
+/** What has been printed about you, and what people made of it. */
+function Known() {
+  const g = useGame(),
+    i = image(g),
+    said = [...(g.press?.said ?? [])].reverse();
+  if (!said.length) return null;
+  return (
+    <Panel
+      title="What people say about you"
+      fold="k-press"
+      hint={i ? VOICE[i.v].known : 'Not much yet'}
+      side={<small>From {OUTLET}</small>}
+    >
+      <p>
+        {i ? (
+          <>
+            <b>{VOICE[i.v].known}.</b> {VOICE[i.v].likes}. {VOICE[i.v].minds}.{' '}
+            {i.s < 0.4 ? 'A few people think so.' : i.s < 0.8 ? 'Most of the service park thinks so.' : 'Everybody thinks so.'}
+          </>
+        ) : (
+          'They cannot decide. You have said a bit of everything, or not much lately.'
+        )}
+      </p>
+      <ul className="list">
+        {said.slice(0, 4).map((x) => (
+          <li key={`${x.day}${x.head}`}>
+            <b>{x.head}</b>
+            <br />
+            <small>
+              {x.name}, {fmtShort(x.day)}. {x.wrong ? 'What you said was' : 'You said'}: &ldquo;{x.say}&rdquo;
+            </small>
+          </li>
+        ))}
+      </ul>
+      <small>Interviews fade after about a year and a half.</small>
     </Panel>
   );
 }
@@ -438,10 +488,10 @@ export function Career() {
                       <small>
                         {boss(g)
                           ? o.pto
-                            ? `Shop closed ${o.pto} days. `
+                            ? `Shop closed ${days(o.pto)}. `
                             : ''
-                          : o.pto
-                            ? `${g.job.flex === 'High' ? o.pto - 0.5 : o.pto} days of PTO. `
+                          : coursePto(g, o)
+                            ? `${days(coursePto(g, o))} of PTO. `
                             : 'No PTO. '}
                         {o.block ? `${o.block.replace(/\.$/, '')}.` : d >= 0 ? `Next date ${fmtDay(d)}.` : 'No free dates soon.'} Improves{' '}
                         {(Object.entries(o.gains) as [Skill, number][])
@@ -474,6 +524,7 @@ export function Career() {
         <>
           {isOpen(g, 'jobs') && <Work />}
           {isOpen(g, 'sponsors') && <Following />}
+          <Known />
           {isOpen(g, 'sponsors') && (
             <Panel title="Local businesses" fold="k-biz" hint={`${g.sponsors.length} nearby`}>
               <p>

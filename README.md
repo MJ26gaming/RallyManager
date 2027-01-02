@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.45.2**: the fields are recounted from two full seasons of real results, and eight cars people really bring are in the game: Subaru BRZ, Golf Mk2, Lexus IS250 and IS350, Escort Mk2, Honda CRX, Legacy Turbo and, for somebody with a barn and no sense, an AMC AMX. You will meet fewer Corollas and a surprising number of Lexuses. A stage that only just counted toward your speed factor no longer reads as 0 in the report. It runs entirely in the browser, with no server, account or API key. The public site counts visits with Cloudflare Web Analytics, without cookies. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.46**: there is a weather forecast for every rally you are going to, too many energy drinks can give you a heart attack, and Wet Gravel, the rally school with a news site, may want to interview you, which changes what people think of you. The game also suggests a first rally near you, shows what an entry is about to cost, and says what the car needs before the next one. It runs entirely in the browser, with no server, account or API key. The public site counts visits with Cloudflare Web Analytics, without cookies. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

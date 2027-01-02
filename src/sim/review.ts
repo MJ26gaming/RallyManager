@@ -3,6 +3,7 @@ import { boss, car, laid } from './core';
 import { yearOf } from './dates';
 import { rallySpend, RALLY_CATS } from './tick';
 import type { EventReport, GameState } from './types';
+import { nDays } from './words';
 
 /** What only January 1 knows: hours, days off and the state of the car, written down when the season closes. */
 export interface Closing {
@@ -92,7 +93,7 @@ export function review(g: GameState, year: number): Review {
     const left: string[] = [],
       w = close.weak,
       name = close.car;
-    if (close.pto !== undefined) left.push(close.pto < 0.5 ? 'no PTO left' : `${close.pto} days of PTO left`);
+    if (close.pto !== undefined) left.push(close.pto < 0.5 ? 'no PTO left' : `${nDays(close.pto)} of PTO left`);
     const state = close.totalled
       ? 'a shell that will not be going anywhere'
       : w

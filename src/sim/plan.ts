@@ -7,7 +7,7 @@ import { SERIES_CODE, type RallyEvent } from '../data/events';
 import { COMPS } from '../data/cars';
 import { K, type Lodging, type Transport } from '../data/constants';
 import { road } from '../data/geo';
-import { boss, laid, car as getCar, dayRate, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
+import { boss, car as getCar, dayRate, canPay, country, mail, pay, post, refuse, toUsd, uid } from './core';
 import { calledOff, eventIn } from './editions';
 import { DETOUR, RESTED, roomBill, stopBlock, stopsBack } from './road';
 import { freshGear } from './gear';
@@ -17,6 +17,8 @@ import { invite, leaveDays, personOf, tripWorkdays } from './people';
 import { chance, clamp } from './rng';
 import { DRIVER, lender, loans, needsDriver, semi, towMpg, upkeep } from './towing';
 import { careOf, carePrice, dropCare, joinCare, shopName } from './care';
+import { committed, leaveFor, ptoCost, tripUses } from './leave';
+import { nDays } from './words';
 import { bringRegulars, regularRate } from './pact';
 import { booked, pitchMedia } from './media';
 import { brandPrice, usual } from './tires';
@@ -143,6 +145,8 @@ export interface CostLine {
   label: string;
   amt: number;
   detail: string;
+  /** Paid with the entry, and not again at the next rally. */
+  once?: true;
 }
 export interface Estimate {
   lines: CostLine[];
@@ -168,8 +172,6 @@ const RIG_LINE: Record<Transport, [string, string]> = {
   plated: ['Upkeep', ''],
   car: ['Upkeep', ''],
 };
-export const ptoCost = (g: GameState, workdays: number) =>
-  boss(g) || laid(g) ? 0 : g.job.flex === 'High' ? Math.ceil(workdays) / 2 : workdays;
 export function lodgingNight(l: Lodging, people: number): number {
   return l === 'truck'
     ? 0
@@ -282,7 +284,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
       detail: needsDriver(g, e.transport)
         ? 'Somebody with a commercial license'
         : e.transport === 'rented'
-          ? `${days} days plus mileage`
+          ? `${nDays(days)} plus mileage`
           : RIG_LINE[e.transport][1],
     },
     {
@@ -291,7 +293,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
       amt: lodge,
       detail: `${nights} night${nights === 1 ? '' : 's'}, ${people} people${surge > 1 ? `, booked late, ${Math.round((surge - 1) * 100)}% extra` : ''}`,
     },
-    { key: 'food', label: 'Food', amt: food, detail: `${people} people, ${days} days` },
+    { key: 'food', label: 'Food', amt: food, detail: `${people} people, ${nDays(days)}` },
     { key: 'rallyfuel', label: 'Rally fuel', amt: rallyfuel, detail: `${Math.round(r.miles)} stage, ${ev.transit} transit mi` },
     { key: 'crew', label: 'Crew', amt: crewPay, detail: crewPay ? 'Pay and travel money' : 'Volunteers' },
     ...(booked(e) ? [{ key: 'other' as const, label: 'Media', amt: booked(e)!.price, detail: booked(e)!.who }] : []),
@@ -327,13 +329,21 @@ export function estimate(g: GameState, e: Entry): Estimate {
     });
   if (shut)
     lines.push({ key: 'other', label: 'Shop closed', amt: shut * dayRate(g), detail: `${shut} workday${shut === 1 ? '' : 's'} of income` });
-  const setup = setupCost(g, ev, e);
-  if (setup)
+  if (e.paidDay < 0 && !licensed(g, ev, e.start))
     lines.push({
       key: 'setup',
-      label: 'License and safety gear',
-      amt: setup,
-      detail: g.gear ? 'Annual license' : 'Needed before your first entry',
+      label: `${SERIES_CODE[ev.series]} license`,
+      amt: K.license[ev.series],
+      detail: `Once a year, for every ${SERIES_CODE[ev.series]} rally in ${yearOf(e.start)}`,
+      once: true,
+    });
+  if (e.paidDay < 0 && !g.gear)
+    lines.push({
+      key: 'setup',
+      label: 'Your safety gear',
+      amt: K.safetyGear,
+      detail: 'Helmet, head restraint, suit, gloves, shoes. Yours to keep',
+      once: true,
     });
   if (c && needsRestrictor(g, c, ev) && !c.novice)
     lines.push({
@@ -426,6 +436,8 @@ export function addPlan(g: GameState, eventId: string, season: number, level: En
 }
 export function setLevel(g: GameState, e: Entry, level: Entry['level']) {
   if (e.status !== 'planned') refuse('You are already entered. Withdraw first.');
+  if (level === e.level) return;
+  if (e.rental) refuse(`${e.rental.who} priced the car for the ${e.level} entry. Cancel the rental first, then book it again.`);
   const d = draft(g, e.event, e.season, level);
   Object.assign(e, { level, start: d.start, end: d.end, depart: d.depart, afterWork: d.afterWork, back: d.back, pto: 'none' });
 }
@@ -509,21 +521,6 @@ export function refundNow(g: GameState, e: Entry): number {
   if (g.day > dl.refund) return 0;
   return g.day >= dl.late ? Math.max(0, e.fee - toUsd(ev.refundFee, ev.country)) : e.fee;
 }
-/** PTO already promised to other approved trips and training, up to a date. */
-export function ptoHeld(g: GameState, except?: string): number {
-  let n = 0;
-  for (const e of g.entries)
-    if (e.id !== except && (e.status === 'entered' || e.status === 'planned') && e.pto === 'approved' && e.depart >= g.day)
-      n += ptoCost(g, tripWorkdays(g, e));
-  for (const t of g.training) if (t.start - t.lead >= g.day) n += t.ptoDays;
-  return n;
-}
-export function ptoBy(g: GameState, day: number): number {
-  const months =
-    (yearOf(day) - yearOf(g.day)) * 12 +
-    (new Date(Date.UTC(2027, 0, 1 + day)).getUTCMonth() - new Date(Date.UTC(2027, 0, 1 + g.day)).getUTCMonth());
-  return g.pto + (Math.max(0, months) * g.job.pto) / 12;
-}
 export function ptoOdds(g: GameState, e: Entry): number {
   const need = ptoCost(g, tripWorkdays(g, e));
   if (need === 0) return 1;
@@ -556,18 +553,16 @@ export function askPto(g: GameState, e: Entry) {
 export function processPto(g: GameState) {
   for (const e of g.entries) {
     if (e.pto !== 'asked' || e.ptoAsk > g.day || !live(e)) continue;
-    const need = ptoCost(g, tripWorkdays(g, e)),
-      have = ptoBy(g, e.depart) - ptoHeld(g, e.id),
-      name = eventOf(g, e).name;
+    const name = eventOf(g, e).name;
     if (chance(g, ptoOdds(g, e))) {
       e.pto = 'approved';
-      const short = need - have;
+      const { short } = leaveFor(g, tripUses(g, e), committed(g, e.id));
       mail(
         g,
         'Your manager',
         `Time off approved: ${fmtDay(e.depart)}`,
         short > 0
-          ? `Approved for ${name}. You will be about ${short.toFixed(1)} days short, so those will be unpaid.`
+          ? `Approved for ${name}. You will be about ${nDays(short)} short, and that part will be unpaid.`
           : `Approved for ${name}. Is this the car thing again?`,
         short > 0 ? 'info' : 'good',
       );

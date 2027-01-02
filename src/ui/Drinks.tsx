@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DRINKS, drinkOf } from '../data/drinks';
-import { CAN, cansToday, crash, drink, drinkBlock, nextLift } from '../sim/drinks';
+import { CAN, cansToday, crash, drink, drinkBlock, ENOUGH, nextLift } from '../sim/drinks';
+import { chestWord } from '../sim/heart';
 import type { GameState } from '../sim/types';
 import { count, Modal } from './bits';
 import { Can } from './Can';
@@ -12,7 +13,8 @@ export function Drinks({ g, from = 0 }: { g: GameState; from?: number }) {
     no = drinkBlock(g),
     [open, setOpen] = useState(false),
     had = g.buzz?.had ?? [],
-    tried = new Set(g.flavors);
+    tried = new Set(g.flavors),
+    chest = no ? null : chestWord(g);
   if (g.fatigue < from && !cans) return null;
   return (
     <div className="row sb drinks">
@@ -25,6 +27,8 @@ export function Drinks({ g, from = 0 }: { g: GameState; from?: number }) {
           {cans > 0 ? `${crash(g)} comes back tonight.` : no ? '' : 'It all comes back tonight, with a little extra.'}
           {cans === 2 && !no && ' Any more and your hands shake.'}
           {cans > 2 && ' Your hands are shaking, and you are more likely to go off.'}
+          {cans >= ENOUGH && !no && ' Nobody will hand you another one, but there is a machine by the restrooms.'}
+          {chest && <b className="neg"> {chest.how}</b>}
         </small>
       </span>
       <span className="row">
@@ -40,8 +44,13 @@ export function Drinks({ g, from = 0 }: { g: GameState; from?: number }) {
         </button>
       </span>
       {open && (
-        <Modal title="The cooler by the register" onClose={() => setOpen(false)}>
+        <Modal title={cans >= ENOUGH ? 'The machine by the restrooms' : 'The cooler by the register'} onClose={() => setOpen(false)}>
           <p>They are all ${CAN}, and they all do the same thing. Pick the one you would defend in an argument.</p>
+          {chest && (
+            <p className="note bad">
+              <b>{chest.how}</b> {chest.then}
+            </p>
+          )}
           <div className="cooler">
             {DRINKS.map((d) => (
               <button

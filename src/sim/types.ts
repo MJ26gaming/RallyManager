@@ -1,3 +1,4 @@
+import type { Press, Spoken } from './press';
 import type { Fight } from './rally/fight';
 import type { Later, LinkedFx } from './linked';
 import type { Closing } from './review';
@@ -223,6 +224,8 @@ export interface Entry {
   media?: { offers: { kind: MediaKind; who: string; price: number; pitch: string }[]; book: MediaKind | null };
   /** A car rented for this weekend. It lives here, not in your garage. */
   rental?: { kind: RentalKind; who: string; price: number; paid: number; deposit: number; cap: number; car: Car };
+  /** The weather service has already warned you about this one. */
+  snowTold?: boolean;
 }
 export interface Task {
   id: string;
@@ -307,6 +310,7 @@ export interface Choice {
 }
 export type Fx =
   | LinkedFx
+  | Spoken
   | { t: 'cash'; amt: number; cat: LedgerCat; memo: string }
   | { t: 'rel'; id: string; d: number }
   | { t: 'fatigue'; d: number }
@@ -639,6 +643,12 @@ export interface GameState {
   flavors?: string[];
   /** The most in one day. */
   cansBest?: number;
+  /** Interviews, and what came of them. */
+  press?: Press;
+  /** Cans lately, fading by a tenth a day. */
+  habit?: number;
+  /** The last heart attack, how many there have been, and the day a doctor lets you race again. */
+  heart?: { day: number; n: number; ok: number };
   effort: 'light' | 'steady' | 'allin';
   rep: number;
   gear: boolean;

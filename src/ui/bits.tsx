@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 export const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 export const signed = (n: number) => (n > 0 ? '+' : '') + money(n);
 export const num = (n: number, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
-export const days = (n: number) => `${num(n, n % 1 ? 1 : 0)} day${n === 1 ? '' : 's'}`;
+export { nDays as days } from '../sim/words';
 
 export const tone = (v: number) => (v < 35 ? 'bad' : v < 60 ? 'warn' : 'ok');
 export const condWord = (v: number) => (v < 20 ? 'Failing' : v < 35 ? 'Poor' : v < 60 ? 'Worn' : v < 80 ? 'Good' : 'Fresh');

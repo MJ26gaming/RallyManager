@@ -32,8 +32,6 @@ import {
   whatIf,
   finishes,
   needsRestrictor,
-  ptoBy,
-  ptoHeld,
   ptoOdds,
   refundNow,
   register,
@@ -45,6 +43,7 @@ import {
 } from '../sim/plan';
 import { afterTrip } from '../sim/forecast';
 import { personOf } from '../sim/people';
+import { committed, leaveFor, tripUses } from '../sim/leave';
 import { model } from '../sim/vehicles';
 import type { Entry, GameState } from '../sim/types';
 import { hasNight } from '../sim/rally';
@@ -52,6 +51,10 @@ import { serviceWords } from '../sim/night';
 import { useState } from 'react';
 import { act, go, toast } from './store';
 import { days, money, num, Seg } from './bits';
+import { dueNow } from '../sim/opener';
+import { usually } from '../sim/outlook';
+import { Sky } from './Sky';
+import { SERIES_CODE } from '../data/events';
 
 export const surfaceText = (e: RallyEvent) =>
   (Object.entries(e.surface) as [string, number][])
@@ -88,6 +91,40 @@ export function CostTable({ g, e }: { g: GameState; e: Entry }) {
     </table>
   );
 }
+/** What the entry button takes, line by line, whenever it is more than the fee. */
+function EntryBill({ g, e }: { g: GameState; e: Entry }) {
+  const ls = dueNow(g, e),
+    once = ls.slice(1).reduce((s, l) => s + l.amt, 0);
+  if (!once) return null;
+  return (
+    <div className="bill">
+      <table className="cost">
+        <caption>Due when you enter</caption>
+        <tbody>
+          {ls.map((l) => (
+            <tr key={l.key}>
+              <td>
+                {l.label}
+                <small>{l.note}</small>
+              </td>
+              <td className="r">{money(l.amt)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Due now</td>
+            <td className="r">{money(once + ls[0].amt)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      <small>
+        {money(once)} of this is for your first time. Enter another {SERIES_CODE[eventOf(g, e).series]} rally in {yearOf(e.start)} and you
+        pay only the fee.
+      </small>
+    </div>
+  );
+}
 /** Everything about one trip: dates, transport, lodging, time off and registration. */
 export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
   const ev = eventOf(g, e),
@@ -116,8 +153,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
   const mate = haulMate(g, e, ev),
     pal = host(g, ev);
   const canPromo = nationalWeekend(g, e) && g.promoYear !== yearOf(e.start);
-  const have = ptoBy(g, e.depart) - ptoHeld(g, e.id),
-    short = x.ptoDays - have;
+  const { have, short } = leaveFor(g, tripUses(g, e), committed(g, e.id));
   const after = afterTrip(g, e),
     diff = (p: TripPatch) => {
       const d = whatIf(g, e, p, x),
@@ -260,6 +296,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
         </label>
       )}
       <PassportNote g={g} e={e} />
+      <Sky g={g} e={e} />
       <div className="row sb note">
         {laid(g) ? (
           <div>
@@ -285,8 +322,8 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
             <br />
             <small className={short > 0 ? 'neg' : ''}>
               {short > 0
-                ? `About ${num(short, 1)} days more than you will have by then. Those would be unpaid.`
-                : `You will have about ${num(have, 1)} days free by then.`}
+                ? `About ${days(short)} more than you will have by then. That part would be unpaid.`
+                : `You will have about ${days(have)} free by then.`}
             </small>
           </div>
         )}
@@ -358,6 +395,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
               {fmtDay(lineFor(g, e)!.day)}. {waitWord(lineFor(g, e)!.place)}. If not, every dollar comes back.
             </p>
           )}
+          <EntryBill g={g} e={e} />
           <div className="row">
             <button
               type="button"
@@ -603,6 +641,12 @@ export function EventFacts({
           <tr>
             <td>Surface</td>
             <td className="r">{surfaceText(ev)}</td>
+          </tr>
+          <tr>
+            <td>Weather, most years</td>
+            <td className="r" style={{ whiteSpace: 'normal' }}>
+              {usually(ev)}
+            </td>
           </tr>
           <tr>
             <td>Roughness</td>
