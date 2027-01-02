@@ -376,7 +376,7 @@ export function trainingOptions(g: GameState): TrainOption[] {
         judgment: 5 * f,
         adapt: 4 * f,
       },
-      detail: `${s.days}-day course, ${fly ? 'flight' : 'drive'}, hotel and tax included. Prices are modelled on real schools.`,
+      detail: `${s.days}-day course, ${fly ? 'flight' : 'drive'}, hotel and tax included.`,
     });
   }
   const vol = nextVolunteer(g);

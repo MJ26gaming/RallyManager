@@ -1,5 +1,9 @@
 # What changed
 
+## v0.46.3
+
+The rally schools have moved to towns nearby: North Woods to Lancaster, New Hampshire, Wet Gravel to Carnation, Washington, and Hill Country to Lockhart, Texas. The Ranch Cup rallysprints moved with the Texas one. Road distances are worked out again from every city.
+
 ## v0.46.2
 
 The American series is now the U.S. Rally Association (USRA). Careers already under way use the new name too.
