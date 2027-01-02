@@ -1,0 +1,563 @@
+@media (max-width: 1180px) {
+  .rally {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .rally > :last-child {
+    grid-column: 1 / -1;
+  }
+  .c32 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The chosen event comes before the long comparison list. */
+  .mapcols .first {
+    display: contents;
+  }
+  .mapcols .first > :first-child {
+    order: 1;
+  }
+  .mapcols > .stack:last-child {
+    order: 2;
+  }
+  .mapcols .first > .panel {
+    order: 3;
+  }
+  .mapcols.aslist .first > .panel {
+    order: 1;
+  }
+}
+/* One row, whatever the numbers say. The name of the next event gives way first. */
+@media (min-width: 861px) {
+  .top dl {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+  .top dl div {
+    flex: none;
+    min-width: 0;
+    padding: 7px 12px;
+  }
+  .top dl .next {
+    flex: 0 1 auto;
+    min-width: 90px;
+  }
+  .top dl .next dd {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (min-width: 861px) and (max-width: 1180px) {
+  .top dl .spare {
+    display: none;
+  }
+}
+/* The menu already counts what is left to do, and the dashboard names the next event. */
+@media (min-width: 861px) and (max-width: 1030px) {
+  .top dl .left {
+    display: none;
+  }
+}
+@media (min-width: 861px) and (max-width: 970px) {
+  .top dl .next {
+    display: none;
+  }
+  .top dl div {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 860px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+  main {
+    padding: 12px 10px;
+    gap: 12px;
+  }
+  .stack,
+  .cols {
+    gap: 12px;
+  }
+  .panel {
+    padding: 12px;
+  }
+  .c21,
+  .c11,
+  .c111,
+  .rally,
+  .title {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  h1 {
+    font-size: 27px;
+  }
+  .head {
+    align-items: start;
+  }
+  .head > div:first-child {
+    flex-basis: 100%;
+  }
+
+  /* Navigation moves to the bottom, under the thumb. */
+  .rail {
+    position: fixed;
+    inset: auto 0 0;
+    top: auto;
+    height: auto;
+    z-index: 30;
+    display: block;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--pine2);
+  }
+  .rail .brand,
+  .rail .team,
+  .rail .menu,
+  .rail nav .extra {
+    display: none;
+  }
+  .rail nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .rail nav .more {
+    display: flex !important;
+  }
+  .rail .grp {
+    display: none;
+  }
+  .sm {
+    display: inline;
+  }
+  .rail nav button.live:not([aria-current]) {
+    box-shadow: inset 0 4px var(--board);
+  }
+  .timing {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .timing > div:nth-child(5) {
+    border-left: 0;
+  }
+  .timing > div:nth-child(n + 5) {
+    border-top: 1px solid var(--pine2);
+  }
+  .timing > div {
+    padding: 5px 8px;
+  }
+  .timing dd {
+    font-size: 18px;
+  }
+  .tripsum {
+    bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+  /* Four figures need two rows to stay readable. Label and figure share a line, so the bar stays low. */
+  .tripsum:has(> :nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 14px;
+  }
+  .rail nav button {
+    min-height: 57px;
+    padding: 4px 2px;
+    font-size: 14px;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.15;
+    position: relative;
+  }
+  .rail nav .count {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+  }
+
+  /* Date, money and the time controls stay in reach. */
+  .top .date {
+    font-size: 18px;
+    padding: 8px 10px;
+    min-width: 0;
+    flex: 1;
+    border: 0;
+  }
+  .top .adv {
+    padding: 8px 10px 8px 0;
+  }
+  .top .adv button {
+    padding-inline: 11px;
+  }
+  .lg {
+    display: none;
+  }
+  .top .adv button:disabled {
+    display: none;
+  }
+  .top dl {
+    order: 3;
+    flex-basis: 100%;
+    border-top: 1px solid var(--line);
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .top dl div {
+    display: flex;
+    gap: 5px;
+    align-items: baseline;
+    padding: 3px 10px;
+    min-width: 0;
+    border: 0;
+  }
+  .top dd {
+    font-size: 14px;
+  }
+  .top .lo {
+    display: none;
+  }
+
+  /* Touch targets. 16px inputs stop iOS zooming in on focus. */
+  button {
+    min-height: 44px;
+  }
+  button.small {
+    min-height: 40px;
+  }
+  input,
+  select,
+  label.f > input,
+  label.f > select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 24px;
+    height: 24px;
+    min-height: 0;
+  }
+  summary {
+    padding: 10px 0;
+  }
+  th button.quiet {
+    min-height: 40px;
+  }
+  .seg button {
+    padding-inline: 11px;
+  }
+  .seg {
+    gap: 5px;
+  }
+  .seg button,
+  .seg button:first-child,
+  .seg button:last-child {
+    margin: 0;
+    border-radius: 4px;
+    flex: 1 1 auto;
+  }
+  .head .seg {
+    min-width: 0;
+  }
+  .tag,
+  .strip button,
+  .month .tag {
+    min-height: 0;
+  }
+  .toast {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    width: max-content;
+  }
+  dialog {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 88dvh;
+    margin: auto 0 0;
+    border-radius: 12px 12px 0 0;
+  }
+  dialog.wide {
+    width: 100vw;
+  }
+  .dialog-in {
+    padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+  .dialog-in > header {
+    position: sticky;
+    top: 0;
+    background: var(--sheet);
+    z-index: 2;
+    margin: -14px -14px 0;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* What to do now comes before the route and the car. */
+  .rally > :first-child {
+    order: 2;
+  }
+  .rally > :nth-child(2) {
+    order: 1;
+  }
+  .rally > :last-child {
+    order: 3;
+  }
+  .aggro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .timeline > div {
+    grid-template-columns: 90px 1fr 44px;
+  }
+  .title .left {
+    padding: 40px 20px 20px;
+  }
+  .comp {
+    grid-template-columns: 118px minmax(60px, 1fr) 62px;
+  }
+  .strip button {
+    width: 28px;
+    margin-left: -14px;
+  }
+}
+@media (max-width: 620px) {
+  /* Less scrolling: secondary panels fold to one line, and the main button stays in reach. */
+  .folds {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .folds > :last-child:not(h2) {
+    margin-bottom: 12px;
+  }
+  .foldbtn {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    background: none !important;
+    padding: 0;
+    min-height: 46px;
+    text-align: left;
+    font: inherit;
+  }
+  .foldbtn small {
+    margin-left: auto;
+    font: 500 14px var(--body);
+    text-align: right;
+  }
+  .foldbtn::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border: solid var(--soft);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    flex: none;
+    margin: -4px 4px 0 0;
+  }
+  .foldbtn[aria-expanded='true']::after {
+    transform: rotate(225deg);
+    margin-top: 4px;
+    margin-left: auto;
+  }
+  main,
+  .stack,
+  .cols {
+    gap: 8px;
+  }
+  .head p:not(.keep) {
+    display: none;
+  }
+  .head.live {
+    flex-wrap: nowrap;
+  }
+  .head.live > div:first-child {
+    flex: 1 1 auto;
+  }
+  .stops small {
+    display: none;
+  }
+  .dock {
+    position: sticky;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    background: var(--sheet);
+    margin: 0 -12px -12px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 6px 6px;
+    z-index: 5;
+    display: flex;
+  }
+  .dock .go {
+    flex: 1;
+  }
+  .aggro {
+    gap: 4px;
+  }
+  .aggro button {
+    grid-template-columns: auto 1fr;
+    padding: 6px 10px;
+    align-items: center;
+    align-content: center;
+  }
+  .aggro small:nth-child(2) {
+    display: none;
+  }
+  .aggro small:last-child {
+    text-align: right;
+  }
+  .comp {
+    padding: 3px 6px;
+    min-height: 40px;
+  }
+  .comp small {
+    display: none;
+  }
+  .tire small {
+    display: none;
+  }
+  .tire {
+    padding: 6px 7px;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  table.cards td:last-child:not(:first-child)::before {
+    display: none;
+  }
+  .list > li {
+    padding: 6px 0;
+  }
+  .scroll {
+    max-height: none !important;
+  }
+  .need {
+    padding-left: 8px;
+  }
+  .hm {
+    display: none !important;
+  }
+  .ph {
+    display: inline;
+  }
+  .ph.pacenow {
+    display: flex;
+  }
+  .dock {
+    flex-wrap: wrap;
+  }
+  .thumb {
+    width: 58px;
+  }
+  td.r small,
+  td.r button.quiet {
+    white-space: normal;
+  }
+  td.r button.quiet {
+    text-align: right;
+  }
+  td button {
+    white-space: nowrap;
+  }
+  td button.quiet {
+    white-space: normal;
+  }
+  td {
+    overflow-wrap: break-word;
+  }
+  td .row {
+    justify-content: inherit;
+  }
+  .strip > span {
+    padding: 3px 2px;
+    font-size: 12px;
+    letter-spacing: -0.02em;
+    text-align: center;
+    overflow: hidden;
+  }
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+  .stat strong {
+    font-size: 20px;
+  }
+  .tires {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px;
+  }
+  table.cards thead {
+    display: none;
+  }
+  table.cards,
+  table.cards tbody {
+    display: block;
+  }
+  table.cards tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line2);
+  }
+  table.cards tr:last-child {
+    border: 0;
+  }
+  table.cards tr.you {
+    background: var(--hi);
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+  table.cards td {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0 !important;
+    width: auto !important;
+    text-align: left;
+    font-size: 14px;
+    background: none;
+  }
+  table.cards td:first-child,
+  table.cards td:last-child {
+    grid-column: 1 / -1;
+  }
+  table.cards td:not(:first-child)::before {
+    content: attr(data-l);
+    display: block;
+    font-size: 13px;
+    color: var(--soft);
+    font-weight: 400;
+  }
+  table.cards td:empty {
+    display: none;
+  }
+  /* Month view: coloured blocks, with the names in the list below. */
+  .month .wd {
+    padding: 4px 2px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .day {
+    min-height: 52px;
+    padding: 3px 4px;
+    font-size: 13px;
+    overflow: hidden;
+  }
+  button.day {
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+    align-content: start;
+  }
+  button.day.sel {
+    box-shadow: inset 0 0 0 2px var(--edge);
+  }
+  .marks {
+    display: grid;
+    gap: 2px;
+  }
+  .marks i {
+    display: block;
+    height: 7px;
+    border-radius: 2px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar i {
+    transition: width 0.25s;
+  }
+}

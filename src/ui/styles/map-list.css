@@ -1,0 +1,83 @@
+/* Rallies as a map or a list, on phones */
+@media (max-width: 620px) {
+  .map .key {
+    position: static;
+    justify-content: center;
+  }
+  .mapfilters .f {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+  .mapfilters .f select {
+    width: 100%;
+  }
+}
+/* Beside the map it is only for the keyboard. Below it, it saves scrolling back up. */
+@media (min-width: 1181px) {
+  .backto:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.cost tfoot .left td {
+  font-weight: 400;
+}
+.viewas {
+  margin-bottom: 10px;
+}
+.viewas .seg {
+  display: flex;
+}
+.viewas .seg button {
+  flex: 1;
+}
+.here .list {
+  max-height: 340px;
+  overflow: auto;
+}
+.here .choice[aria-pressed='true'] {
+  border-color: var(--edge);
+}
+.pin text.n {
+  stroke: none;
+}
+.wx {
+  vertical-align: -3px;
+  margin-right: 4px;
+  flex: none;
+}
+/* A stage result: the time, and where it leaves you. */
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  align-items: center;
+}
+.tally > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.report .tally .big {
+  font-size: 38px;
+}
+.thumb {
+  width: 76px;
+  flex: none;
+}
+.carcell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pacenow {
+  flex: 1 0 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}

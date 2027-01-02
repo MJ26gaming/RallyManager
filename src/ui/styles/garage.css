@@ -1,0 +1,78 @@
+/* Garage */
+.carsvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.carsvg .hot {
+  cursor: pointer;
+}
+.carsvg .hot text {
+  font: 600 15px var(--head);
+  text-anchor: middle;
+}
+@media (max-width: 620px) {
+  .carsvg .hot text {
+    font-size: 21px;
+  }
+}
+.carsvg .hot:focus-visible {
+  outline: none;
+}
+.carsvg .hot:focus-visible circle {
+  stroke: var(--blue);
+  stroke-width: 5;
+}
+.comp {
+  display: grid;
+  grid-template-columns: 138px minmax(70px, 1fr) 72px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  padding: 7px 6px;
+  font-weight: 400;
+}
+.comp[aria-pressed='true'] {
+  background: var(--hi) !important;
+}
+.comp small {
+  grid-column: 1 / -1;
+}
+.tires {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.tire {
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  padding: 7px 9px;
+  background: var(--paper);
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  font-weight: 400;
+  align-content: start;
+}
+.tire.on {
+  color: var(--ink);
+  background: var(--hi);
+  border-color: #b89300;
+  box-shadow: inset 0 0 0 1px #b89300;
+}
+.tire.spare {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+.tire.dead {
+  background: var(--sheet2);
+  color: var(--soft);
+}
+.tire strong {
+  font: 600 20px/1 var(--head);
+}

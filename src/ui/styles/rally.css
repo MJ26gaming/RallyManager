@@ -1,0 +1,137 @@
+/* Rally weekend */
+.rally {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+.ladder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ladder li {
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+  font-size: 14px;
+}
+.ladder li.now {
+  background: var(--hi);
+}
+.ladder li.svc {
+  background: var(--pine);
+  color: #fff;
+  padding: 3px 8px;
+  display: flex;
+  justify-content: space-between;
+  border: 0;
+}
+.ladder li.svc.past {
+  background: var(--past);
+}
+.ladder b {
+  font-family: var(--head);
+  font-size: 16px;
+}
+.ladder .night {
+  background: var(--night);
+}
+.report {
+  background: var(--paper);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 5px;
+}
+.report .big {
+  font: 600 29px/1 var(--head);
+}
+.aggro {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.aggro button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 9px 10px;
+  align-content: start;
+}
+.aggro button[aria-pressed='true'] {
+  background: var(--pick);
+  color: var(--on-pick);
+  border-color: var(--pick);
+}
+.aggro button[aria-pressed='true'] small {
+  color: var(--pick-soft);
+}
+.clockbox {
+  font: 600 40px/1 var(--head);
+}
+.timeline {
+  display: grid;
+  gap: 6px;
+}
+.timeline > div {
+  display: grid;
+  grid-template-columns: 130px 1fr 52px;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.tl {
+  height: 26px;
+  background: var(--track);
+  border-radius: 3px;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+  gap: 2px;
+}
+.tl i {
+  background: var(--plain);
+  color: #fff;
+  font-style: normal;
+  font-size: 12px;
+  padding: 4px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl i.over {
+  background: var(--red-fill);
+}
+
+.need {
+  display: grid;
+  gap: 6px;
+  border-left: 4px solid var(--line2);
+  padding-left: 12px;
+}
+.need.must {
+  border-color: var(--red);
+}
+.need.should {
+  border-color: #c98200;
+}
+.need.fine {
+  border-color: var(--green);
+}
+.need th:nth-child(2),
+.need td:nth-child(2) {
+  width: 13%;
+}
+.need th:nth-child(3),
+.need td:nth-child(3) {
+  width: 132px;
+}
+.need th:nth-child(4),
+.need td:nth-child(4) {
+  width: 168px;
+}

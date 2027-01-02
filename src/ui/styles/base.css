@@ -1,0 +1,318 @@
+:root {
+  --field: #e6eae5;
+  --sheet: #f9faf7;
+  --sheet2: #eff2ed;
+  --ink: #17211c;
+  --soft: #536058;
+  --line: #ccd4cc;
+  --line2: #a9b5ab;
+  --pine: #1c2b24;
+  --pine2: #2a3e34;
+  --pine-ink: #dfe8e1;
+  --board: #f2c200;
+  --red: #b02a18;
+  --green: #256b41;
+  --amber: #8f5600;
+  --blue: #1f5f8b;
+  --head: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', 'Segoe UI', sans-serif;
+  --paper: #fff;
+  --on-board: #17211c;
+  --hi: #fbefbd;
+  --bad: #f8e8e4;
+  --track: #d5dcd5;
+  --weekend: #f3f5f1;
+  --dim: #5f6a62;
+  --past: #8d9a91;
+  --night: #e5e8f0;
+  --water: #c5d5da;
+  --land: #f4f5ef;
+  --land2: #e9ece3;
+  --coast: #a8b4aa;
+  --key: rgba(249, 250, 247, 0.92);
+  --hatch: rgba(23, 33, 28, 0.42);
+  --trip: #dce9f1;
+  --trip-ink: #123f5e;
+  --pto: #f8e0db;
+  --pto-ink: #7c1c0e;
+  --train: #dcebdd;
+  --train-ink: #174d2c;
+  --go-off: #e6dcb0;
+  --go-off-line: #cfc28a;
+  --go-off-ink: #615b3b;
+  --red-fill: #b02a18;
+  --green-fill: #256b41;
+  --pick: #1c2b24;
+  --on-pick: #fff;
+  --pick-soft: #c4d3c9;
+  --edge: #1c2b24;
+  --plain: #2a3e34;
+  --toast: #17211c;
+  --grid: #d7ddd7;
+  --shut: #a9b5ab;
+  --mapname: #5f6c63;
+  color-scheme: light;
+}
+/* Set on <html> before the page draws. See index.html and theme.ts. */
+:root[data-theme='dark'] {
+  --field: #101512;
+  --sheet: #19201c;
+  --sheet2: #222b26;
+  --ink: #e7ece8;
+  --soft: #a3b0a7;
+  --line: #2e3933;
+  --line2: #54645a;
+  --pine: #0a0e0c;
+  --pine2: #24332b;
+  --red: #f28b78;
+  --green: #74c78f;
+  --amber: #e3a84a;
+  --blue: #7fb9e0;
+  --paper: #1f2823;
+  --hi: #403818;
+  --bad: #3b211c;
+  --track: #38443d;
+  --weekend: #161c19;
+  --dim: #8a978e;
+  --past: #4a574f;
+  --night: #222838;
+  --water: #16242b;
+  --land: #2a332e;
+  --land2: #232b27;
+  --coast: #56655b;
+  --key: rgba(25, 32, 28, 0.92);
+  --hatch: rgba(10, 14, 12, 0.6);
+  --trip: #1f3a4b;
+  --trip-ink: #c5e0f0;
+  --pto: #4a231c;
+  --pto-ink: #f8cfc6;
+  --train: #1f3d2a;
+  --train-ink: #c4e6ce;
+  --go-off: #3b3617;
+  --go-off-line: #5c5426;
+  --go-off-ink: #b3a976;
+  --red-fill: #b93a27;
+  --green-fill: #2f7d4e;
+  --pick: #d3ddd6;
+  --on-pick: #17211c;
+  --pick-soft: #44534a;
+  --edge: #a9bbaf;
+  --plain: #8ba496;
+  --toast: #34423a;
+  --grid: #2e3933;
+  --shut: #6a776e;
+  --mapname: #93a198;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--field);
+  color: var(--ink);
+  font: 400 15px/1.45 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--head);
+  font-weight: 600;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+h1 {
+  font-size: 32px;
+}
+h2 {
+  font-size: 21px;
+}
+h3 {
+  font-size: 18px;
+}
+p {
+  max-width: 68ch;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+a {
+  color: var(--blue);
+}
+small {
+  font-size: 13px;
+  color: var(--soft);
+}
+.soft {
+  color: var(--soft);
+}
+.neg {
+  color: var(--red);
+}
+.pos {
+  color: var(--green);
+}
+.amb {
+  color: var(--amber);
+}
+.r {
+  text-align: right;
+}
+.nowrap {
+  white-space: nowrap;
+}
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+button {
+  background: var(--sheet);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  padding: 6px 12px;
+  min-height: 34px;
+  cursor: pointer;
+  font-weight: 500;
+}
+button:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+button:disabled {
+  color: var(--dim);
+  background: var(--sheet2);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+button.go {
+  background: var(--board);
+  border-color: #b89300;
+  font-weight: 600;
+  color: var(--on-board);
+}
+button.go:hover:not(:disabled) {
+  background: #ffd21f;
+}
+button.go:disabled {
+  background: var(--go-off);
+  border-color: var(--go-off-line);
+  color: var(--go-off-ink);
+}
+button.quiet {
+  background: none;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding-inline: 6px;
+}
+button.quiet:hover:not(:disabled) {
+  background: var(--sheet2);
+  border-color: transparent;
+}
+button.danger {
+  color: var(--red);
+}
+button.small {
+  min-height: 28px;
+  padding: 2px 9px;
+  font-size: 14px;
+}
+input,
+select {
+  background: var(--paper);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  padding: 6px 8px;
+  min-height: 34px;
+  width: 100%;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: var(--edge);
+  flex: none;
+}
+input[type='range'] {
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--edge);
+}
+label.f {
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+  color: var(--soft);
+}
+label.f > * {
+  color: var(--ink);
+  font-size: 15px;
+}
+label.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.scroll {
+  overflow-x: auto;
+}
+th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--soft);
+  border-bottom: 1px solid var(--line2);
+  padding: 5px 10px 5px 0;
+  white-space: nowrap;
+}
+td {
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+th.r,
+td.r {
+  text-align: right;
+  white-space: nowrap;
+}
+tr:last-child > td {
+  border-bottom: 0;
+}
+tfoot td {
+  border-top: 1px solid var(--ink);
+  font-weight: 600;
+}
+tr.you td {
+  background: var(--hi);
+  font-weight: 600;
+}
+th button.quiet {
+  font-size: 13px;
+  padding: 0;
+  min-height: 24px;
+  text-decoration: none;
+  color: inherit;
+}
+th button.quiet[aria-pressed='true'] {
+  color: var(--ink);
+  text-decoration: underline;
+}

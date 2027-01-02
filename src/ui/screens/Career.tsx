@@ -31,7 +31,7 @@ import { Achievements, NextFeats } from '../Feats';
 import { RallyHistory } from '../Graphs';
 import { SeasonReview } from '../Review';
 import { GoneCars } from '../CarStory';
-import { Reports } from './Rally';
+import { Reports } from '../rally/Report';
 
 function Work() {
   const g = useGame(),

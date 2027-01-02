@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { spread } from '../src/sim/slate';
 import { nearest } from '../src/ui/spots';
-import css from '../src/ui/styles.css?raw';
+
+const sheets = import.meta.glob<string>('../src/ui/styles/*.css', { query: '?raw', import: 'default', eager: true }),
+  css = Object.values(sheets).join('\n');
 
 describe('the season strip', () => {
   it('keeps every rally apart, in order and on the strip', () => {
