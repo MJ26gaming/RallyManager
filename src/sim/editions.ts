@@ -1,5 +1,5 @@
-import { EVENTS, type RallyEvent, type Route } from '../data/events';
-import { eventDates, yearOf } from './dates';
+import { EVENT_BY_ID, EVENTS, type RallyEvent, type Route } from '../data/events';
+import { dayFrom, eventDates, yearOf, ymd } from './dates';
 import { chance, hash, int, pick, range, type HasRng } from './rng';
 import type { GameState } from './types';
 
@@ -22,13 +22,26 @@ function resize(r: Route, f: number): Route {
     miles = Math.max(12, Math.round(r.miles * f));
   return { ...r, miles, stages: Math.max(2, Math.round(miles / each), Math.ceil(miles / 11)) };
 }
+/**
+ * How often a rally does not happen, in any one year. Taken from eight years of published calendars, 2006 to 2013: none of
+ * 113 national rounds were called off, and 27 of 292 smaller ones, many of them the same few rallies every time.
+ * `off` is the share of unsettled permits that are refused. The rest are chances.
+ */
+export const odds = (ev: RallyEvent) =>
+  ev.cup
+    ? { dark: 0.01, tbc: 0.03, off: 10, few: 0.01, snow: 0 }
+    : ev.national
+      ? { dark: 0.003, tbc: 0.06, off: 5, few: 0, snow: 0.015 }
+      : ev.shaky
+        ? { dark: 0.05, tbc: ev.sprint ? 0.3 : 0.2, off: 18, few: 0.03, snow: 0.03 }
+        : { dark: 0.015, tbc: 0.14, off: 10, few: 0.007, snow: 0.03 };
 /** Whether an event runs, and at what level, following on from the year before. */
 function standing(g: World, ev: RallyEvent, season: number): { dark: boolean; national: boolean } {
   let dark = false,
     national = !!ev.national;
   for (let y = Math.max(2028, g.vary ?? 2027); y <= season; y++) {
     const h = roll(g, 'year', ev.id, y);
-    dark = chance(h, dark ? 0.35 : ev.national ? 0.015 : ev.field < 45 ? 0.09 : 0.06);
+    dark = chance(h, dark ? 0.3 : odds(ev).dark);
     if (ev.series === 'ARA' && !ev.sprint)
       national = chance(h, national ? (ev.national ? 0.93 : 0.6) : ev.national ? 0.4 : ev.regional.miles >= 60 ? 0.05 : 0);
   }
@@ -128,7 +141,7 @@ function edition(g: World, base: RallyEvent, season: number): RallyEvent {
   }
   ev.notes = notes;
   ev.dark = dark;
-  ev.tbc = !dark && chance(roll(g, 'permit', base.id, season), base.cup ? 0.03 : base.sprint ? 0.35 : base.national ? 0.06 : 0.16);
+  ev.tbc = !dark && chance(roll(g, 'permit', base.id, season), odds(base).tbc);
   return ev;
 }
 interface Book {
@@ -165,16 +178,51 @@ export const unsettled = (g: World & Pick<GameState, 'day'>, ev: RallyEvent, sea
 /** How an unsettled rally turns out. */
 export function settle(g: World, id: string, season: number): 'on' | 'short' | 'off' {
   const n = int(roll(g, 'settle', id, season), 1, 100);
-  return n <= 30 ? 'off' : n <= 60 ? 'short' : 'on';
+  return n <= odds(EVENT_BY_ID[id]).off ? 'off' : n <= 50 ? 'short' : 'on';
 }
 /** Days before the start when organizers count entries, the snow and the washouts. */
 export const COUNT = 13,
   LOOK = 5;
 export const tooFew = (g: World, ev: RallyEvent, season: number) =>
-  !ev.national && ev.field < 45 && chance(roll(g, 'entries', ev.id, season), ev.sprint ? 0.1 : 0.045);
-export const noSnow = (g: World, ev: RallyEvent, season: number) => ev.surface.snow > 0.5 && chance(roll(g, 'snow', ev.id, season), 0.06);
+  !ev.national && chance(roll(g, 'entries', ev.id, season), odds(EVENT_BY_ID[ev.id]).few);
+export const noSnow = (g: World, ev: RallyEvent, season: number) =>
+  ev.surface.snow > 0.5 && chance(roll(g, 'snow', ev.id, season), odds(EVENT_BY_ID[ev.id]).snow);
 export const washout = (g: World, ev: RallyEvent, season: number) =>
   ev.surface.snow <= 0.5 && chance(roll(g, 'washout', ev.id, season), 0.05);
+const month = (day: number) => ymd(day).m;
+/** The thaw takes the roads with it. Small rallies in spring, and not often. */
+export const thaw = (g: World, ev: RallyEvent, season: number, start: number) =>
+  !ev.national &&
+  !ev.cup &&
+  ev.surface.snow <= 0.5 &&
+  ev.temp[0] <= 46 &&
+  month(start) >= 3 &&
+  month(start) <= 6 &&
+  chance(roll(g, 'thaw', ev.id, season), 0.01);
+const WEST = ['WA', 'OR', 'CA', 'CO', 'AZ', 'BC', 'AB'];
+/** A dry summer out west. Mostly it means shorter days. For a small rally it can mean no rally. */
+export function fire(g: World, ev: RallyEvent, season: number, start: number): 'short' | 'off' | null {
+  const m = month(start);
+  if (m < 4 || m > 9 || !WEST.includes(ev.state) || ev.surface.gravel < 0.5) return null;
+  const n = hash(`${g.seed}|fire|${keyOf(ev.id, season)}`) >>> 0;
+  if (n % 100 >= (m >= 6 && m <= 8 ? 6 : 3)) return null;
+  return (n >>> 8) % (ev.national ? 12 : 3) === 0 ? 'off' : 'short';
+}
+/** Some Octobers the federal government shuts, and every permit for a national forest stops counting until it opens. */
+export function shutdown(g: World, ev: RallyEvent, season: number, start: number): boolean {
+  if (ev.country !== 'US' || ev.sprint || ev.surface.gravel < 0.5) return false;
+  const h = roll(g, 'shutdown', 'us', season);
+  if (!chance(h, 0.1)) return false;
+  const first = dayFrom(season, 10, 1);
+  return start >= first + 3 && start <= first + int(h, 12, 40);
+}
+/** A rally that is normally on gravel, and this year is on ice. */
+export const frozen = (g: World, ev: RallyEvent, season: number, start: number) =>
+  ev.surface.gravel >= 0.5 &&
+  ev.surface.snow <= 0.5 &&
+  ev.temp[0] <= 36 &&
+  (month(start) >= 11 || month(start) <= 4) &&
+  chance(roll(g, 'icestorm', ev.id, season), 0.04);
 /** The day an entry list fills up, if it does. Small rallies run out of service spaces and big ones run out of daylight. */
 export function fullDay(g: World, ev: RallyEvent, season: number): number | null {
   if (season < (g.vary ?? 2027)) return null;

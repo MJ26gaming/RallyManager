@@ -1,5 +1,15 @@
 # What changed
 
+## v0.50
+
+**Far fewer rallies are called off.** The game was cancelling about one in seven. Real calendars from 2006 to 2013 show none of 113 national rounds called off, and about one in eleven of the smaller ones, often the same few. So nationals now nearly always run, most small rallies are dependable, and a handful of them are not. The ranch series runs every round in most years. This applies to careers already under way.
+
+**Better reasons.** When something does go wrong, the rally is more often shortened than cancelled. Dry forests mean no stages in the hot part of the day. Some Octobers the federal government shuts, and the forest permits with it. A bad thaw can take the roads. Once in a while an ice storm lands on a gravel rally, and you get five days to find winter tires.
+
+**History.** Every rally page has a short history: where it used to be, when it used to run, and how many people used to turn up.
+
+**Sinkhole Rally** now expects about 12 cars, not 34.
+
 ## v0.49
 
 **The Ranch Cup has its own rules.** The four ranch rallysprints now follow the looser rallysprint rulebook. You can drive alone, from memory, which is slower than having somebody good on the notes and cheaper than feeding them. Recce is as many passes as you like, in the rally car. New drivers do not need the restrictor.

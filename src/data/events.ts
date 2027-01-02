@@ -68,6 +68,8 @@ export interface RallyEvent {
   both?: boolean;
   /** Passes over each short course, one course to a loop. */
   courses?: number[];
+  /** A rally with a history of not happening: too few volunteers, too few entries, or both. */
+  shaky?: boolean;
   /** Set on a season's own version of the event. See src/sim/editions.ts. */
   at?: { start: number; end: number };
   notes?: string[];
@@ -215,6 +217,7 @@ export const EVENTS: RallyEvent[] = [
     refundDays: 5,
     refundFee: 100,
     field: 38,
+    shaky: true,
     est: ['fee', 'late', 'miles', 'stages', 'transit', 'services', 'field'],
     blurb: 'Potholed Willapa Hills logging roads in late-winter rain. Short, cheap and muddy.',
   },
@@ -414,6 +417,7 @@ export const EVENTS: RallyEvent[] = [
     refundDays: 9,
     refundFee: 200,
     field: 14,
+    shaky: true,
     est: ['miles', 'transit', 'services'],
     blurb: 'Compact one-day event on tight, sandy, tree-lined Minnesota forest road.',
   },
@@ -471,6 +475,7 @@ export const EVENTS: RallyEvent[] = [
     refundDays: 7,
     refundFee: 100,
     field: 8,
+    shaky: true,
     est: ['date', 'fee', 'late', 'miles', 'stages', 'transit', 'services', 'refund', 'deadlines'],
     blurb: 'Rough, narrow Adirondack forest roads.',
   },
@@ -612,7 +617,8 @@ export const EVENTS: RallyEvent[] = [
     closeDays: 5,
     refundDays: 2,
     refundFee: 100,
-    field: 34,
+    field: 12,
+    shaky: true,
     est: ['late', 'stages', 'services', 'field'],
     blurb: 'Lost Hollows roads for a third of the money, in July heat that finds every weak radiator.',
   },
@@ -985,6 +991,7 @@ export const EVENTS: RallyEvent[] = [
     refundDays: 5,
     refundFee: 100,
     field: 8,
+    shaky: true,
     est: ['date', 'stages', 'services'],
     blurb: 'Short winter sprint on frozen gravel and ice. Bring a battery that works.',
   },
@@ -1014,6 +1021,7 @@ export const EVENTS: RallyEvent[] = [
     refundDays: 7,
     refundFee: 200,
     field: 36,
+    shaky: true,
     est: [],
     blurb: 'One ten-mile forest road, run four times. A rallysprint in name only, and nobody is here for points.',
   },

@@ -3,6 +3,7 @@ import { rentalPlan } from '../data/rentals';
 import { mail } from './core';
 import { fmtDay } from './dates';
 import { legAt } from './night';
+import { frozen } from './editions';
 import { eventOf } from './plan';
 import { chance, hash, pick, rand, type HasRng } from './rng';
 import type { Entry, GameState, Surf } from './types';
@@ -28,8 +29,14 @@ function weekend(h: HasRng, ev: RallyEvent): Surf[] {
   return out;
 }
 const seed = (g: GameState, e: Trip, what: string) => ({ rng: hash(`${g.seed}|${what}|${e.event}|${e.season}`) });
+/** An ice storm on roads that are meant to be gravel. Everybody knows by the Monday before. */
+const STORM = 5;
+const stormy = (g: GameState, e: Trip) => e.season >= (g.vary ?? 2027) && frozen(g, eventOf(g, e), e.season, e.start);
 /** The weather this rally is going to have. */
-export const skies = (g: GameState, e: Trip) => weekend(seed(g, e, 'sky'), eventOf(g, e));
+export function skies(g: GameState, e: Trip): Surf[] {
+  const w = weekend(seed(g, e, 'sky'), eventOf(g, e));
+  return stormy(g, e) ? w.map((k, i) => (k === 'snow' || i % 2 ? 'snow' : 'ice')) : w;
+}
 
 /** Nobody is worth listening to before this. */
 export const AHEAD = 10;
@@ -64,9 +71,10 @@ export function outlook(g: GameState, e: Trip): DaySky[] | null {
   const ev = eventOf(g, e),
     h = seed(g, e, 'forecast'),
     // The same luck all week, so a wrong forecast changes its mind once and then stays right.
-    right = rand(h) < sure(lead),
+    known = lead <= STORM && stormy(g, e),
+    right = rand(h) < sure(lead) || known,
     said = right ? skies(g, e) : weekend(h, ev),
-    c = sure(lead),
+    c = known ? 0.9 : sure(lead),
     t = seed(g, e, 'temp'),
     out: DaySky[] = [];
   for (let d = e.start; d <= e.end; d++) {
@@ -115,6 +123,19 @@ export const needsWinter = (g: GameState, e: Entry) =>
 /** Speaks up once if there is snow coming and nothing to drive on it with. */
 export function skyDay(g: GameState) {
   for (const e of g.entries) {
+    if (e.status === 'entered' && !e.wait && e.start - g.day === STORM && stormy(g, e)) {
+      const n = winterTires(g),
+        ev = eventOf(g, e);
+      e.snowTold = true;
+      mail(
+        g,
+        'Weather service',
+        `Ice storm at ${ev.name}`,
+        `An ice storm is sitting on ${ev.town} and it is not leaving before the weekend. Everybody who packed for gravel is calling everybody who owns winter tires. You have ${n ? `${n} usable winter tire${n === 1 ? '' : 's'}` : 'none'}.`,
+        'bad',
+      );
+      continue;
+    }
     if (e.status !== 'entered' || e.wait || e.snowTold || e.depart < g.day || !needsWinter(g, e)) continue;
     e.snowTold = true;
     const d = outlook(g, e)!.reduce((a, b) => (b.snow > a.snow ? b : a)),

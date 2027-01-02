@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_BY_ID, EVENTS } from '../src/data/events';
+import { EVENT_BY_ID } from '../src/data/events';
 import { CAR_BY_ID } from '../src/data/cars';
 import { RENTALS } from '../src/data/rentals';
 import { car, disposable } from '../src/sim/core';
-import { eventDates, yearOf, ymd } from '../src/sim/dates';
+import { eventDates, ymd } from '../src/sim/dates';
 import { careerStats, forecast } from '../src/sim/forecast';
 import { trials } from '../src/sim/lab';
 import { clearLoan, LOAN_MONTHS, loanBlock, loanPayment, takeLoan } from '../src/sim/loan';
 import { maybeLife } from '../src/sim/life';
 import { DEFAULT_SETUP, newGame, type Setup } from '../src/sim/newgame';
-import { addPlan, changeTrip, checkTrip, entryFee, estimate, register, withdraw } from '../src/sim/plan';
+import { organizers } from '../src/sim/calls';
+import { fire } from '../src/sim/editions';
+import { hash } from '../src/sim/rng';
+import { addPlan, changeTrip, checkTrip, entryFee, estimate, eventOf, register, withdraw } from '../src/sim/plan';
 import * as R from '../src/sim/rally';
 import { bookRental, cancelRental, rentalBlock, rentalDue, rentalOffers } from '../src/sim/rental';
 import { bookTraining, trainingOptions, trainingSlot } from '../src/sim/career';
@@ -234,39 +237,42 @@ describe('getting there', () => {
     expect(() => cancelRental(g, e)).toThrow();
     expect(e.rental?.car.id).toBe(id);
   });
-  it('calls a rally off for fire now and then, and refunds it', () => {
-    const west = EVENTS.filter((e) => ['WA', 'OR', 'CO', 'CA', 'AZ', 'BC', 'AB'].includes(e.state));
-    let off = 0;
-    for (let i = 0; i < 120; i++) {
-      const g = fresh({ seed: `f${i}` }),
-        ev = EVENT_BY_ID.colorado,
-        e = addPlan(g, 'colorado', 2027, 'regional'),
-        { start } = eventDates(ev, 2027);
-      g.day = start - 40;
+  it('runs short days when the forest is dry, and now and then calls it off and refunds it', () => {
+    const { start } = eventDates(EVENT_BY_ID.colorado, 2027),
+      n = { short: 0, off: 0 },
+      first: Record<string, string> = {};
+    for (let i = 0; i < 4000; i++) {
+      const how = fire({ seed: hash(`f${i}`), vary: 2027 }, EVENT_BY_ID.colorado, 2027, start);
+      if (how) {
+        n[how]++;
+        first[how] ??= `f${i}`;
+      }
+    }
+    expect(n.short / 4000).toBeGreaterThan(0.03);
+    expect(n.short / 4000).toBeLessThan(0.08);
+    expect(n.off / 4000).toBeGreaterThan(0.001);
+    expect(n.off / 4000).toBeLessThan(0.01);
+    for (const how of ['short', 'off'] as const) {
+      const g = fresh({ seed: first[how] });
+      expect(fire(g, eventOf(g, { event: 'colorado', season: 2027 }), 2027, start)).toBe(how);
+      const e = addPlan(g, 'colorado', 2027, 'regional'),
+        was = eventOf(g, e).regional.miles;
       e.status = 'entered';
       e.fee = 700;
-      e.paidDay = g.day;
+      e.paidDay = start - 40;
       const cash = g.cash;
-      g.day = start - 7;
-      g.rounds = [];
-      g.lifeDay = 999;
-      tick(g);
-      for (const [x, why] of Object.entries(g.off ?? {}))
-        if (why.includes('fire')) {
-          off++;
-          expect(west.some((w) => x.startsWith(w.id))).toBe(true);
-          expect(ymd(eventDates(EVENT_BY_ID[x.split(':')[0]], 2027).start).m).toBeGreaterThan(4);
-        }
-      if (g.off?.['colorado:2027']) {
+      g.day = start - 6;
+      organizers(g);
+      if (how === 'off') {
+        expect(g.off?.['colorado:2027']).toContain('fire');
         expect(e.status).toBe('cancelled');
-        expect(g.ledger.some((t) => t.cat === 'Refund' && t.amt === 700)).toBe(true);
+        expect(g.cash).toBe(cash + 700);
         expect(() => addPlan(g, 'colorado', 2027, 'regional')).toThrow();
+      } else {
+        expect(e.status).toBe('entered');
+        expect(eventOf(g, e).regional.miles).toBeLessThan(was);
       }
-      expect(yearOf(g.day)).toBe(2027);
-      expect(g.cash).toBeGreaterThanOrEqual(cash - 5000);
     }
-    expect(off).toBeGreaterThan(0);
-    expect(off).toBeLessThan(18);
   });
 });
 

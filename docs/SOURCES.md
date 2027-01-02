@@ -200,3 +200,11 @@ At a national weekend everybody on either entry list is scored together, as in r
 Made up for the game: what the other drivers had done before your career starts, and drivers with no speed factor starting at the back in a random order, where the procedure leaves it to the organizers.
 
 Check, on two test careers of six seasons: the middle official speed factor stayed between 43 and 48 and the top one between 96 and 101. In the published list for January 2027, for drivers who competed in 2026, they were 48 and 107 (the 99th percentile).
+
+## How often rallies change, and how often they do not happen
+
+Counted from the calendars and results at https://rallyracingnews.com/ (read January 2027). The combined North American calendars for 2006 to 2013, for example https://rallyracingnews.com/2009rallyschedule.html, mark every event that was called off: none of 113 national rounds, and 27 of 292 smaller ones. Several of the 27 were the same few rallies, which is why the game has rallies that are dependable and rallies that are not. The 2020 season is left out. `odds()` in `src/sim/editions.ts` holds the numbers.
+
+What gets a rally shortened or called off follows things that happened: a federal shutdown voiding a forest permit (https://rallyracingnews.com/ra/ra-pr-10-12-13.html), fire danger closing the forest for the hot part of the day (https://rallyracingnews.com/ra/ra-pr-9-14-12.html), an ice storm on a gravel rally (https://rallyracingnews.com/ra/ra-pr-2-22-08a.html), and a hard winter wrecking the roads (https://rallyracingnews.com/nasa/arc-pr-6-9-10.html).
+
+The histories in `src/data/past.ts` use the towns, months, starters and winning times on the same site's results pages, including https://rallyracingnews.com/ra/ra-pr-3-19-08.html for the year a rally moved 300 miles. The jokes are ours.

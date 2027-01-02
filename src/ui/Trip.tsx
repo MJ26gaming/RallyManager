@@ -1,5 +1,6 @@
 import { isOpen } from '../sim/unfold';
 import { pack, type MediaKind } from '../data/media';
+import { PAST } from '../data/past';
 import { bookMedia } from '../sim/media';
 import { strictness, strictWord } from '../sim/tech';
 import { lineFor, waitWord } from '../sim/waitlist';
@@ -618,6 +619,12 @@ export function EventFacts({
           {n}
         </p>
       ))}
+      {PAST[ev.id] && (
+        <details>
+          <summary>History</summary>
+          <p>{PAST[ev.id]}</p>
+        </details>
+      )}
       <table>
         <tbody>
           <tr>

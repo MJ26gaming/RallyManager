@@ -1,24 +1,13 @@
 import type { RallyEvent } from '../data/events';
 import { mail, post } from './core';
-import { yearOf, ymd } from './dates';
-import { calledOff, COUNT, datesIn, eventIn, keyOf, LOOK, noSnow, settle, SETTLE, tooFew, washout } from './editions';
+import { yearOf } from './dates';
+import { calledOff, COUNT, datesIn, eventIn, fire, keyOf, LOOK, noSnow, settle, SETTLE, shutdown, thaw, tooFew, washout } from './editions';
 import { cancelRental } from './rental';
-import { hash } from './rng';
+import { hash, pick } from './rng';
 import type { GameState } from './types';
 
-const WEST = ['WA', 'OR', 'CA', 'CO', 'AZ', 'BC', 'AB'];
-/** Days before the start when a county decides about fire. */
+/** Days before the start when a county decides about fire, and a ranger about permits. */
 const FIRE = 6;
-const onFire = (g: GameState, ev: RallyEvent, start: number, key: string) => {
-  const m = ymd(start).m;
-  return (
-    m >= 4 &&
-    m <= 9 &&
-    WEST.includes(ev.state) &&
-    ev.surface.gravel >= 0.5 &&
-    (hash(`${g.seed}|fire|${key}`) >>> 0) % 100 < (m >= 6 && m <= 8 ? 6 : 3)
-  );
-};
 const booked = (g: GameState, ev: RallyEvent, season: number) =>
   g.entries.filter((x) => x.event === ev.id && x.season === season && (x.status === 'planned' || x.status === 'entered'));
 
@@ -66,7 +55,8 @@ export function organizers(g: GameState) {
       if (calledOff(g, ev.id, season) || g.entries.some((e) => e.event === ev.id && e.season === season && e.status === 'active')) continue;
       const key = keyOf(ev.id, season),
         varies = season >= (g.vary ?? 2027);
-      if (left === FIRE && onFire(g, ev, start, key)) {
+      const burn = left === FIRE ? fire(g, ev, season, start) : null;
+      if (burn === 'off') {
         callOff(
           g,
           ev,
@@ -78,7 +68,22 @@ export function organizers(g: GameState) {
         continue;
       }
       if (!varies) continue;
-      if (left === SETTLE && ev.tbc) {
+      const whole = !g.cut?.includes(key);
+      if (burn && whole)
+        shorten(
+          g,
+          ev,
+          season,
+          'The forest is dry enough that nobody is allowed in it during the hottest part of the day. They are running the cool ends and dropping the middle.',
+        );
+      else if (left === FIRE && whole && shutdown(g, ev, season, start))
+        shorten(
+          g,
+          ev,
+          season,
+          'The federal government has shut down, so the permit for the national forest is not valid and there is nobody at the office to tell. They are running the county roads twice.',
+        );
+      else if (left === SETTLE && ev.tbc) {
         const how = settle(g, ev.id, season);
         if (how === 'off')
           callOff(
@@ -99,7 +104,16 @@ export function organizers(g: GameState) {
               `The permits are signed. See you in ${ev.town}.${e.status === 'planned' ? ' You still have to enter.' : ''}`,
               'good',
             );
-      } else if (left === COUNT && tooFew(g, ev, season)) {
+      } else if (left === COUNT && thaw(g, ev, season, start))
+        callOff(
+          g,
+          ev,
+          season,
+          'Called off. The thaw wrecked the roads.',
+          'Called off: no roads',
+          'The snow went all at once and took most of stage three with it. The county has closed the rest until somebody brings gravel.',
+        );
+      else if (left === COUNT && tooFew(g, ev, season)) {
         const need = Math.round(ev.field * 0.55),
           got = Math.max(4, need - 2 - ((hash(key) >>> 0) % 5));
         callOff(
@@ -119,7 +133,16 @@ export function organizers(g: GameState) {
           'Called off: no snow',
           'It has been raining for a week and the winter rally is now a mud rally on studs. Nobody wants that road bill.',
         );
-      else if (left === LOOK && washout(g, ev, season) && !g.cut?.includes(key))
-        shorten(g, ev, season, 'Heavy rain took out a culvert and the road on top of it.');
+      else if (left === LOOK && washout(g, ev, season) && whole)
+        shorten(
+          g,
+          ev,
+          season,
+          pick({ rng: hash(`${g.seed}|road|${key}`) }, [
+            'Heavy rain took out a culvert and the road on top of it.',
+            'A logging company has started work early and is not moving the trucks.',
+            'The grader went through on Tuesday and left one road worse than it found it.',
+          ]),
+        );
     }
 }
