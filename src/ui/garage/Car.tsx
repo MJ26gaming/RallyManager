@@ -35,7 +35,8 @@ import {
 } from '../../sim/vehicles';
 import type { Car } from '../../sim/types';
 import { act, toast, useGame } from '../store';
-import { Bar, condWord, days, Empty, money, num, jump, Panel, Seg, Stat } from '../bits';
+import { Pane, usePane } from '../Pane';
+import { Bar, condWord, days, Empty, money, num, Panel, Seg, Stat } from '../bits';
 import { buyLights, LIGHTS } from '../../sim/rally';
 import { PaintPanel, ProjectPanel, UpgradePanel } from '../BuildPanels';
 import { CarDiagram } from '../CarDiagram';
@@ -66,7 +67,6 @@ function Triage({ c, onPick }: { c: Car; onPick: (k: CompKey) => void }) {
             className="link"
             onClick={() => {
               onPick(k);
-              jump('system');
             }}
           >
             {COMP[k].name.toLowerCase()}
@@ -101,7 +101,12 @@ export function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own
     [view, setView] = useState<'cond' | 'own' | 'story'>(start === 'own' ? 'own' : 'cond'),
     own = view === 'own',
     cond = view === 'cond',
-    story = view === 'story';
+    story = view === 'story',
+    pane = usePane('system'),
+    look = (y: CompKey) => {
+      setK(y);
+      pane.show();
+    };
   if (!c)
     return (
       <Panel title="The garage is empty">
@@ -178,7 +183,7 @@ export function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own
               <CarDiagram
                 car={c}
                 sel={k}
-                onPick={setK}
+                onPick={look}
                 crown={crowned(g)}
                 decals={Object.fromEntries(Object.entries(placed(g)).map(([k, s]) => [k, s.name]))}
               />
@@ -285,7 +290,7 @@ export function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own
                 </div>
               }
             >
-              {!c.totalled && !c.project?.length && <Triage c={c} onPick={setK} />}
+              {!c.totalled && !c.project?.length && <Triage c={c} onPick={look} />}
               <div>
                 {COMPS.map((y) => {
                   const z = c.comps[y],
@@ -297,8 +302,7 @@ export function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own
                       className="comp"
                       aria-pressed={y === k}
                       onClick={() => {
-                        setK(y);
-                        jump('system');
+                        look(y);
                       }}
                     >
                       <span>{COMP[y].name}</span>
@@ -316,10 +320,11 @@ export function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own
           )}
           {own && !c.project?.length && !c.totalled && isOpen(g, 'upgrades') && <UpgradePanel c={c} />}
         </div>
-        <div className="stack" id="system">
+        <div className={`stack ${cond ? 'beside' : ''}`}>
           {cond && (
             <>
-              <Panel
+              <Pane
+                pane={pane}
                 title={COMP[k].name}
                 side={
                   <span className="soft">
@@ -365,7 +370,7 @@ export function CarTab({ toMarket, start }: { toMarket: () => void; start?: 'own
                     ))}
                   </ul>
                 )}
-              </Panel>
+              </Pane>
               {!c.project?.length && <Logbook c={c} />}
               <WorkList fold />
             </>

@@ -1,6 +1,6 @@
 import { setTheme, useTheme } from './theme';
 import { StuckButton, useSpot } from './Playtest';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 export const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 export const signed = (n: number) => (n > 0 ? '+' : '') + money(n);
@@ -124,23 +124,16 @@ export function CardTable({ children }: { children: ReactNode }) {
     </div>
   );
 }
-/** On narrow screens details sit below the list, so bring them into view after a pick. */
-/**
- * Move on to what was just opened. The keyboard goes with it, so the next Tab lands inside instead of on the next row of the list.
- * `stay` leaves the page where it is, unless somebody using the keyboard would lose sight of where they are.
- */
-export const jump = (id: string, stay = false) => {
-  const keys = !!document.activeElement?.matches(':focus-visible');
+/** Take the keyboard to what was just opened beside a list, so the next Tab lands inside it and not on the next row. */
+export const jump = (id: string) =>
   requestAnimationFrame(() => {
     const box = document.getElementById(id),
-      head = box?.querySelector<HTMLElement>('h2') ?? box;
+      head = box?.querySelector<HTMLElement>('h2');
     if (!box || !head) return;
+    box.closest('.beside')?.scrollTo(0, 0);
     head.tabIndex = -1;
     head.focus({ preventScroll: true });
-    const { top, bottom } = head.getBoundingClientRect();
-    if ((innerWidth <= 1180 && !stay) || (keys && (top < 90 || bottom > innerHeight - 90))) box.scrollIntoView({ block: 'start' });
   });
-};
 /** Back to where it was opened from. */
 export const back = (...where: string[]) => {
   for (const w of where) {
@@ -187,34 +180,57 @@ export function Look() {
     />
   );
 }
+/* Windows that are open, newest last. Anything drawn outside the top one is behind it. */
+let layers: HTMLElement[] = [];
+const watching = new Set<() => void>(),
+  told = () => watching.forEach((f) => f());
+export const useTopLayer = () =>
+  useSyncExternalStore(
+    (f) => {
+      watching.add(f);
+      return () => {
+        watching.delete(f);
+      };
+    },
+    () => layers[layers.length - 1],
+  );
 /** `spot` is what a playtest calls this window. Null leaves it out. */
 export function Modal({
   title,
   onClose,
   children,
   wide,
+  className = '',
   spot = title,
 }: {
   title: string;
   onClose?: () => void;
   children: ReactNode;
   wide?: boolean;
+  className?: string;
   spot?: string | null;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useSpot(spot);
-  useEffect(() => {
+  // Before the page is drawn, and closed before it is taken away, so the keyboard goes back to what opened it.
+  useLayoutEffect(() => {
     const d = ref.current!;
     if (!d.open) d.showModal();
+    layers = [...layers, d];
+    told();
     // The playtest button is never the thing to press first.
     if (document.activeElement?.hasAttribute('data-stuck'))
       d.querySelector<HTMLElement>('button:not([data-stuck]), input, textarea, select')?.focus();
-    return () => d.close();
+    return () => {
+      d.close();
+      layers = layers.filter((x) => x !== d);
+      told();
+    };
   }, []);
   return (
     <dialog
       ref={ref}
-      className={wide ? 'wide' : ''}
+      className={`${wide ? 'wide' : ''} ${className}`}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();

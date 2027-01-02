@@ -62,9 +62,38 @@
 .row.sb > button {
   flex: none;
 }
-[id='event'],
-[id='listing'],
-[id='system'],
-[id='trip'] {
-  scroll-margin-top: 76px;
+/* What was picked stays in view next to a long list, however far down the list goes. */
+@media (min-width: 1181px) {
+  .beside {
+    position: sticky;
+    top: calc(var(--strip, 0px) + 76px);
+    align-self: start;
+    max-height: calc(100vh - var(--strip, 0px) - 92px);
+    overflow-y: auto;
+    /* Room for the outline round whatever the keyboard is on. */
+    padding: 4px;
+    margin: -4px;
+  }
+}
+/* The same thing in a window of its own. */
+@media (min-width: 621px) {
+  dialog.pane {
+    width: min(760px, calc(100vw - 24px));
+  }
+  /* Close stays in reach however long the window is. */
+  dialog.pane .dialog-in > header {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin: -18px -20px 0;
+    padding: 12px 20px;
+    background: var(--sheet);
+    border-bottom: 1px solid var(--line);
+  }
+  dialog.pane .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+dialog.pane .tripsum {
+  bottom: 0;
 }

@@ -6,7 +6,8 @@ import { dayFrom, fmtDay, fmtShort, fmtSpan, holidayOn, isWeekend, isWorkday, MO
 import { deadlines, estimate, eventOf, live } from '../../sim/plan';
 import { go, set, useGame, useUi } from '../store';
 import type { GameState, Training } from '../../sim/types';
-import { days, jump, Empty, money, num, Panel, Seg, usePhone } from '../bits';
+import { Pane, usePane } from '../Pane';
+import { days, Empty, money, num, Panel, Seg, usePhone } from '../bits';
 import { CostTable, TripEditor } from '../Trip';
 import { WorkList } from '../WorkList';
 
@@ -21,6 +22,11 @@ export function CalendarScreen() {
   });
   const [show, setShow] = useState<'all' | 'mine'>('mine'),
     small = usePhone(),
+    pane = usePane('trip', { always: true, start: ui.arrive }),
+    press = (x: Item) => {
+      x.go!();
+      if (x.opens) pane.show();
+    },
     [pick, setPick] = useState<number | null>(null),
     move = (n: number) => {
       setM(n);
@@ -109,7 +115,7 @@ export function CalendarScreen() {
                 {hol && <span className="soft">{hol}</span>}
                 {items.map((x) =>
                   x.go ? (
-                    <button key={x.key} type="button" className={`tag ${x.cls}`} title={x.title} onClick={x.go}>
+                    <button key={x.key} type="button" className={`tag ${x.cls}`} title={x.title} onClick={() => press(x)}>
                       {x.short}
                     </button>
                   ) : (
@@ -122,7 +128,16 @@ export function CalendarScreen() {
             );
           })}
         </div>
-        {small && <Agenda a={pick ?? first} b={pick ?? first + count - 1} all={show === 'all'} day={pick} onAll={() => setPick(null)} />}
+        {small && (
+          <Agenda
+            a={pick ?? first}
+            b={pick ?? first + count - 1}
+            all={show === 'all'}
+            day={pick}
+            onAll={() => setPick(null)}
+            onPress={press}
+          />
+        )}
         <div className="row">
           <span className="tag race" style={{ width: 'auto' }}>
             Competition
@@ -140,16 +155,8 @@ export function CalendarScreen() {
         </div>
       </Panel>
       <div className="cols c32">
-        <div className="stack" id="trip">
-          {sel ? (
-            <Panel
-              key={sel.id}
-              title={`${eventOf(g, sel).name}, ${fmtSpan(sel.start, sel.end)}`}
-              side={<small>Starts in {days(sel.start - g.day)}</small>}
-            >
-              <TripEditor g={g} e={sel} />
-            </Panel>
-          ) : (
+        <div className="stack">
+          {!sel && (
             <Panel title="No trips planned">
               <Empty>Pick a rally on the event map and add it to your plan.</Empty>
               <div>
@@ -159,63 +166,73 @@ export function CalendarScreen() {
               </div>
             </Panel>
           )}
-          <Panel title="Planned trips" fold="c-trips" hint={plans.length}>
-            {plans.length ? (
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Event</th>
-                      <th className="hm">Status</th>
-                      <th>Leave</th>
-                      <th className="hm">Home</th>
-                      <th className="r hm">PTO</th>
-                      <th className="r">Still to spend</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {plans.map((e) => {
-                      const x = estimate(g, e);
-                      return (
-                        <tr key={e.id} className={e === sel ? 'you' : ''}>
-                          <td>
-                            <button
-                              type="button"
-                              className="quiet"
-                              style={{ textAlign: 'left' }}
-                              onClick={() => {
-                                set({ plan: e.id });
-                                jump('trip');
-                              }}
-                            >
-                              {eventOf(g, e).name}
-                            </button>
-                          </td>
-                          <td className="hm">{e.status === 'entered' ? 'Entered' : e.status === 'active' ? 'Under way' : 'Planned'}</td>
-                          <td className="nowrap">{fmtDay(e.depart)}</td>
-                          <td className="nowrap hm">{fmtDay(e.back)}</td>
-                          <td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td>
-                          <td className="r">{money(x.cash)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <Empty>Nothing planned.</Empty>
-            )}
-          </Panel>
-        </div>
-        <div className="stack">
           {sel && (
-            <Panel title="Expected cost" fold="c-cost" hint={money(estimate(g, sel).total)}>
-              <CostTable g={g} e={sel} />
+            <Panel title="Planned trips">
+              {
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Event</th>
+                        <th className="hm">Status</th>
+                        <th>Leave</th>
+                        <th className="hm">Home</th>
+                        <th className="r hm">PTO</th>
+                        <th className="r">Still to spend</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {plans.map((e) => {
+                        const x = estimate(g, e);
+                        return (
+                          <tr key={e.id} className={e === sel ? 'you' : ''}>
+                            <td>
+                              <button
+                                type="button"
+                                className="quiet"
+                                style={{ textAlign: 'left' }}
+                                onClick={() => {
+                                  set({ plan: e.id });
+                                  pane.show();
+                                }}
+                              >
+                                {eventOf(g, e).name}
+                              </button>
+                            </td>
+                            <td className="hm">{e.status === 'entered' ? 'Entered' : e.status === 'active' ? 'Under way' : 'Planned'}</td>
+                            <td className="nowrap">{fmtDay(e.depart)}</td>
+                            <td className="nowrap hm">{fmtDay(e.back)}</td>
+                            <td className="r hm">{num(x.ptoDays, x.ptoDays % 1 ? 1 : 0)}</td>
+                            <td className="r">{money(x.cash)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              }
             </Panel>
           )}
+        </div>
+        <div className="stack">
           <WorkList fold />
         </div>
       </div>
+      {sel && (
+        <Pane
+          key={sel.id}
+          pane={pane}
+          title={`${eventOf(g, sel).name}, ${fmtSpan(sel.start, sel.end)}`}
+          side={<small>{sel.start > g.day ? `Starts in ${days(sel.start - g.day)}` : 'Under way'}</small>}
+          more={
+            <Panel title="Expected cost" fold="c-cost" hint={money(estimate(g, sel).total)}>
+              <CostTable g={g} e={sel} />
+            </Panel>
+          }
+        >
+          <TripEditor g={g} e={sel} />
+        </Pane>
+      )}
     </>
   );
 }
@@ -237,6 +254,8 @@ interface Item {
   text: string;
   title?: string;
   go?: () => void;
+  /** Pressing it opens the trip. */
+  opens?: boolean;
   trip?: string;
 }
 /** Everything on one day. The squares and the list under them both read this, so neither can leave something out. */
@@ -268,6 +287,7 @@ function itemsOn(g: GameState, d: number, all: boolean): Item[] {
       short: what,
       text: comp ? name : `${name}: ${what.toLowerCase()}${work ? ', needs time off' : ''}`,
       title: `${name}${work ? ', needs time off' : ''}`,
+      opens: !rep,
       go: () => (rep ? set({ report: rep.id }) : set({ plan: e.id })),
     });
   }
@@ -281,7 +301,14 @@ function itemsOn(g: GameState, d: number, all: boolean): Item[] {
         [dl.close, 'entries close'],
       ] as const)
         if (on === d)
-          out.push({ key: `${e.id}${t}`, cls: 'due', short: `${name}: ${t}`, text: `${name}: ${t}`, go: () => set({ plan: e.id }) });
+          out.push({
+            key: `${e.id}${t}`,
+            cls: 'due',
+            short: `${name}: ${t}`,
+            text: `${name}: ${t}`,
+            opens: true,
+            go: () => set({ plan: e.id }),
+          });
     }
   for (const t of g.training)
     if (d >= t.start - t.lead && d <= t.end)
@@ -311,7 +338,21 @@ function itemsOn(g: GameState, d: number, all: boolean): Item[] {
   return out;
 }
 /** On a phone, what the coloured marks are: one day when one is picked, otherwise the month. */
-function Agenda({ a, b, all, day, onAll }: { a: number; b: number; all: boolean; day: number | null; onAll: () => void }) {
+function Agenda({
+  a,
+  b,
+  all,
+  day,
+  onAll,
+  onPress,
+}: {
+  a: number;
+  b: number;
+  all: boolean;
+  day: number | null;
+  onAll: () => void;
+  onPress: (x: Item) => void;
+}) {
   const g = useGame(),
     c = country(g),
     rows: { d: number; x: Item }[] = [],
@@ -352,14 +393,7 @@ function Agenda({ a, b, all, day, onAll }: { a: number; b: number; all: boolean;
               <i className={x.cls} aria-hidden="true" />
               {day === null && <small>{fmtShort(d)}</small>}
               {x.go ? (
-                <button
-                  type="button"
-                  className="quiet"
-                  onClick={() => {
-                    x.go!();
-                    if (x.trip || x.cls === 'due') jump('trip');
-                  }}
-                >
+                <button type="button" className="quiet" onClick={() => onPress(x)}>
                   {x.text}
                 </button>
               ) : (

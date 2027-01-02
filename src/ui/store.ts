@@ -18,6 +18,8 @@ interface Ui {
   plan: string | null;
   tab: string | null;
   season: number | null;
+  /** Somebody came to this screen to see one rally or trip, so open it. */
+  arrive: boolean;
   report: string | null;
   rival: string | null;
   toast: { text: string; bad: boolean; n: number } | null;
@@ -34,6 +36,7 @@ let ui: Ui = {
   plan: null,
   tab: null,
   season: null,
+  arrive: false,
   report: null,
   rival: null,
   toast: null,
@@ -58,7 +61,7 @@ export const set = (p: Partial<Ui>) => {
   emit();
 };
 export const go = (screen: Screen, p: Partial<Ui> = {}) => {
-  set({ screen, tab: null, season: null, toast: ui.toast?.bad ? ui.toast : null, ...p });
+  set({ screen, tab: null, season: null, arrive: !!(p.event || p.plan), toast: ui.toast?.bad ? ui.toast : null, ...p });
   window.scrollTo(0, 0);
 };
 

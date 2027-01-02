@@ -8,22 +8,6 @@
   .c32 {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* The chosen event comes before the long comparison list. */
-  .mapcols .first {
-    display: contents;
-  }
-  .mapcols .first > :first-child {
-    order: 1;
-  }
-  .mapcols > .stack:last-child {
-    order: 2;
-  }
-  .mapcols .first > .panel {
-    order: 3;
-  }
-  .mapcols.aslist .first > .panel {
-    order: 1;
-  }
 }
 /* One row, whatever the numbers say. The name of the next event gives way first. */
 @media (min-width: 861px) {

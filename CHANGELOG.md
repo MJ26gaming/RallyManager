@@ -1,5 +1,13 @@
 # What changed
 
+## v0.48
+
+**What you pick opens in front of you.** On phones and narrow windows, pressing a rally, a part of the car, a car for sale or a trip opens it in a window. It used to change a panel further down and send you there. Close it and you are back where you were in the list. On a wide screen it still opens next to the list, and now stays in view however far down you are.
+
+**Calendar.** A trip opens in its own window on every screen, with what it is expected to cost. The planned trips are listed under the month.
+
+**Messages.** A note such as "Entry sent" shows on top of an open window, not behind it.
+
 ## v0.47.2
 
 **Map.** On a phone, a thumb on the whole map scrolls the page again. Pinch to zoom, then drag. On a computer, pinch the trackpad or hold Ctrl and scroll. A drag that leaves the map no longer gets stuck.

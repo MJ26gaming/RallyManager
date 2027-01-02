@@ -27,7 +27,8 @@ import {
 import { besides, openers } from '../../sim/opener';
 import { learned, teaching } from '../../sim/intro';
 import { act, go, set, toast, useGame, useUi } from '../store';
-import { back, jump, days, Modal, money, num, Panel, Seg, Stat, toggle, usePhone } from '../bits';
+import { Pane, usePane } from '../Pane';
+import { back, days, Modal, money, num, Panel, Seg, Stat, toggle, usePhone } from '../bits';
 import { CostTable, EventFacts, entryOf, surfaceText, TripEditor } from '../Trip';
 
 type Sort = 'date' | 'miles' | 'total' | 'pto' | 'permile';
@@ -48,11 +49,12 @@ export function MapScreen() {
     [comparing, setComparing] = useState(false);
   const phone = usePhone(),
     list = phone && ui.list,
+    pane = usePane('event', { start: ui.arrive }),
     [via, setVia] = useState<'row' | 'pin'>('pin'),
     open1 = (id: string, from: 'row' | 'pin') => {
       set({ event: id });
       setVia(from);
-      jump('event', from === 'pin');
+      pane.show();
     };
   const all = useMemo(
       () =>
@@ -188,8 +190,9 @@ export function MapScreen() {
           />
         </div>
       )}
-      <div className={`cols c32 mapcols ${list ? 'aslist' : ''}`}>
-        <div className="stack first">
+      {!pane.beside && rows.length > 0 && <small className="soft">Press a rally to see its dates, cost and entry.</small>}
+      <div className="cols c32">
+        <div className="stack">
           {!list && <MapView key={`${group}${season}`} rows={rows} sel={selId} onPick={(id) => open1(id, 'pin')} />}
           <Panel
             title={list ? 'Rallies' : 'Compare events'}
@@ -319,12 +322,24 @@ export function MapScreen() {
           </Panel>
         </div>
         {pick && (
-          <div className="stack" id="event">
-            <Panel
-              title={ev.name}
-              side={
-                <span className="row">
-                  <small>{ev.region}</small>
+          <Pane
+            pane={pane}
+            column
+            title={ev.name}
+            more={
+              <>
+                <Panel title="Cost from your door" fold="m-cost" hint={money(estimate(g, e).total)}>
+                  <CostTable g={g} e={e} />
+                </Panel>
+                <Panel title="The event" fold="m-event" hint={surfaceText(ev)}>
+                  <EventFacts g={g} ev={ev} level={e.level} start={e.start} end={e.end} />
+                </Panel>
+              </>
+            }
+            side={
+              <span className="row">
+                <small>{ev.region}</small>
+                {pane.beside && (
                   <button
                     type="button"
                     className="small quiet backto"
@@ -334,116 +349,110 @@ export function MapScreen() {
                       back(...(via === 'pin' ? [pin, row] : [row, pin]));
                     }}
                   >
-                    {via === 'pin' && !list ? 'Back to map' : 'Back to list'}
+                    {via === 'pin' ? 'Back to map' : 'Back to list'}
                   </button>
-                </span>
-              }
-            >
-              <p className="soft">
-                {ev.town}, {ev.state}. {SERIES_NAME[ev.series]}.
-              </p>
-              {!mine && ev.national && (
-                <Seg
-                  label="Entry level"
-                  value={lv}
-                  options={[
-                    { id: 'regional', label: 'Regional' },
-                    { id: 'national', label: 'National' },
-                  ]}
-                  onChange={setLevel}
+                )}
+              </span>
+            }
+          >
+            <p className="soft">
+              {ev.town}, {ev.state}. {SERIES_NAME[ev.series]}.
+            </p>
+            {!mine && ev.national && (
+              <Seg
+                label="Entry level"
+                value={lv}
+                options={[
+                  { id: 'regional', label: 'Regional' },
+                  { id: 'national', label: 'National' },
+                ]}
+                onChange={setLevel}
+              />
+            )}
+            <div className="stats">
+              <Stat label="Dates" value={fmtSpan(e.start, e.end)} note={yearOf(e.start) === yr ? undefined : yearOf(e.start)} />
+              <Stat label="Surface" value={mainSurface(ev)} note={surfaceText(ev).includes(',') ? surfaceText(ev) : undefined} />
+              {g.day < dl.open ? (
+                <Stat label="Entries open" value={fmtShort(dl.open)} note={`Close ${fmtShort(dl.close)}`} />
+              ) : (
+                <Stat
+                  label={g.day > dl.close ? 'Entries closed' : 'Enter by'}
+                  value={fmtShort(dl.close)}
+                  bad={!mine && g.day <= dl.close && dl.close - g.day < 14}
+                  note={g.day < dl.late ? `Price goes up ${fmtShort(dl.late)}` : undefined}
                 />
               )}
-              <div className="stats">
-                <Stat label="Dates" value={fmtSpan(e.start, e.end)} note={yearOf(e.start) === yr ? undefined : yearOf(e.start)} />
-                <Stat label="Surface" value={mainSurface(ev)} note={surfaceText(ev).includes(',') ? surfaceText(ev) : undefined} />
-                {g.day < dl.open ? (
-                  <Stat label="Entries open" value={fmtShort(dl.open)} note={`Close ${fmtShort(dl.close)}`} />
-                ) : (
-                  <Stat
-                    label={g.day > dl.close ? 'Entries closed' : 'Enter by'}
-                    value={fmtShort(dl.close)}
-                    bad={!mine && g.day <= dl.close && dl.close - g.day < 14}
-                    note={g.day < dl.late ? `Price goes up ${fmtShort(dl.late)}` : undefined}
-                  />
-                )}
-                <div className="stat">
-                  <span>Expected total</span>
-                  <strong>{money(estimate(g, e).total)}</strong>
-                </div>
-                <div className="stat">
-                  <span>PTO</span>
-                  <strong>{days(estimate(g, e).ptoDays)}</strong>
-                </div>
-                <div className="stat">
-                  <span>Towing</span>
-                  <strong>{num(estimate(g, e).check.hours)} h each way</strong>
-                </div>
+              <div className="stat">
+                <span>Expected total</span>
+                <strong>{money(estimate(g, e).total)}</strong>
               </div>
-              {!mine && good(selId) >= 0 && (
-                <p className="note">
-                  <b>{good(selId) === 0 ? 'A good first rally.' : 'This would do as a first rally.'}</b> Close enough, on gravel, and you
-                  can pay for it without borrowing.{' '}
-                  {good(selId) === 0
-                    ? starters[1] && besides(starters[0], starters[1])
-                    : `${starters[0].name} on ${fmtShort(starters[0].start)} suits you a little better.`}
-                </p>
-              )}
-              {once > 0 && !rep && (
-                <p className="soft">
-                  The total includes {money(once)} you {e.paidDay >= 0 ? 'paid' : 'pay'}{' '}
-                  {firsts.length === 1
-                    ? geared
-                      ? 'once, for safety gear'
-                      : 'once a year for the license'
-                    : 'once, for a license and safety gear'}
-                  .
-                </p>
-              )}
-              {means.get(selId) && means.get(selId)!.reach !== 'ok' && (
-                <p className={`note ${means.get(selId)!.reach === 'no' ? 'bad' : 'board'}`}>
-                  <b>{means.get(selId)!.reach === 'no' ? 'Out of reach.' : 'Needs credit.'}</b> {means.get(selId)!.why}, with everything you
-                  have planned.
-                </p>
-              )}
-              {rep && !mine ? (
-                <div className="row">
-                  <button type="button" onClick={() => set({ report: rep.id })}>
-                    See your result
-                  </button>
-                </div>
-              ) : mine ? (
-                <TripEditor g={g} e={mine} />
-              ) : closed || calledOff(g, selId, season) ? (
-                <p className="note">
-                  {calledOff(g, selId, season)
-                    ? offWhy(g, selId, season)
-                    : e.start < g.day
-                      ? `The ${season} event has been run.`
-                      : `Entries for ${season} have closed.`}
-                </p>
-              ) : (
-                <div className="row">
-                  <button
-                    type="button"
-                    className="go"
-                    onClick={() => {
-                      const n = act((s) => addPlan(s, selId, season, lv).id);
-                      if (n) set({ plan: n });
-                    }}
-                  >
-                    Add to plan
-                  </button>
-                  <small>Free until you enter. You can change dates, lodging and transport next.</small>
-                </div>
-              )}
-            </Panel>
-            <Panel title="Cost from your door" fold="m-cost" hint={money(estimate(g, e).total)}>
-              <CostTable g={g} e={e} />
-            </Panel>
-            <Panel title="The event" fold="m-event" hint={surfaceText(ev)}>
-              <EventFacts g={g} ev={ev} level={e.level} start={e.start} end={e.end} />
-            </Panel>
-          </div>
+              <div className="stat">
+                <span>PTO</span>
+                <strong>{days(estimate(g, e).ptoDays)}</strong>
+              </div>
+              <div className="stat">
+                <span>Towing</span>
+                <strong>{num(estimate(g, e).check.hours)} h each way</strong>
+              </div>
+            </div>
+            {!mine && good(selId) >= 0 && (
+              <p className="note">
+                <b>{good(selId) === 0 ? 'A good first rally.' : 'This would do as a first rally.'}</b> Close enough, on gravel, and you can
+                pay for it without borrowing.{' '}
+                {good(selId) === 0
+                  ? starters[1] && besides(starters[0], starters[1])
+                  : `${starters[0].name} on ${fmtShort(starters[0].start)} suits you a little better.`}
+              </p>
+            )}
+            {once > 0 && !rep && (
+              <p className="soft">
+                The total includes {money(once)} you {e.paidDay >= 0 ? 'paid' : 'pay'}{' '}
+                {firsts.length === 1
+                  ? geared
+                    ? 'once, for safety gear'
+                    : 'once a year for the license'
+                  : 'once, for a license and safety gear'}
+                .
+              </p>
+            )}
+            {means.get(selId) && means.get(selId)!.reach !== 'ok' && (
+              <p className={`note ${means.get(selId)!.reach === 'no' ? 'bad' : 'board'}`}>
+                <b>{means.get(selId)!.reach === 'no' ? 'Out of reach.' : 'Needs credit.'}</b> {means.get(selId)!.why}, with everything you
+                have planned.
+              </p>
+            )}
+            {rep && !mine ? (
+              <div className="row">
+                <button type="button" onClick={() => set({ report: rep.id })}>
+                  See your result
+                </button>
+              </div>
+            ) : mine ? (
+              <TripEditor g={g} e={mine} />
+            ) : closed || calledOff(g, selId, season) ? (
+              <p className="note">
+                {calledOff(g, selId, season)
+                  ? offWhy(g, selId, season)
+                  : e.start < g.day
+                    ? `The ${season} event has been run.`
+                    : `Entries for ${season} have closed.`}
+              </p>
+            ) : (
+              <div className="row">
+                <button
+                  type="button"
+                  className="go"
+                  onClick={() => {
+                    const n = act((s) => addPlan(s, selId, season, lv).id);
+                    if (n) set({ plan: n });
+                  }}
+                >
+                  Add to plan
+                </button>
+                <small>Free until you enter. You can change dates, lodging and transport next.</small>
+              </div>
+            )}
+          </Pane>
         )}
       </div>
       {many && <PlanMany group={group} season={season} onClose={() => setMany(false)} />}

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Lab } from './Lab';
 import { scrub } from './playlog';
 import { noteWords, PlaytestStrip, startLog } from './Playtest';
@@ -21,7 +22,7 @@ import { setTips, teaching } from '../sim/intro';
 import { difficultyOf } from '../sim/newgame';
 import { RivalView } from './RivalCard';
 import { Word } from './Word';
-import { Look, Modal, money, num, tone, days } from './bits';
+import { useTopLayer, Look, Modal, money, num, tone, days } from './bits';
 import { Title } from './screens/Title';
 import { outstanding } from '../sim/todo';
 import { Dashboard } from './screens/Dashboard';
@@ -74,16 +75,19 @@ const shown = (g: GameState, id: Screen) => id !== 'standings' || isOpen(g, 'sta
 const MAIN: Screen[] = ['dashboard', 'calendar', 'map', 'garage'];
 
 export function App() {
-  const ui = useUi();
+  const ui = useUi(),
+    top = useTopLayer(),
+    said = ui.toast && (
+      <div key={ui.toast.n} className={`toast ${ui.toast.bad ? 'bad' : ''}`} role="status">
+        {ui.toast.text}
+      </div>
+    );
   return (
     <>
       <PlaytestStrip />
       <Catch>{ui.game ? <Play /> : <Title />}</Catch>
-      {ui.toast && (
-        <div key={ui.toast.n} className={`toast ${ui.toast.bad ? 'bad' : ''}`} role="status">
-          {ui.toast.text}
-        </div>
-      )}
+      {/* Over an open window, not behind it. */}
+      {said && top ? createPortal(said, top) : said}
     </>
   );
 }
