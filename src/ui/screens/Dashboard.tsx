@@ -2,7 +2,8 @@ import { green, isOpen } from '../../sim/unfold';
 import { learned, teaching } from '../../sim/intro';
 import { checklist, outstanding } from '../../sim/todo';
 import { freeHours } from '../../sim/tick';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { spread } from '../../sim/slate';
 import { CAT_NAME, CHAMP_BY_ID } from '../../data/championships';
 import { myTables } from '../../sim/champ';
 import { boss, car, dayRate, laid } from '../../sim/core';
@@ -47,23 +48,36 @@ export function SeasonStrip({ g, year }: { g: GameState; year: number }) {
   const a = dayFrom(year, 0, 1),
     len = dayFrom(year + 1, 0, 1) - a,
     x = (d: number) => `${((d - a) / len) * 100}%`;
-  const es = g.entries.filter((e) => e.season === year && e.status !== 'withdrawn' && e.status !== 'missed');
+  const box = useRef<HTMLDivElement>(null),
+    [px, setPx] = useState(600);
+  useEffect(() => {
+    const o = new ResizeObserver(([y]) => y.contentRect.width && setPx(y.contentRect.width));
+    o.observe(box.current!);
+    return () => o.disconnect();
+  }, []);
+  const es = g.entries
+      .filter((e) => e.season === year && e.status !== 'withdrawn' && e.status !== 'missed')
+      .sort((p, q) => p.start - q.start),
+    size = px < 500 ? 28 : 34,
+    real = es.map((e) => ((e.start - a) / len) * px),
+    at = spread(real, size + 2, size / 2, px - size / 2);
   return (
-    <div className="strip">
+    <div className="strip" ref={box}>
       {MONTHS.map((m) => (
         <span key={m}>{m.slice(0, 3)}</span>
       ))}
       {yearOf(g.day) === year && <div className="now" style={{ left: x(g.day) }} />}
-      {es.map((e) => {
+      {es.map((e, i) => Math.abs(at[i] - real[i]) > 3 && <i key={`at${e.id}`} className="at" style={{ left: real[i] }} />)}
+      {es.map((e, i) => {
         const r = g.reports.find((y) => y.entry === e.id);
         return (
           <button
             key={e.id}
             type="button"
             className={r ? (r.result === 'finished' ? 'done' : 'out') : e.status === 'entered' ? 'in' : ''}
-            style={{ left: x(e.start) }}
+            style={{ left: at[i], width: size, height: size, marginLeft: -size / 2 }}
             title={`${eventOf(g, e).name}, ${fmtDay(e.start)}`}
-            aria-label={`${eventOf(g, e).name}, ${r ? r.result : e.status}`}
+            aria-label={`${eventOf(g, e).name}, ${fmtDay(e.start)}, ${r ? r.result : e.status}`}
             onClick={() => (r ? set({ report: r.id }) : go('calendar', { plan: e.id }))}
           >
             {r ? (r.result === 'finished' ? `P${r.pos}` : 'DNF') : ymd(e.start).d}

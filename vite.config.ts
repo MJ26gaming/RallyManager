@@ -30,4 +30,4 @@ const offline = (): Plugin => ({
   },
 });
 
-export default defineConfig({ base: './', plugins: [react(), offline()], test: { testTimeout: 30_000 } });
+export default defineConfig({ base: './', plugins: [react(), offline()], test: { testTimeout: 30_000, css: true } });

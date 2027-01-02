@@ -14,6 +14,7 @@ import { isOpen } from '../../sim/unfold';
 import { WhaleTables } from '../Whale';
 import { Empty, Panel, Seg } from '../bits';
 import { Who } from '../RivalCard';
+import { Word } from '../Word';
 
 const SHORT: Record<Cat, string> = {
   overall: 'Overall',
@@ -25,6 +26,15 @@ const SHORT: Record<Cat, string> = {
   O4WD: 'Open 4WD',
   RC2: 'RC2',
 };
+type Row = ReturnType<typeof table>[number];
+/** Where somebody's points came from, and which rounds were dropped. */
+function roundsOf(r: Row): string | undefined {
+  const say = (xs: Row['scores']) => xs.map((s) => `${EVENTS.find((e) => e.id === s.event)!.name} ${s.pts}`).join(', '),
+    got = r.scores.filter((s) => s.pts > 0 && s.counts),
+    lost = r.scores.filter((s) => s.pts > 0 && !s.counts && !s.away);
+  if (!got.length) return;
+  return `${r.name}: ${say(got)}${lost.length ? `. Dropped: ${say(lost)}` : ''}`;
+}
 export function Standings() {
   const g = useGame(),
     y = yearOf(g.day),
@@ -137,7 +147,9 @@ export function Standings() {
                             </small>
                           </td>
                           <td className="r">
-                            <b>{r.pts}</b>
+                            <b>
+                              <Word text={roundsOf(r)}>{r.pts}</Word>
+                            </b>
                           </td>
                         </tr>
                       ))}

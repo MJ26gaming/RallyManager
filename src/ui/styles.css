@@ -22,7 +22,7 @@
   --bad: #f8e8e4;
   --track: #d5dcd5;
   --weekend: #f3f5f1;
-  --dim: #7d877f;
+  --dim: #5f6a62;
   --past: #8d9a91;
   --night: #e5e8f0;
   --water: #c5d5da;
@@ -39,7 +39,7 @@
   --train-ink: #174d2c;
   --go-off: #e6dcb0;
   --go-off-line: #cfc28a;
-  --go-off-ink: #6b6544;
+  --go-off-ink: #615b3b;
   --red-fill: #b02a18;
   --green-fill: #256b41;
   --pick: #1c2b24;
@@ -50,7 +50,7 @@
   --toast: #17211c;
   --grid: #d7ddd7;
   --shut: #a9b5ab;
-  --mapname: #78857c;
+  --mapname: #5f6c63;
   color-scheme: light;
 }
 /* Set on <html> before the page draws. See index.html and theme.ts. */
@@ -530,9 +530,12 @@ main {
 .stat strong {
   font: 600 25px/1.15 var(--head);
 }
+/* Joined up, and still tidy when a long one needs a second row. */
 .seg {
   display: inline-flex;
   flex-wrap: wrap;
+  row-gap: 5px;
+  padding-left: 1px;
 }
 .seg button {
   border-radius: 0;
@@ -540,7 +543,6 @@ main {
 }
 .seg button:first-child {
   border-radius: 4px 0 0 4px;
-  margin: 0;
 }
 .seg button:last-child {
   border-radius: 0 4px 4px 0;
@@ -697,6 +699,41 @@ dialog::backdrop {
 .choice small {
   font-weight: 400;
 }
+.word {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.word:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+/* Over the page, so nothing below it moves. */
+.picker {
+  position: relative;
+}
+.picker ul {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  max-height: 346px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--sheet);
+}
+.picker ul > li {
+  padding: 9px 10px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 3px;
+}
+.picker ul > li[aria-selected='true'] {
+  background: var(--pick);
+  color: var(--on-pick);
+}
 .toast {
   position: fixed;
   bottom: 18px;
@@ -809,6 +846,7 @@ button.on {
 .graph .hit {
   cursor: pointer;
 }
+.graph svg[role='slider']:focus-visible,
 .graph .hit:focus-visible {
   outline: 2px solid var(--blue);
 }
@@ -839,13 +877,18 @@ button.on {
   width: 2px;
   background: var(--red-fill);
 }
+.strip .at {
+  position: absolute;
+  top: 20px;
+  width: 2px;
+  height: 7px;
+  margin-left: -1px;
+  background: var(--ink);
+}
 .strip button {
   position: absolute;
   top: 25px;
   min-height: 0;
-  height: 34px;
-  width: 34px;
-  margin-left: -17px;
   padding: 0;
   border-radius: 50%;
   display: grid;
@@ -963,6 +1006,10 @@ button.on {
   display: block;
   width: 100%;
   height: auto;
+  /* With the whole map on show there is nowhere to drag it, so a thumb scrolls the page. */
+  touch-action: pan-y;
+}
+.map svg.zoomed {
   touch-action: none;
   cursor: grab;
 }
@@ -1043,6 +1090,11 @@ button.on {
 .carsvg .hot text {
   font: 600 15px var(--head);
   text-anchor: middle;
+}
+@media (max-width: 620px) {
+  .carsvg .hot text {
+    font-size: 21px;
+  }
 }
 .carsvg .hot:focus-visible {
   outline: none;
@@ -1552,7 +1604,7 @@ button.on {
     text-overflow: ellipsis;
   }
 }
-@media (min-width: 861px) and (max-width: 1120px) {
+@media (min-width: 861px) and (max-width: 1180px) {
   .top dl .spare {
     display: none;
   }
@@ -1653,6 +1705,12 @@ button.on {
   }
   .tripsum {
     bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+  /* Four figures need two rows to stay readable. Label and figure share a line, so the bar stays low. */
+  .tripsum:has(> :nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 14px;
   }
   .rail nav button {
     min-height: 57px;
@@ -2087,12 +2145,8 @@ button.on {
 .lesson p {
   margin: 0;
 }
-.lesson p {
-  max-width: 68ch;
-}
 .firsts {
   border-color: var(--edge);
-  margin-bottom: 16px;
 }
 .later {
   margin-top: 14px;
@@ -2103,7 +2157,6 @@ button.on {
 .hintbar {
   flex-wrap: nowrap;
   align-items: center;
-  margin-bottom: 14px;
   border-left: 4px solid var(--edge);
 }
 .hintbar p {
@@ -2328,7 +2381,7 @@ body.testing {
   min-height: 0;
   display: inline;
 }
-.tale {
+.lines {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2380,7 +2433,7 @@ body.testing {
   stroke: var(--sheet);
   stroke-width: 2;
 }
-.bill {
+.spent {
   border-top: 1px solid var(--line2);
   padding-top: 14px;
   margin: 4px 0 0;
@@ -2402,6 +2455,9 @@ body.testing {
 :root[data-theme='dark'] .carsvg {
   background: #66746b;
   border-radius: 4px;
+}
+:root[data-theme='dark'] .carsvg .well {
+  fill: #66746b;
 }
 
 :root[data-theme='dark'] dialog {

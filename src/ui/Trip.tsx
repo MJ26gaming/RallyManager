@@ -244,20 +244,19 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           Transport
           <select value={e.transport} onChange={(v) => ch({ transport: v.target.value as Transport })}>
             {(Object.keys(TRANSPORT) as Transport[]).map((t) => {
-              const no = t === e.transport ? undefined : transportBlock(g, e, ev, t);
+              const no =
+                t === e.transport
+                  ? undefined
+                  : (transportBlock(g, e, ev, t) ??
+                    (t === 'borrowed' && borrowsLeft(g, e.id) <= 0 ? 'You have asked often enough this year' : undefined));
               return (t === 'car') !== !!e.rental ? null : (
-                <option
-                  key={t}
-                  value={t}
-                  title={no}
-                  disabled={!!no || (t === 'borrowed' && e.transport !== 'borrowed' && borrowsLeft(g, e.id) <= 0)}
-                >
+                <option key={t} value={t} disabled={!!no}>
                   {t === 'borrowed'
                     ? `Borrow from your ${lender(g).who}`
                     : t === 'shared' && mate
                       ? `Share a trailer with ${mate.name}`
                       : TRANSPORT[t].name}
-                  {no || t === e.transport ? '' : diff({ transport: t })}
+                  {no ? `. ${no}` : t === e.transport ? '' : diff({ transport: t })}
                 </option>
               );
             })}
@@ -267,14 +266,9 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           Lodging
           <select value={e.lodging} onChange={(v) => ch({ lodging: v.target.value as Lodging })}>
             {(Object.keys(LODGING) as Lodging[]).map((t) => (
-              <option
-                key={t}
-                value={t}
-                title={t === e.lodging ? undefined : lodgingBlock(g, e, ev, t)}
-                disabled={t !== e.lodging && !!lodgingBlock(g, e, ev, t)}
-              >
+              <option key={t} value={t} disabled={t !== e.lodging && !!lodgingBlock(g, e, ev, t)}>
                 {t === 'truck' && hasBunk(g, e) ? 'Bunk in your rig' : t === 'friends' && pal ? `Stay with ${pal.name}` : LODGING[t].name}
-                {t === e.lodging || lodgingBlock(g, e, ev, t) ? '' : diff({ lodging: t })}
+                {t === e.lodging ? '' : lodgingBlock(g, e, ev, t) ? `. ${lodgingBlock(g, e, ev, t)}` : diff({ lodging: t })}
               </option>
             ))}
           </select>
@@ -485,13 +479,8 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           <div>
             <dt>Whole trip</dt>
             <dd>{money(x.total)}</dd>
+            {x.cash < x.total && <small>{money(x.total - x.cash)} paid</small>}
           </div>
-          {x.cash < x.total && (
-            <div>
-              <dt>Of that, already paid</dt>
-              <dd>{money(x.total - x.cash)}</dd>
-            </div>
-          )}
           <div>
             <dt>Savings when home</dt>
             <dd className={after.cash < 0 ? 'neg' : ''}>{money(after.cash)}</dd>

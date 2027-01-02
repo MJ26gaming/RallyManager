@@ -124,6 +124,21 @@ export const plansIn = (g: GameState, id: GroupId, season: number) => {
   return g.entries.filter((e) => e.season === season && e.status === 'planned' && ids.has(e.event));
 };
 const meets = (a: Entry, b: Entry) => a.depart <= b.back && a.back >= b.depart;
+/** Move things along a line just far enough apart to see and press each one. Takes them in order, and keeps the order. */
+export function spread(at: number[], gap: number, lo: number, hi: number): number[] {
+  const n = at.length,
+    step = n > 1 ? Math.min(gap, (hi - lo) / (n - 1)) : gap,
+    runs: { sum: number; n: number }[] = [];
+  at.forEach((a, i) => {
+    runs.push({ sum: a - i * step, n: 1 });
+    for (let k = runs.length - 1; k > 0 && runs[k - 1].sum / runs[k - 1].n > runs[k].sum / runs[k].n; k--) {
+      const b = runs.pop()!;
+      runs[k - 1] = { sum: runs[k - 1].sum + b.sum, n: runs[k - 1].n + b.n };
+    }
+  });
+  const end = Math.max(lo, hi - (n - 1) * step);
+  return runs.flatMap((r) => Array<number>(r.n).fill(Math.min(end, Math.max(lo, r.sum / r.n)))).map((x, i) => x + i * step);
+}
 /** Names of trips that share days with this one. */
 export const clashes = (g: GameState, e: Entry, others: Entry[]) =>
   [...g.entries.filter(live), ...others].filter((x) => x !== e && x.event !== e.event && meets(x, e)).map((x) => x.event);

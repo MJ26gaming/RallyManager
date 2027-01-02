@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import outline from '../../data/geo/outline.json';
 import { EVENTS, SERIES_NAME } from '../../data/events';
 import { cityOf } from '../../data/geo';
@@ -759,7 +759,10 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
     [hx, hy] = project(h.lat, h.lon);
   const [v, setV] = useState<View>({ x: 0, y: 0, w: MAP_VIEW.w }),
     svg = useRef<SVGSVGElement>(null),
-    drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
+    drag = useRef<{ x: number; y: number; v: View } | null>(null),
+    // Every finger or button that is down, and whether this press has turned into a drag.
+    down = useRef(new Map<number, { x: number; y: number }>()),
+    moved = useRef(false);
   const [px, setPx] = useState(690),
     [here, setHere] = useState<string[]>([]);
   useEffect(() => {
@@ -782,6 +785,24 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
       const w = Math.min(MAP_VIEW.w, Math.max(140, o.w * f));
       return fit({ w, x: o.x + (o.w - w) * cx, y: o.y + (o.w - w) * ratio * cy });
     });
+  const lift = (e: PointerEvent) => {
+    down.current.delete(e.pointerId);
+    // One finger left of two carries on from where it is.
+    const rest = [...down.current.values()][0];
+    drag.current = rest ? { ...rest, v } : null;
+  };
+  // Pinching a trackpad arrives as a wheel with Ctrl held. A plain wheel still scrolls the page.
+  useEffect(() => {
+    const el = svg.current!,
+      wheel = (e: WheelEvent) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const r = el.getBoundingClientRect();
+        zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) / 200), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
   const pins = bunch(
       rows.map((r) => {
         const [x, y] = project(r.ev.lat, r.ev.lon);
@@ -802,21 +823,40 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
           viewBox={`${v.x} ${v.y} ${v.w} ${v.w * ratio}`}
           role="group"
           aria-label="Map of rallies in the US and Canada"
+          className={v.w < MAP_VIEW.w ? 'zoomed' : ''}
           onPointerDown={(e) => {
-            drag.current = { x: e.clientX, y: e.clientY, v, moved: false };
+            if (e.isPrimary) {
+              down.current.clear();
+              moved.current = false;
+            }
+            down.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            drag.current = { x: e.clientX, y: e.clientY, v };
           }}
           onPointerMove={(e) => {
-            const d = drag.current;
-            if (!d || !e.buttons) return;
-            const s2 = v.w / svg.current!.clientWidth,
-              dx = (e.clientX - d.x) * s2,
-              dy = (e.clientY - d.y) * s2;
-            if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) d.moved = true;
-            if (d.moved) setV(fit({ w: d.v.w, x: d.v.x - dx, y: d.v.y - dy }));
+            const d = drag.current,
+              was = down.current.get(e.pointerId);
+            if (!d || !was || !e.buttons) return;
+            const now = { x: e.clientX, y: e.clientY },
+              other = [...down.current].find(([id]) => id !== e.pointerId)?.[1];
+            if (!moved.current) {
+              if (Math.hypot(now.x - d.x, now.y - d.y) <= 4) return;
+              moved.current = true;
+            }
+            // Keep hold of it when it leaves the map. Not before it has moved, or a press would never reach a marker.
+            e.currentTarget.setPointerCapture(e.pointerId);
+            down.current.set(e.pointerId, now);
+            if (other) {
+              const r = e.currentTarget.getBoundingClientRect(),
+                a = Math.hypot(was.x - other.x, was.y - other.y),
+                b = Math.hypot(now.x - other.x, now.y - other.y);
+              if (a > 0 && b > 0) zoom(a / b, ((now.x + other.x) / 2 - r.left) / r.width, ((now.y + other.y) / 2 - r.top) / r.height);
+              return;
+            }
+            const s2 = d.v.w / e.currentTarget.clientWidth;
+            setV(fit({ w: d.v.w, x: d.v.x - (now.x - d.x) * s2, y: d.v.y - (now.y - d.y) * s2 }));
           }}
-          onPointerLeave={() => {
-            drag.current = null;
-          }}
+          onPointerUp={lift}
+          onPointerCancel={lift}
         >
           {outline.map((o) => (
             <path key={`${o.c}${o.code}`} d={o.d} className={`land ${o.c === 'CA' ? 'ca' : ''}`} strokeWidth={0.8 * k} />
@@ -862,7 +902,7 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
                 }
                 aria-pressed={on}
                 onClick={() => {
-                  if (!drag.current?.moved) go();
+                  if (!moved.current) go();
                 }}
                 onKeyDown={(k2) => {
                   if (k2.key === 'Enter' || k2.key === ' ') {

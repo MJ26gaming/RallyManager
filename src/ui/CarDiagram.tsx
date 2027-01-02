@@ -6,7 +6,8 @@ import { useId } from 'react';
 import { doorNumber, type DecoId } from '../sim/look';
 import { rand } from '../sim/rng';
 import type { Car, Side } from '../sim/types';
-import { tone } from './bits';
+import { nearest, SPOT } from './spots';
+import { tone, usePhone } from './bits';
 
 /** Side profiles drawn on a 600 by 220 field, nose to the left, wheels centred at x=142 and x=452. */
 const SHAPE: Record<
@@ -258,15 +259,6 @@ const SHAPE: Record<
     ],
   },
 };
-const SPOT: Record<CompKey, [number, number]> = {
-  cooling: [74, 134],
-  engine: [150, 112],
-  steering: [142, 166],
-  chassis: [300, 128],
-  drivetrain: [236, 172],
-  suspension: [452, 116],
-  brakes: [452, 166],
-};
 const FILL = { ok: '#256b41', warn: '#f2c200', bad: '#b02a18' } as const;
 
 const VINYL_D: Record<DecoId, string> = {
@@ -314,13 +306,14 @@ export function CarDiagram({
   /** Just the car, for lists. */
   plain?: boolean;
 }) {
-  const clip = useId();
+  const clip = useId(),
+    phone = usePhone();
   const base = SHAPE[model(car).id],
     s = { ...base, paint: car.paint ?? base.paint },
     light = ['#efefea', '#f4f1e8', '#e0b400', '#d9dfe4', '#d7dbd9', '#f0efe8', '#c9a93b', '#e9e9e4', '#d98aa6'].includes(s.paint);
   const wheel = (x: number) => (
     <g key={x}>
-      <circle cx={x} cy={162} r={35} fill="#e6eae5" />
+      <circle cx={x} cy={162} r={35} className="well" fill="#e6eae5" />
       <circle cx={x} cy={166} r={31} fill="#20262a" />
       <circle cx={x} cy={166} r={19} fill="#d4d7d2" />
       {[0, 72, 144, 216, 288].map((a) => (
@@ -332,6 +325,15 @@ export function CarDiagram({
     <svg
       className={plain ? 'carsvg thumb' : 'carsvg'}
       viewBox={plain ? '10 36 580 166' : '0 0 600 220'}
+      onClick={(e) => {
+        // A near miss still counts. The markers are smaller than a thumb.
+        if (plain) return;
+        const m = e.currentTarget.getScreenCTM();
+        if (!m) return;
+        const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()),
+          k = nearest(p.x, p.y);
+        if (k) onPick?.(k);
+      }}
       {...(plain ? { 'aria-hidden': true } : { role: 'group', 'aria-label': `${model(car).name} condition diagram` })}
     >
       <line x1="10" x2="590" y1="198" y2="198" stroke="#a9b5ab" strokeWidth="2" />
@@ -465,7 +467,10 @@ export function CarDiagram({
             tabIndex={0}
             aria-pressed={sel === k}
             aria-label={`${COMP[k].name}, about ${Math.round(v)} of 100`}
-            onClick={() => onPick?.(k)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPick?.(k);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -477,12 +482,12 @@ export function CarDiagram({
             <circle
               cx={x}
               cy={y}
-              r={sel === k ? 19 : 16}
+              r={(sel === k ? 19 : 16) + (phone ? 5 : 0)}
               fill={FILL[t]}
               stroke={sel === k ? '#17211c' : '#fff'}
               strokeWidth={sel === k ? 4 : 2.5}
             />
-            <text x={x} y={y + 5} fill={t === 'warn' ? '#17211c' : '#fff'}>
+            <text x={x} y={y + (phone ? 7 : 5)} fill={t === 'warn' ? '#17211c' : '#fff'}>
               {Math.round(v)}
             </text>
           </g>

@@ -53,13 +53,37 @@ export function SavingsSoFar({ g }: { g: GameState }) {
   const long = firsts.length > 18,
     marks = long ? firsts.filter((d) => ymd(d).m === 0) : firsts.filter((_, i) => i % Math.ceil(firsts.length / (phone ? 5 : 12)) === 0);
   const low = pts.reduce((m, p) => (p.cash < m.cash ? p : m)),
+    stops = [...new Set([a, ...firsts, ...g.reports.map((r) => r.start), z])].filter((d) => d >= a && d <= z).sort((p, q) => p - q),
     near = hover === null ? [] : g.reports.filter((r) => Math.abs(r.start - hover) <= Math.max(3, (z - a) / 80));
   return (
     <>
       <div className="graph">
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          role="img"
+          role="slider"
+          tabIndex={0}
+          aria-valuemin={a}
+          aria-valuemax={z}
+          aria-valuenow={hover ?? z}
+          aria-valuetext={`${fmtFull(hover ?? z)}, ${money(on(hover ?? z).cash)}${near.map((r) => `. ${r.name}, ${money(r.total)}`).join('')}`}
+          onFocus={(e) => e.currentTarget.matches(':focus-visible') && setHover((h) => h ?? z)}
+          onBlur={() => setHover(null)}
+          onKeyDown={(e) => {
+            // From one month or rally to the next.
+            const now = hover ?? z,
+              before = stops.filter((d) => d < now).pop() ?? a,
+              to = {
+                ArrowRight: stops.find((d) => d > now) ?? z,
+                ArrowUp: stops.find((d) => d > now) ?? z,
+                ArrowLeft: before,
+                ArrowDown: before,
+                Home: a,
+                End: z,
+              }[e.key];
+            if (to === undefined) return;
+            e.preventDefault();
+            setHover(to);
+          }}
           aria-label={`Savings from ${money(vals[0])} to ${money(g.cash)}. Lowest ${money(low.cash)} on ${fmtFull(low.day)}. The month by month table has the figures.`}
           onPointerMove={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
@@ -138,7 +162,10 @@ export function RallyHistory({ g }: { g: GameState }) {
   const beat = (r: EventReport) => (r.result !== 'finished' ? 0 : r.of < 2 ? 1 : (r.of - r.pos) / (r.of - 1)),
     base1 = top + H1,
     base2 = base1 + GAP + H2,
-    x = (i: number) => L + band * (i + 0.5);
+    x = (i: number) => L + band * (i + 0.5),
+    // A whole year does not fit when every season has one rally in it.
+    years = rs.flatMap((r, i) => (i === 0 || rs[i - 1].season !== r.season ? [i] : [])),
+    brief = years.some((i, k) => k > 0 && (i - years[k - 1]) * band < 38);
   const col = (i: number, h: number, base: number) => {
       const k = Math.min(4, h),
         l = x(i) - w / 2;
@@ -219,7 +246,7 @@ export function RallyHistory({ g }: { g: GameState }) {
                 <path d={col(i, Math.max(2, (q.total / c.max) * H2), base2)} fill={BLUE} />
                 {first && (
                   <text x={x(i) - w / 2} y={H - 6} fontSize="13" fill={SOFT}>
-                    {q.season}
+                    {brief ? `’${String(q.season).slice(2)}` : q.season}
                   </text>
                 )}
               </g>

@@ -2,11 +2,12 @@ import { PLACES, type HomePlace } from '../../data/workshop';
 import { HOMES } from '../../sim/workshop';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { JOBS, COST_INDEX } from '../../data/constants';
-import { CITIES, cityOf, road } from '../../data/geo';
+import { cityOf, road } from '../../data/geo';
 import { EVENTS } from '../../data/events';
 import { DEFAULT_SETUP, DIFFICULTY, newGame, type Level, type Setup } from '../../sim/newgame';
 import { fmtFull } from '../../sim/dates';
 import { SCENARIOS, SCENARIO_BY_ID } from '../../data/scenarios';
+import { CityPicker } from '../CityPicker';
 import { Earlier } from '../Keep';
 import { deleteGame, importGame, listGames, loadGame, type SaveInfo } from '../db';
 import { openGame, toast } from '../store';
@@ -134,18 +135,9 @@ function localPay(jobId: string, home: string) {
 function Create({ onBack }: { onBack: () => void }) {
   useSpot('career setup');
   const [s, setS] = useState<Setup>({ ...DEFAULT_SETUP, gradual: true }),
-    [q, setQ] = useState('Kansas City, MO'),
-    [open, setOpen] = useState(false),
     [more, setMore] = useState(false);
   const up = (p: Partial<Setup>) => setS((x) => ({ ...x, ...p }));
   const city = cityOf(s.home);
-  const hits = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (!t) return [];
-    return CITIES.filter((c) => `${c.name}, ${c.state}`.toLowerCase().includes(t))
-      .sort((a, b) => Number(b.name.toLowerCase().startsWith(t)) - Number(a.name.toLowerCase().startsWith(t)) || b.pop - a.pop)
-      .slice(0, 8);
-  }, [q]);
   const near = useMemo(() => EVENTS.map((e) => ({ e, r: road(s.home, e.id) })).sort((a, b) => a.r.miles - b.r.miles), [s.home]);
   const n = (k: 'salary' | 'takeHome' | 'living' | 'savings' | 'pto', label: string, max: number, note?: string) => (
     <label className="f">
@@ -189,8 +181,6 @@ function Create({ onBack }: { onBack: () => void }) {
               onClick={() => {
                 const n: Setup = { ...DEFAULT_SETUP, ...x?.setup, scenario: x?.id, gradual: s.gradual };
                 setS(n);
-                const h = cityOf(n.home);
-                setQ(`${h.name}, ${h.state}`);
               }}
             >
               <h3>{x?.name ?? 'Custom career'}</h3>
@@ -244,57 +234,7 @@ function Create({ onBack }: { onBack: () => void }) {
           </div>
         </Panel>
         <Panel title="Home">
-          <label className="f">
-            City in the US or Canada
-            <input
-              role="combobox"
-              aria-expanded={open && hits.length > 0}
-              aria-controls="cities"
-              value={q}
-              onFocus={(e) => {
-                setOpen(true);
-                e.target.select();
-              }}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setOpen(true);
-              }}
-              onBlur={() =>
-                setTimeout(() => {
-                  setOpen(false);
-                }, 150)
-              }
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && hits[0]) {
-                  e.preventDefault();
-                  up({ home: hits[0].id, ...localPay(s.job, hits[0].id) });
-                  setQ(`${hits[0].name}, ${hits[0].state}`);
-                  setOpen(false);
-                }
-              }}
-            />
-          </label>
-          {open && hits.length > 0 && (
-            <ul className="list note" id="cities">
-              {hits.map((c) => (
-                <li key={c.id} style={{ padding: 0 }}>
-                  <button
-                    type="button"
-                    className="choice"
-                    style={{ border: 0, background: 'none', padding: '6px 4px' }}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      up({ home: c.id, ...localPay(s.job, c.id) });
-                      setQ(`${c.name}, ${c.state}`);
-                      setOpen(false);
-                    }}
-                  >
-                    {c.name}, {c.state}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <CityPicker home={s.home} onPick={(home) => up({ home, ...localPay(s.job, home) })} />
           <p>
             <b>
               {city.name}, {city.state}.
@@ -350,6 +290,7 @@ function Create({ onBack }: { onBack: () => void }) {
                 );
               })}
             </div>
+            <p className="onlyphone">{JOBS.find((j) => j.id === s.job)!.note}</p>
             <div className="fields">
               {n('salary', 'Gross salary', 500000)}
               {n('takeHome', 'Monthly take-home', 40000)}

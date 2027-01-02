@@ -20,6 +20,7 @@ import type { GameState } from '../sim/types';
 import { setTips, teaching } from '../sim/intro';
 import { difficultyOf } from '../sim/newgame';
 import { RivalView } from './RivalCard';
+import { Word } from './Word';
 import { Look, Modal, money, num, tone, days } from './bits';
 import { Title } from './screens/Title';
 import { outstanding } from '../sim/todo';
@@ -402,16 +403,16 @@ function TopBar() {
         ) : (
           <div>
             <dt>PTO</dt>
-            <dd
-              className={booked && booked.short > 0 ? 'neg' : ''}
-              title={
-                booked
-                  ? `${num(booked.left, 1)} left after the trips and courses already booked, counting what you earn on the way`
-                  : undefined
-              }
-            >
-              {num(g.pto, 1)}
-              {booked ? ` → ${num(booked.left, 1)}` : ''}
+            <dd className={booked && booked.short > 0 ? 'neg' : ''}>
+              <Word
+                text={
+                  !!booked &&
+                  `${num(g.pto, 1)} days off now, ${num(booked.left, 1)} left after the trips and courses already booked, counting what you earn on the way`
+                }
+              >
+                {num(g.pto, 1)}
+                {booked ? ` → ${num(booked.left, 1)}` : ''}
+              </Word>
             </dd>
           </div>
         )}

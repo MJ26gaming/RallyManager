@@ -37,6 +37,7 @@ import { departing, goHome, startWeekend } from '../../sim/tick';
 import { bestTires, tirePrice } from '../../sim/vehicles';
 import type { Stage, Aggro, EventReport, GameState, Skill, Surf, SvcTask } from '../../sim/types';
 import { act, go, set, toast, useGame } from '../store';
+import { Word } from '../Word';
 import { count, Bar, CardTable, Empty, money, num, Panel, Seg, Stat, days } from '../bits';
 import { TireCard } from './Garage';
 import { ptoWord } from '../Trip';
@@ -1315,7 +1316,9 @@ function Service({ g }: { g: GameState }) {
         <div className="timeline">
           {plan.map(({ w, ts, total }) => (
             <div key={w.id}>
-              <span title={w.knack && KNACK[w.knack].name}>{w.name}</span>
+              <span>
+                <Word text={w.knack && `${w.name}: ${KNACK[w.knack].name}`}>{w.name}</Word>
+              </span>
               <div
                 className="tl"
                 role="img"
@@ -1827,7 +1830,7 @@ export function ReportView({ r }: { r: EventReport }) {
           </tbody>
         </table>
       </details>
-      <h3 className="bill">
+      <h3 className="spent">
         What it cost: {money(r.total)}
         <small>
           {' '}

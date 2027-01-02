@@ -110,7 +110,11 @@ export function CardTable({ children }: { children: ReactNode }) {
   useEffect(() => {
     const t = ref.current!,
       heads = [...t.querySelectorAll('thead th')].map((h) => h.textContent ?? '');
-    for (const r of t.querySelectorAll('tbody tr')) [...r.children].forEach((c, i) => c.setAttribute('data-l', heads[i] ?? ''));
+    for (const r of t.querySelectorAll('tbody tr'))
+      [...r.children].forEach((c, i) => {
+        // Rows come and go, so look every time, but leave the page alone when nothing has changed.
+        if (c.getAttribute('data-l') !== (heads[i] ?? '')) c.setAttribute('data-l', heads[i] ?? '');
+      });
   });
   return (
     <div className="scroll">

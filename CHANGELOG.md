@@ -1,5 +1,17 @@
 # What changed
 
+## v0.47.2
+
+**Map.** On a phone, a thumb on the whole map scrolls the page again. Pinch to zoom, then drag. On a computer, pinch the trackpad or hold Ctrl and scroll. A drag that leaves the map no longer gets stuck.
+
+**On a phone.** Parts on the car drawing have bigger markers, and a near miss counts. Jobs show their description when you start a career. The bar under a trip uses two rows when it has four figures.
+
+**Things that were hidden.** Transport and lodging you cannot have say why in the list. Days off, points and what a helper is good at can be pressed for the details, not only hovered over.
+
+**Keyboard.** Choose a home city with the arrow keys. Walk along the savings chart a month or a rally at a time.
+
+**Tidying.** Rallies close together on the season strip no longer cover each other. Years no longer overlap on the rally chart. Wheel arches match the background in dark mode. Small gray text is easier to read. Spacing above page titles is even, and the season review has its own type size back.
+
 ## v0.47.1
 
 - After driving a whole loop in one go, the result compares your place with the first stage of that loop. It used to say "After the first stage", whichever stage it was.

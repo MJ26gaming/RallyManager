@@ -157,7 +157,7 @@ export const StageTable = ({ f, sf }: { f: NonNullable<EventReport['fight']>; sf
 );
 export const Tale = ({ lines }: { lines: string[] }) =>
   lines.length ? (
-    <ul className="tale">
+    <ul className="lines">
       {lines.map((l) => (
         <li key={l}>{l}</li>
       ))}
