@@ -1,5 +1,17 @@
 # What changed
 
+## v0.47
+
+**Event map.** The rally on show always belongs to the filters, so you can no longer plan a Central rally while looking at the West. Rallies too close together to tap are drawn as one marker with a number, and tapping it lists them. On a phone you can swap the map for a list. The card shows the dates, the surface and the last day to enter next to the cost.
+
+**Paying for an entry.** The confirmation says what left your account, and the trip keeps the receipt: entry fee, license and safety gear, each on its own.
+
+**Starting a career.** Pick a story and press start. Names, home and difficulty are on the first page, and the job, the money and your experience are behind one button. The start button is always on screen.
+
+**Rally weekend.** A stage result leads with your place in class and how many you gained or lost since you last stopped. Forecasts have pictures of the weather. On a phone, the pace you picked and what it risks sit right above the drive button.
+
+**Also.** Cars for sale have their pictures in the list. The guide for your first rally counts its own steps, and the next rally says how many things are left to sort out, so the two no longer look like the same progress.
+
 ## v0.46.3
 
 The rally schools have moved to towns nearby: North Woods to Lancaster, New Hampshire, Wet Gravel to Carnation, Washington, and Hill Country to Lockhart, Texas. The Ranch Cup rallysprints moved with the Texas one. Road distances are worked out again from every city.

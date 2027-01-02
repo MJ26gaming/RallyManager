@@ -466,6 +466,9 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   const fee = entryFee(g, ev, e.level, e.start);
   const setup = setupCost(g, ev, e);
   if (!canPay(g, fee + setup)) refuse('You cannot cover the entry fee.');
+  const bill: NonNullable<Entry['bill']> = [{ what: 'entry fee', amt: fee }];
+  if (!licensed(g, ev, e.start)) bill.push({ what: `${SERIES_CODE[ev.series]} license`, amt: K.license[ev.series] });
+  if (!g.gear) bill.push({ what: 'safety gear', amt: K.safetyGear });
   if (!g.gear) {
     pay(g, 'Safety & license', K.safetyGear, 'Helmet, head restraint, suit, gloves, shoes');
     g.gear = true;
@@ -478,6 +481,7 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   pay(g, 'Entry fee', fee, `${ev.name}, ${e.level} entry`, { entry: e.id });
   if (volunteered(g, ev.id)) delete g.vols![ev.id];
   e.fee = fee;
+  e.bill = bill;
   e.paidDay = g.day;
   e.status = 'entered';
   if (line) e.wait = line;

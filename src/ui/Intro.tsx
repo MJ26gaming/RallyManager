@@ -20,7 +20,7 @@ export function FirstSteps({ onTerms }: { onTerms: () => void }) {
       className="firsts"
       side={
         <small>
-          {n} of {ls.length} done
+          Guide, step {at + 1} of {ls.length}
         </small>
       }
     >
@@ -31,11 +31,6 @@ export function FirstSteps({ onTerms }: { onTerms: () => void }) {
           this.
         </p>
       )}
-      <div className="track" role="img" aria-label={`${n} of ${ls.length} steps done`}>
-        {ls.map((l) => (
-          <i key={l.id} className={l.done ? 'y' : l === now ? 'now' : ''} title={l.title} />
-        ))}
-      </div>
       <div className="lesson">
         <h3>{now.title}</h3>
         <p>{now.text}</p>

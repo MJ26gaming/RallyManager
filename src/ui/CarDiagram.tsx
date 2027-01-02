@@ -303,13 +303,16 @@ export function CarDiagram({
   onPick,
   decals = {},
   crown,
+  plain,
 }: {
   car: Car;
   sel?: CompKey;
-  onPick: (k: CompKey) => void;
+  onPick?: (k: CompKey) => void;
   decals?: Partial<Record<Spot, string>>;
   /** Last year's Super Champio. */
   crown?: boolean;
+  /** Just the car, for lists. */
+  plain?: boolean;
 }) {
   const clip = useId();
   const base = SHAPE[model(car).id],
@@ -326,7 +329,11 @@ export function CarDiagram({
     </g>
   );
   return (
-    <svg className="carsvg" viewBox="0 0 600 220" role="group" aria-label={`${model(car).name} condition diagram`}>
+    <svg
+      className={plain ? 'carsvg thumb' : 'carsvg'}
+      viewBox={plain ? '10 36 580 166' : '0 0 600 220'}
+      {...(plain ? { 'aria-hidden': true } : { role: 'group', 'aria-label': `${model(car).name} condition diagram` })}
+    >
       <line x1="10" x2="590" y1="198" y2="198" stroke="#a9b5ab" strokeWidth="2" />
       <g transform={car.twist > 14 ? `rotate(${Math.min(2.2, car.twist / 20)} 300 160)` : undefined}>
         <path d={s.body} fill={s.paint} stroke="#17211c" strokeWidth="3" strokeLinejoin="round" />
@@ -446,7 +453,7 @@ export function CarDiagram({
           <path d="M60 122 l18 14 l-8 10 l20 12 M392 60 l10 16 l-12 8 l16 18" stroke="#b02a18" strokeWidth="3" fill="none" />
         )}
       </g>
-      {COMPS.map((k) => {
+      {(plain ? [] : COMPS).map((k) => {
         const [x, y] = SPOT[k],
           v = car.comps[k].known,
           t = tone(v);
@@ -458,11 +465,11 @@ export function CarDiagram({
             tabIndex={0}
             aria-pressed={sel === k}
             aria-label={`${COMP[k].name}, about ${Math.round(v)} of 100`}
-            onClick={() => onPick(k)}
+            onClick={() => onPick?.(k)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                onPick(k);
+                onPick?.(k);
               }
             }}
           >

@@ -1576,17 +1576,20 @@ function Market({ onBuy }: { onBuy: () => void }) {
                 {short.rows.map((x) => (
                   <tr key={x.id} className={x.id === l.id ? 'you' : ''}>
                     <td>
-                      <button
-                        type="button"
-                        className="quiet"
-                        style={{ textAlign: 'left' }}
-                        onClick={() => {
-                          setId(x.id);
-                          jump('listing');
-                        }}
-                      >
-                        {carName(x.car)}
-                      </button>
+                      <div className="carcell">
+                        <CarDiagram car={x.car} plain />
+                        <button
+                          type="button"
+                          className="quiet"
+                          style={{ textAlign: 'left' }}
+                          onClick={() => {
+                            setId(x.id);
+                            jump('listing');
+                          }}
+                        >
+                          {carName(x.car)}
+                        </button>
+                      </div>
                     </td>
                     <td className="hm">{CLASS_NAME[model(x.car).cls]}</td>
                     <td>
@@ -1626,27 +1629,32 @@ function Market({ onBuy }: { onBuy: () => void }) {
                     return (
                       <tr key={x.id} className={x.id === l.id ? 'you' : ''}>
                         <td>
-                          <button
-                            type="button"
-                            className="quiet"
-                            style={{ textAlign: 'left' }}
-                            onClick={() => {
-                              setId(x.id);
-                              jump('listing');
-                            }}
-                          >
-                            {carName(x.car)}
-                          </button>
-                          {(x.car.totalled || x.car.project!.length < STEPS.length) && (
-                            <>
-                              <br />
-                              <small style={{ paddingLeft: 7 }}>
-                                {x.car.totalled
-                                  ? 'Crashed, needs a shell'
-                                  : `Unfinished, ${x.car.project!.length} step${x.car.project!.length === 1 ? '' : 's'} left`}
-                              </small>
-                            </>
-                          )}
+                          <div className="carcell">
+                            <CarDiagram car={x.car} plain />
+                            <div>
+                              <button
+                                type="button"
+                                className="quiet"
+                                style={{ textAlign: 'left' }}
+                                onClick={() => {
+                                  setId(x.id);
+                                  jump('listing');
+                                }}
+                              >
+                                {carName(x.car)}
+                              </button>
+                              {(x.car.totalled || x.car.project!.length < STEPS.length) && (
+                                <>
+                                  <br />
+                                  <small style={{ paddingLeft: 7 }}>
+                                    {x.car.totalled
+                                      ? 'Crashed, needs a shell'
+                                      : `Unfinished, ${x.car.project!.length} step${x.car.project!.length === 1 ? '' : 's'} left`}
+                                  </small>
+                                </>
+                              )}
+                            </div>
+                          </div>
                         </td>
                         <td className="hm">{CLASS_NAME[model(x.car).cls]}</td>
                         <td className="r hm">{num(x.miles)} mi</td>
@@ -1663,7 +1671,7 @@ function Market({ onBuy }: { onBuy: () => void }) {
       </div>
       <div className="stack" id="listing">
         <Panel title={carName(l.car)} side={<b>{money(l.price)}</b>}>
-          <CarDiagram car={l.car} onPick={() => {}} />
+          <CarDiagram car={l.car} />
           <p>{m.blurb}</p>
           <p className="soft">
             "{l.blurb}" {l.seller} {l.city}.

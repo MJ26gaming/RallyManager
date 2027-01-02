@@ -200,6 +200,8 @@ export interface Entry {
   level: 'regional' | 'national';
   car: string | null;
   fee: number;
+  /** What was paid on that day. Missing on entries sent before v0.47. */
+  bill?: { what: string; amt: number }[];
   paidDay: number;
   /** Place on the waiting list, and the day you hear. */
   wait?: { place: number; day: number };

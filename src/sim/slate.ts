@@ -50,6 +50,53 @@ export const inGroup = (ev: RallyEvent, id: GroupId) => {
     (!x.cup || !!ev.cup)
   );
 };
+/** Which rally to show: the one asked for while the filters still include it, otherwise the best of what is listed. */
+export function shown<T extends { id: string; mine: boolean; closed: boolean; miles: number }>(
+  rows: T[],
+  asked: string | null,
+  first?: string,
+): string | null {
+  return (
+    (
+      rows.find((r) => r.id === asked) ??
+      rows.find((r) => r.mine) ??
+      rows.find((r) => r.id === first) ??
+      rows.filter((r) => !r.closed).sort((a, b) => a.miles - b.miles)[0] ??
+      rows[0]
+    )?.id ?? null
+  );
+}
+/** Markers that would sit on top of each other are drawn as one. `gap` is the closest two can be and still be picked apart. */
+export function bunch<T extends { x: number; y: number }>(pins: T[], gap: number): { x: number; y: number; of: T[] }[] {
+  const out: { x: number; y: number; of: T[] }[] = [];
+  for (const p of pins) {
+    const c = out
+      .filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < gap)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (!c) out.push({ x: p.x, y: p.y, of: [p] });
+    else {
+      c.of.push(p);
+      c.x = c.of.reduce((s, q) => s + q.x, 0) / c.of.length;
+      c.y = c.of.reduce((s, q) => s + q.y, 0) / c.of.length;
+    }
+  }
+  // Moving a middle can bring two bunches together.
+  for (let i = 0; i < out.length; i++)
+    for (let j = i + 1; j < out.length; j++)
+      if (Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y) < gap) return bunchAgain(out, i, j, gap);
+  return out;
+}
+function bunchAgain<T extends { x: number; y: number }>(out: { x: number; y: number; of: T[] }[], i: number, j: number, gap: number) {
+  const of = [...out[i].of, ...out[j].of],
+    next = [
+      ...out.filter((_, k) => k !== i && k !== j),
+      { of, x: of.reduce((s, q) => s + q.x, 0) / of.length, y: of.reduce((s, q) => s + q.y, 0) / of.length },
+    ];
+  for (let a = 0; a < next.length; a++)
+    for (let b = a + 1; b < next.length; b++)
+      if (Math.hypot(next[a].x - next[b].x, next[a].y - next[b].y) < gap) return bunchAgain(next, a, b, gap);
+  return next;
+}
 export const levelFor = (id: GroupId): Entry['level'] => (GROUP[id].national ? 'national' : 'regional');
 
 const planOf = (g: GameState, event: string, season: number) => g.entries.find((e) => e.event === event && e.season === season && live(e));

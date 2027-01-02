@@ -125,6 +125,26 @@ function EntryBill({ g, e }: { g: GameState; e: Entry }) {
     </div>
   );
 }
+/** What the entry came to. The fee is the only part that can come back. */
+function Paid({ e }: { e: Entry }) {
+  const b = e.bill,
+    sum = (b ?? []).reduce((s, x) => s + x.amt, 0);
+  if (!b || b.length < 2) return <>{money(e.fee)} entry fee paid.</>;
+  return (
+    <>
+      {money(sum)} paid: {b.map((x) => `${money(x.amt)} ${x.what}`).join(', ')}.
+      <br />
+      <small>
+        If you withdraw, only the entry fee can come back. The{' '}
+        {b
+          .slice(1)
+          .map((x) => x.what)
+          .join(' and ')}{' '}
+        {b.length > 2 ? 'are' : 'is'} yours to keep.
+      </small>
+    </>
+  );
+}
 /** Everything about one trip: dates, transport, lodging, time off and registration. */
 export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
   const ev = eventOf(g, e),
@@ -402,17 +422,12 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
               className="go"
               disabled={g.day < dl.open || !mine}
               onClick={() => {
-                if (
-                  act((s) => {
-                    register(
-                      s,
-                      s.entries.find((y) => y.id === e.id)!,
-                      promo,
-                    );
-                    return true;
-                  })
-                )
-                  toast(`Entry sent: ${ev.name}`);
+                const paid = act((s) => {
+                  const y = s.entries.find((z) => z.id === e.id)!;
+                  register(s, y, promo);
+                  return y.bill!.reduce((t, b) => t + b.amt, 0);
+                });
+                if (paid) toast(`Entry sent: ${ev.name}. ${money(paid)} paid`);
               }}
             >
               {lineFor(g, e) ? 'Join the list for' : 'Enter for'} {money(entryFee(g, ev, e.level, e.start) + setupCost(g, ev, e))}
@@ -432,7 +447,8 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
             ) : (
               <b className="pos">Entered.</b>
             )}{' '}
-            {money(e.fee)} paid{g.promoYear === yearOf(e.start) && nationalWeekend(g, e) ? ', Crossroads contingency registered' : ''}.
+            <Paid e={e} />
+            {g.promoYear === yearOf(e.start) && nationalWeekend(g, e) ? ' Crossroads contingency registered.' : ''}
           </span>
           {sure ? (
             <span className="row">

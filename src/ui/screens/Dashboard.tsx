@@ -13,7 +13,7 @@ import { COMP, COMPS } from '../../data/cars';
 import { afterTrip, careerStats, forecast } from '../../sim/forecast';
 import type { GameState } from '../../sim/types';
 import { act, go, set, useGame, type Screen } from '../store';
-import { Bar, condWord, days, Empty, money, num, Panel, Stat } from '../bits';
+import { Bar, condWord, count, days, Empty, money, num, Panel, Stat } from '../bits';
 import { WorkList } from '../WorkList';
 import { skyLine } from '../Sky';
 
@@ -163,7 +163,7 @@ function NextUp() {
     >
       <div className="stats four">
         <Stat label={left > 0 ? 'You leave in' : 'You leave'} value={left > 0 ? days(left) : 'Today'} />
-        <Stat label="Sorted" value={`${ok.length} of ${list.length}`} />
+        <Stat label="Left to sort out" value={ok.length === list.length ? 'Nothing' : count(list.length - ok.length, 'thing')} />
         <Stat label="Still to spend" value={money(est.cash)} />
         <Stat label="Savings when home" value={money(after.cash)} bad={after.cash < 0} />
       </div>

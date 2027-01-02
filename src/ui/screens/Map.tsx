@@ -1,19 +1,33 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import outline from '../../data/geo/outline.json';
 import { EVENTS, SERIES_NAME } from '../../data/events';
 import { cityOf } from '../../data/geo';
 import { project, MAP_VIEW } from '../../data/projection';
-import { fmtDay, fmtSpan, yearOf, ymd } from '../../sim/dates';
+import { fmtDay, fmtShort, fmtSpan, yearOf, ymd } from '../../sim/dates';
 import { eventIn, eventsIn, offWhy, unsettled } from '../../sim/editions';
 import { calledOff, addPlan, deadlines, draft, estimate, live } from '../../sim/plan';
 import { CHAMP_BY_ID, champOf, pointsFor } from '../../data/championships';
 import { lineFor } from '../../sim/waitlist';
 import { afterTrip, type After, type Reach } from '../../sim/forecast';
-import { clashes, dropPlans, GROUP, type GroupId, GROUPS, inGroup, levelFor, openTo, planAll, plansIn, slateCost } from '../../sim/slate';
+import {
+  bunch,
+  clashes,
+  dropPlans,
+  GROUP,
+  type GroupId,
+  GROUPS,
+  inGroup,
+  levelFor,
+  openTo,
+  planAll,
+  plansIn,
+  shown,
+  slateCost,
+} from '../../sim/slate';
 import { openers } from '../../sim/opener';
 import { learned, teaching } from '../../sim/intro';
 import { act, go, set, toast, useGame, useUi } from '../store';
-import { jump, days, Modal, money, num, Panel, Seg, toggle } from '../bits';
+import { jump, days, Modal, money, num, Panel, Seg, Stat, toggle, usePhone } from '../bits';
 import { CostTable, EventFacts, entryOf, surfaceText, TripEditor } from '../Trip';
 
 type Sort = 'date' | 'miles' | 'total' | 'pto' | 'permile';
@@ -32,6 +46,8 @@ export function MapScreen() {
   const [level, setLevel] = useState<'regional' | 'national'>('regional'),
     [cmp, setCmp] = useState<string[]>([]),
     [comparing, setComparing] = useState(false);
+  const phone = usePhone(),
+    list = phone && ui.list;
   const all = useMemo(
       () =>
         eventsIn(g, season)
@@ -70,24 +86,25 @@ export function MapScreen() {
     };
   const gone = all.filter(over).length,
     timely = ui.past ? all : all.filter((r) => !over(r)),
-    rows = timely.filter((r) => fits(r.ev.id)),
+    // Your own plans stay listed, so changing a trip never makes it vanish.
+    rows = timely.filter((r) => (r.mine && live(r.mine)) || fits(r.ev.id)),
     // Until they have finished one, say which of these would make a good first.
     starters = useMemo(() => (teaching(g) && !learned(g) ? openers(g) : []), [g]),
     good = (id: string) => starters.findIndex((o) => o.id === id && o.season === season),
-    picks = cmp.filter((id) => rows.some((r) => r.ev.id === id)),
-    asked = all.find((r) => r.ev.id === ui.event);
-  const selId =
-    (asked && over(asked) && !ui.past ? null : ui.event) ??
-    rows.find((r) => r.mine && live(r.mine))?.ev.id ??
-    rows.find((r) => good(r.ev.id) === 0)?.ev.id ??
-    rows.filter((r) => !r.closed).sort((a, b) => a.x.roundTrip - b.x.roundTrip)[0]?.ev.id ??
-    rows[0]?.ev.id ??
-    EVENTS[0].id;
+    picks = cmp.filter((id) => rows.some((r) => r.ev.id === id));
+  // What is on show always belongs to the filters. A rally you asked for goes away when they rule it out.
+  const pick = shown(
+      rows.map((r) => ({ id: r.ev.id, mine: !!r.mine && live(r.mine), closed: r.closed, miles: r.x.roundTrip })),
+      ui.event,
+      rows.find((r) => good(r.ev.id) === 0)?.ev.id,
+    ),
+    selId = pick ?? EVENTS[0].id;
   const ev = eventIn(g, selId, season),
     mine = entryOf(g, selId, season),
     lv = mine ? mine.level : ev.national ? level : 'regional',
     e = mine ?? draft(g, selId, season, lv);
   const closed = !mine && g.day > deadlines(ev, e.start).close,
+    dl = deadlines(ev, e.start),
     rep = g.reports.find((r) => r.event === selId && r.season === season),
     once = estimate(g, e)
       .lines.filter((l) => l.once)
@@ -104,7 +121,7 @@ export function MapScreen() {
           <h1>Event map</h1>
           <p>Every estimate starts at your door in {cityOf(g.home).name}, with your car, your rig and your calendar.</p>
         </div>
-        <div className="row">
+        <div className="row mapfilters">
           {gone > 0 && (
             <button type="button" aria-pressed={ui.past} onClick={() => set({ past: !ui.past })}>
               {ui.past ? 'Hide finished' : `Show ${gone} finished`}
@@ -152,12 +169,25 @@ export function MapScreen() {
           )}
         </div>
       </div>
-      <div className="cols c32 mapcols">
+      {phone && (
+        <div className="viewas">
+          <Seg
+            label="Show rallies as"
+            value={list ? 'list' : 'map'}
+            options={[
+              { id: 'map', label: 'Map' },
+              { id: 'list', label: `List of ${rows.length}` },
+            ]}
+            onChange={(v) => set({ list: v === 'list' })}
+          />
+        </div>
+      )}
+      <div className={`cols c32 mapcols ${list ? 'aslist' : ''}`}>
         <div className="stack first">
-          <MapView rows={rows} sel={selId} onPick={(id) => set({ event: id })} />
+          {!list && <MapView key={`${group}${season}`} rows={rows} sel={selId} onPick={(id) => set({ event: id })} />}
           <Panel
-            title="Compare events"
-            fold="m-list"
+            title={list ? 'Rallies' : 'Compare events'}
+            fold={list ? undefined : 'm-list'}
             hint={`${rows.length} rallies`}
             side={
               <button type="button" disabled={picks.length < 2} onClick={() => setComparing(true)}>
@@ -284,7 +314,7 @@ export function MapScreen() {
             </div>
           </Panel>
         </div>
-        {(rows.length > 0 || group !== 'all') && (
+        {pick && (
           <div className="stack" id="event">
             <Panel title={ev.name} side={<small>{ev.region}</small>}>
               <p className="soft">
@@ -302,6 +332,18 @@ export function MapScreen() {
                 />
               )}
               <div className="stats">
+                <Stat label="Dates" value={fmtSpan(e.start, e.end)} note={yearOf(e.start) === yr ? undefined : yearOf(e.start)} />
+                <Stat label="Surface" value={mainSurface(ev)} note={surfaceText(ev).includes(',') ? surfaceText(ev) : undefined} />
+                {g.day < dl.open ? (
+                  <Stat label="Entries open" value={fmtShort(dl.open)} note={`Close ${fmtShort(dl.close)}`} />
+                ) : (
+                  <Stat
+                    label={g.day > dl.close ? 'Entries closed' : 'Enter by'}
+                    value={fmtShort(dl.close)}
+                    bad={!mine && g.day <= dl.close && dl.close - g.day < 14}
+                    note={g.day < dl.late ? `Price goes up ${fmtShort(dl.late)}` : undefined}
+                  />
+                )}
                 <div className="stat">
                   <span>Expected total</span>
                   <strong>{money(estimate(g, e).total)}</strong>
@@ -667,6 +709,11 @@ function PlanMany({ group, season, onClose }: { group: GroupId; season: number; 
     </Modal>
   );
 }
+/** The surface you will mostly be on. */
+const mainSurface = (ev: (typeof EVENTS)[number]) => {
+  const k = Object.entries(ev.surface).sort((a, b) => b[1] - a[1])[0][0];
+  return k.charAt(0).toUpperCase() + k.slice(1);
+};
 interface PinRow {
   ev: (typeof EVENTS)[number];
   mine?: { status: string };
@@ -682,7 +729,19 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
   const [v, setV] = useState<View>({ x: 0, y: 0, w: MAP_VIEW.w }),
     svg = useRef<SVGSVGElement>(null),
     drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
-  const k = v.w / MAP_VIEW.w;
+  const [px, setPx] = useState(690),
+    [here, setHere] = useState<string[]>([]);
+  useEffect(() => {
+    const o = new ResizeObserver(([x]) => x.contentRect.width && setPx(x.contentRect.width));
+    o.observe(svg.current!);
+    return () => o.disconnect();
+  }, []);
+  // On a small screen markers and names keep a size a thumb can use, whatever the map is scaled to.
+  const u = v.w / px,
+    small = px < 520,
+    k = small ? u * 1.3 : v.w / MAP_VIEW.w,
+    t = small ? u * 0.88 : k,
+    close = v.w < MAP_VIEW.w * 0.55;
   const fit = (n: View): View => {
     const w = Math.min(MAP_VIEW.w, Math.max(140, n.w));
     return { w, x: Math.min(MAP_VIEW.w - w, Math.max(0, n.x)), y: Math.min((MAP_VIEW.w - w) * ratio, Math.max(0, n.y)) };
@@ -692,151 +751,220 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
       const w = Math.min(MAP_VIEW.w, Math.max(140, o.w * f));
       return fit({ w, x: o.x + (o.w - w) * cx, y: o.y + (o.w - w) * ratio * cy });
     });
-  const order = [...rows].sort((a, b) => Number(a.ev.id === sel) - Number(b.ev.id === sel));
-  const s = rows.find((r) => r.ev.id === sel),
-    p = s && project(s.ev.lat, s.ev.lon);
-  // Two rallies share a town. Nudge the second so both can be picked.
-  const seen = new Map<string, number>();
-  const at = new Map(
-    EVENTS.map((ev) => {
-      const q = project(ev.lat, ev.lon),
-        key = `${ev.town}`,
-        n = seen.get(key) ?? 0;
-      seen.set(key, n + 1);
-      return [ev.id, [q[0] + (n % 2) * 15 * k, q[1] + (n % 2) * 5 * k - Math.floor(n / 2) * 14 * k] as [number, number]];
-    }),
-  );
+  const pins = bunch(
+      rows.map((r) => {
+        const [x, y] = project(r.ev.lat, r.ev.lon);
+        return { x, y, r };
+      }),
+      (small ? 30 : 17) * u,
+    ).sort((a, b) => Number(a.of.some((q) => q.r.ev.id === sel)) - Number(b.of.some((q) => q.r.ev.id === sel))),
+    s = rows.find((r) => r.ev.id === sel),
+    p = s && project(s.ev.lat, s.ev.lon),
+    near = rows.filter((r) => here.includes(r.ev.id)),
+    spread = pins.find((c) => c.of.length > 1 && c.of.every((q) => here.includes(q.r.ev.id)));
+  const wide = spread ? Math.max(...spread.of.flatMap((a) => spread.of.map((b) => Math.hypot(a.x - b.x, a.y - b.y)))) : 0;
   return (
-    <div className="map">
-      <svg
-        ref={svg}
-        viewBox={`${v.x} ${v.y} ${v.w} ${v.w * ratio}`}
-        role="group"
-        aria-label="Map of rallies in the US and Canada"
-        onPointerDown={(e) => {
-          drag.current = { x: e.clientX, y: e.clientY, v, moved: false };
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d || !e.buttons) return;
-          const s2 = v.w / svg.current!.clientWidth,
-            dx = (e.clientX - d.x) * s2,
-            dy = (e.clientY - d.y) * s2;
-          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) d.moved = true;
-          if (d.moved) setV(fit({ w: d.v.w, x: d.v.x - dx, y: d.v.y - dy }));
-        }}
-        onPointerLeave={() => {
-          drag.current = null;
-        }}
-      >
-        {outline.map((o) => (
-          <path key={`${o.c}${o.code}`} d={o.d} className={`land ${o.c === 'CA' ? 'ca' : ''}`} strokeWidth={0.8 * k} />
-        ))}
-        {outline
-          .filter((o) => !['DE', 'RI', 'CT', 'NJ', 'MD', 'DC', 'PE', 'MA', 'NH', 'VT'].includes(o.code))
-          .map((o) => (
-            <text key={`t${o.c}${o.code}`} x={o.x} y={o.y} fontSize={10 * k} textAnchor="middle" fill="var(--mapname)">
-              {o.code}
-            </text>
+    <div className="tight">
+      <div className="map">
+        <svg
+          ref={svg}
+          viewBox={`${v.x} ${v.y} ${v.w} ${v.w * ratio}`}
+          role="group"
+          aria-label="Map of rallies in the US and Canada"
+          onPointerDown={(e) => {
+            drag.current = { x: e.clientX, y: e.clientY, v, moved: false };
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (!d || !e.buttons) return;
+            const s2 = v.w / svg.current!.clientWidth,
+              dx = (e.clientX - d.x) * s2,
+              dy = (e.clientY - d.y) * s2;
+            if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) d.moved = true;
+            if (d.moved) setV(fit({ w: d.v.w, x: d.v.x - dx, y: d.v.y - dy }));
+          }}
+          onPointerLeave={() => {
+            drag.current = null;
+          }}
+        >
+          {outline.map((o) => (
+            <path key={`${o.c}${o.code}`} d={o.d} className={`land ${o.c === 'CA' ? 'ca' : ''}`} strokeWidth={0.8 * k} />
           ))}
-        {p && <line x1={hx} y1={hy} x2={p[0]} y2={p[1]} stroke="var(--ink)" strokeWidth={1.8 * k} strokeDasharray={`${5 * k} ${4 * k}`} />}
-        {order.map(({ ev, mine, closed, rep, e, x }) => {
-          const [cx, cy] = at.get(ev.id)!,
-            on = ev.id === sel,
-            r = (on ? 10 : 7.5) * k;
-          const fill = rep
-            ? '#256b41'
-            : mine?.status === 'entered' || mine?.status === 'active'
-              ? '#f2c200'
-              : closed
-                ? 'var(--shut)'
-                : '#fff';
-          return (
-            <g
-              key={ev.id}
-              className="pin"
-              role="button"
-              tabIndex={0}
-              aria-label={`${ev.name}, ${ev.town} ${ev.state}, ${fmtSpan(e.start, e.end)}, about ${money(x.total)}`}
-              aria-pressed={on}
-              onClick={() => {
-                if (!drag.current?.moved) onPick(ev.id);
-              }}
-              onKeyDown={(k2) => {
-                if (k2.key === 'Enter' || k2.key === ' ') {
-                  k2.preventDefault();
+          {outline
+            .filter((o) => !['DE', 'RI', 'CT', 'NJ', 'MD', 'DC', 'PE', 'MA', 'NH', 'VT'].includes(o.code))
+            .map((o) => (
+              <text key={`t${o.c}${o.code}`} x={o.x} y={o.y} fontSize={small ? 8 * u : 10 * k} textAnchor="middle" fill="var(--mapname)">
+                {o.code}
+              </text>
+            ))}
+          {p && (
+            <line x1={hx} y1={hy} x2={p[0]} y2={p[1]} stroke="var(--ink)" strokeWidth={1.8 * k} strokeDasharray={`${5 * k} ${4 * k}`} />
+          )}
+          {pins.map((c) => {
+            const own = c.of.find((q) => q.r.ev.id === sel),
+              { ev, mine, rep, e, x } = (own ?? c.of[0]).r,
+              many = c.of.length > 1,
+              on = !!own,
+              any = (f: (r: PinRow) => boolean) => c.of.some((q) => f(q.r)),
+              entered = any((r) => r.mine?.status === 'entered' || r.mine?.status === 'active'),
+              fill = entered ? '#f2c200' : any((r) => !r.rep && !r.closed) ? '#fff' : rep ? '#256b41' : 'var(--shut)',
+              r = (many ? (on ? 11.5 : 10) : on ? 10 : 7.5) * k,
+              say = `${ev.name}, ${fmtSpan(e.start, e.end)}, about ${money(x.total)}`,
+              go = () => {
+                if (many) setHere(c.of.map((q) => q.r.ev.id));
+                else {
+                  setHere([]);
                   onPick(ev.id);
                 }
-              }}
+              };
+            return (
+              <g
+                key={c.of.map((q) => q.r.ev.id).join()}
+                className="pin"
+                role="button"
+                tabIndex={0}
+                aria-label={
+                  many
+                    ? `${c.of.length} rallies near ${ev.town}, ${ev.state}. Show them`
+                    : `${ev.name}, ${ev.town} ${ev.state}, ${say.slice(ev.name.length + 2)}`
+                }
+                aria-pressed={on}
+                onClick={() => {
+                  if (!drag.current?.moved) go();
+                }}
+                onKeyDown={(k2) => {
+                  if (k2.key === 'Enter' || k2.key === ' ') {
+                    k2.preventDefault();
+                    go();
+                  }
+                }}
+              >
+                <title>{many ? c.of.map((q) => q.r.ev.name).join(', ') : say}</title>
+                <circle cx={c.x} cy={c.y} r={small ? 21 * u : 13 * k} fill="transparent" />
+                <circle cx={c.x} cy={c.y} r={r} fill={fill} stroke={on ? '#b02a18' : 'var(--ink)'} strokeWidth={(on ? 3.5 : 2) * k} />
+                {!many && mine?.status === 'planned' && <circle cx={c.x} cy={c.y} r={3.2 * k} fill="#17211c" />}
+                {many && (
+                  <text
+                    className="n"
+                    x={c.x}
+                    y={c.y + 4.6 * k}
+                    fontSize={13 * k}
+                    textAnchor="middle"
+                    style={{ fill: fill === '#fff' || fill === '#f2c200' ? '#17211c' : '#fff' }}
+                  >
+                    {c.of.length}
+                  </text>
+                )}
+                {(on || (close && !many)) && (
+                  <text
+                    x={c.x}
+                    y={c.y + (on && c.y >= hy ? 14 * k + 11 * t : -15 * k)}
+                    fontSize={14 * t}
+                    strokeWidth={4 * t}
+                    textAnchor={c.x > v.x + v.w * 0.82 ? 'end' : c.x < v.x + v.w * 0.18 ? 'start' : 'middle'}
+                  >
+                    {ev.name}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          <g pointerEvents="none">
+            <rect x={hx - 6 * k} y={hy - 6 * k} width={12 * k} height={12 * k} fill="#b02a18" stroke="#fff" strokeWidth={2 * k} />
+            <text
+              x={hx}
+              y={hy + (p && p[1] >= hy ? -11 : 20) * k}
+              fontSize={13 * t}
+              textAnchor="middle"
+              fontWeight={600}
+              fill="var(--ink)"
+              style={{ paintOrder: 'stroke', stroke: 'var(--land)', strokeWidth: 4 * k }}
             >
-              <title>{`${ev.name}, ${fmtSpan(e.start, e.end)}, about ${money(x.total)}`}</title>
-              <circle cx={cx} cy={cy} r={13 * k} fill="transparent" />
-              <circle cx={cx} cy={cy} r={r} fill={fill} stroke={on ? '#b02a18' : 'var(--ink)'} strokeWidth={(on ? 3.5 : 2) * k} />
-              {mine?.status === 'planned' && <circle cx={cx} cy={cy} r={3.2 * k} fill="#17211c" />}
-              {(on || k < 0.55) && (
-                <text
-                  x={cx}
-                  y={cy + (on && cy >= hy ? 26 : -15) * k}
-                  fontSize={14 * k}
-                  strokeWidth={4 * k}
-                  textAnchor={cx > v.x + v.w * 0.85 ? 'end' : cx < v.x + v.w * 0.15 ? 'start' : 'middle'}
-                >
-                  {ev.name}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        <g pointerEvents="none">
-          <rect x={hx - 6 * k} y={hy - 6 * k} width={12 * k} height={12 * k} fill="#b02a18" stroke="#fff" strokeWidth={2 * k} />
-          <text
-            x={hx}
-            y={hy + (p && p[1] >= hy ? -11 : 20) * k}
-            fontSize={13 * k}
-            textAnchor="middle"
-            fontWeight={600}
-            fill="var(--ink)"
-            style={{ paintOrder: 'stroke', stroke: 'var(--land)', strokeWidth: 4 * k }}
-          >
-            Home
-          </text>
-        </g>
-      </svg>
-      <div className="zoom">
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(0.65)}>
-          +
-        </button>
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(1.5)}>
-          −
-        </button>
-        {v.w < MAP_VIEW.w && (
-          <button type="button" aria-label="Show whole map" title="Whole map" onClick={() => setV({ x: 0, y: 0, w: MAP_VIEW.w })}>
-            ⤢
+              Home
+            </text>
+          </g>
+        </svg>
+        <div className="zoom">
+          <button type="button" aria-label="Zoom in" onClick={() => zoom(0.65)}>
+            +
           </button>
-        )}
+          <button type="button" aria-label="Zoom out" onClick={() => zoom(1.5)}>
+            −
+          </button>
+          {v.w < MAP_VIEW.w && (
+            <button type="button" aria-label="Show whole map" title="Whole map" onClick={() => setV({ x: 0, y: 0, w: MAP_VIEW.w })}>
+              ⤢
+            </button>
+          )}
+        </div>
+        <div className="key">
+          <span>
+            <i style={{ background: '#fff' }} />
+            Open
+          </span>
+          <span>
+            <i style={{ background: 'radial-gradient(#17211c 30%, #fff 35%)' }} />
+            Planned
+          </span>
+          <span>
+            <i style={{ background: '#f2c200' }} />
+            Entered
+          </span>
+          <span>
+            <i style={{ background: '#256b41' }} />
+            Done
+          </span>
+          <span>
+            <i style={{ background: 'var(--shut)' }} />
+            Closed
+          </span>
+        </div>
       </div>
-      <div className="key">
-        <span>
-          <i style={{ background: '#fff' }} />
-          Open
-        </span>
-        <span>
-          <i style={{ background: 'radial-gradient(#17211c 30%, #fff 35%)' }} />
-          Planned
-        </span>
-        <span>
-          <i style={{ background: '#f2c200' }} />
-          Entered
-        </span>
-        <span>
-          <i style={{ background: '#256b41' }} />
-          Done
-        </span>
-        <span>
-          <i style={{ background: 'var(--shut)' }} />
-          Closed
-        </span>
-      </div>
+      {near.length > 1 && (
+        <div className="panel here" role="group" aria-label="Rallies at this marker">
+          <div className="row sb">
+            <b>{near.length} rallies here</b>
+            <span className="row">
+              {spread && wide > 20 * u && v.w > 150 && (
+                <button
+                  type="button"
+                  className="small"
+                  onClick={() => {
+                    const w = Math.min(v.w * 0.6, Math.max(140, wide * 2.2));
+                    setV(fit({ w, x: spread.x - w / 2, y: spread.y - (w * ratio) / 2 }));
+                    setHere([]);
+                  }}
+                >
+                  Zoom in
+                </button>
+              )}
+              <button type="button" className="small quiet" onClick={() => setHere([])}>
+                Close
+              </button>
+            </span>
+          </div>
+          <ul className="list">
+            {near.map((r) => (
+              <li key={r.ev.id}>
+                <button
+                  type="button"
+                  className="choice"
+                  aria-pressed={r.ev.id === sel}
+                  onClick={() => {
+                    setHere([]);
+                    onPick(r.ev.id);
+                  }}
+                >
+                  {r.ev.name}
+                  <small>
+                    {fmtSpan(r.e.start, r.e.end)}, {r.ev.town}, {r.ev.state}. About {money(r.x.total)}
+                  </small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

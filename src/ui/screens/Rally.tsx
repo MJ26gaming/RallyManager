@@ -35,7 +35,7 @@ import { SKILL_NAME } from '../../sim/career';
 import * as R from '../../sim/rally';
 import { departing, goHome, startWeekend } from '../../sim/tick';
 import { bestTires, tirePrice } from '../../sim/vehicles';
-import type { Aggro, EventReport, GameState, Skill, Surf, SvcTask } from '../../sim/types';
+import type { Stage, Aggro, EventReport, GameState, Skill, Surf, SvcTask } from '../../sim/types';
 import { act, go, set, toast, useGame } from '../store';
 import { count, Bar, CardTable, Empty, money, num, Panel, Seg, Stat, days } from '../bits';
 import { TireCard } from './Garage';
@@ -43,6 +43,7 @@ import { ptoWord } from '../Trip';
 import { realTotal } from '../../sim/reckon';
 import { rims, swapEnds } from '../../sim/wheels';
 import { Who } from '../RivalCard';
+import { Wx } from '../Wx';
 import { KNACK } from '../../sim/knack';
 import { clockAt, nightAfter, serviceName, spell } from '../../sim/night';
 import { Board } from '../Board';
@@ -355,6 +356,7 @@ function Timing({ g }: { g: GameState }) {
       <div>
         <dt>Road</dt>
         <dd>
+          <Wx s={R.skyOf(r, st)} />
           {R.SURF_NAME[R.skyOf(r, st)]}
           <small>
             {st.surface}
@@ -776,7 +778,8 @@ function Forecast({ g, loops }: { g: GameState; loops: number[] }) {
         <tr>
           <th>Forecast</th>
           {SKY.map((s) => (
-            <th key={s} className="r">
+            <th key={s} className="r nowrap">
+              <Wx s={s} />
               {R.SURF_NAME[s]}
             </th>
           ))}
@@ -937,6 +940,18 @@ function Go({ g, off }: { g: GameState; off?: boolean }) {
     z = left[left.length - 1].n;
   return (
     <div className="row dock">
+      <div className="ph pacenow">
+        <span>
+          <b>{R.AGGRO[r.aggro].name}</b>
+          <small>
+            {' '}
+            {odds(g, r.aggro, left).off}% off the road, {odds(g, r.aggro, left).mech}% breaks
+          </small>
+        </span>
+        <button type="button" className="small quiet" onClick={() => document.getElementById('pace')?.scrollIntoView({ block: 'center' })}>
+          Change pace
+        </button>
+      </div>
       <button type="button" className="go" disabled={off} onClick={() => act((s) => R.drive(s, how))}>
         {how === 'stage' || (how === 'loop' && a === z)
           ? `Start SS${a}`
@@ -952,18 +967,23 @@ function Go({ g, off }: { g: GameState; off?: boolean }) {
     </div>
   );
 }
+/** Chances over the rest of the loop, in percent. */
+function odds(g: GameState, a: Aggro, left: Stage[]) {
+  const st = g.rally!.stages[g.rally!.next],
+    miles = left.reduce((s, x) => s + x.miles, 0);
+  return {
+    off: Math.round(100 * (1 - left.reduce((p, s) => p * (1 - R.incidentRisk(g, s, a)), 1))),
+    mech: Math.round(100 * (1 - COMPS.reduce((p, k) => p * (1 - R.mechRisk(g, { ...st, miles }, a, k)), 1))),
+  };
+}
 function AggroPick({ g }: { g: GameState }) {
   const r = g.rally!,
-    st = r.stages[r.next],
     left = R.loopStages(r).filter((s) => s.n > r.next);
-  const pct = (a: Aggro) => Math.round(100 * (1 - left.reduce((p, s) => p * (1 - R.incidentRisk(g, s, a)), 1)));
-  const mech = (a: Aggro) =>
-    Math.round(
-      100 * (1 - COMPS.reduce((p, k) => p * (1 - R.mechRisk(g, { ...st, miles: left.reduce((s, x) => s + x.miles, 0) }, a, k)), 1)),
-    );
+  const pct = (a: Aggro) => odds(g, a, left).off,
+    mech = (a: Aggro) => odds(g, a, left).mech;
   return (
     <>
-      <div className="aggro">
+      <div className="aggro" id="pace">
         {(Object.keys(R.AGGRO) as Aggro[]).map((a) => (
           <button
             key={a}
@@ -998,7 +1018,13 @@ function StageCard({ g }: { g: GameState }) {
   const quick = R.speedFactors(g),
     s = r.stages[x.n - 1],
     left = R.loopStages(r).filter((y) => y.n > x.n).length;
-  const run = r.results.slice(r.ranFrom ?? r.results.length - 1, -1);
+  const from = r.ranFrom ?? r.results.length - 1,
+    run = r.results.slice(from, -1),
+    was = r.results
+      .slice(0, from)
+      .reverse()
+      .find((y) => y.place),
+    up = was && x.place ? was.place! - x.place : 0;
   return (
     <div className="report" aria-live="polite">
       {run.length > 0 && (
@@ -1025,24 +1051,45 @@ function StageCard({ g }: { g: GameState }) {
           SS{x.n}, {s.name}, {s.miles} miles
         </h3>
         <small>
+          <Wx s={R.skyOf(r, s)} />
           {R.SURF_NAME[R.skyOf(r, s)]}, {R.AGGRO[x.aggro].name.toLowerCase()}
         </small>
       </div>
       {x.time !== null && (
-        <div className="row">
-          <span className="big">{R.clock(x.time)}</span>
-          <span>
-            P{x.pos} in class{x.gap > 0.05 ? `, ${R.clock(x.gap)} off the best` : ', fastest in class'}
-            <br />
-            <small>
-              Speed factor {R.sf(quick.stages[x.n - 1]?.get('you'))}
-              {quick.stages[x.n - 1]?.get('you')
-                ? ''
-                : [...quick.stages[x.n - 1].values()].some((v) => v)
-                  ? ', too far off the average to count'
-                  : ', because this stage counts for nobody'}
-            </small>
-          </span>
+        <div className="tally">
+          {x.place && (
+            <div>
+              <span className="big">P{x.place}</span>
+              <span>
+                in class
+                <br />
+                <small className={up > 0 ? 'pos' : up < 0 ? 'neg' : ''}>
+                  {!was ? (
+                    'After the first stage'
+                  ) : up ? (
+                    <b>{`${up > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(up)} since SS${was.n}`}</b>
+                  ) : (
+                    `Same as after SS${was.n}`
+                  )}
+                </small>
+              </span>
+            </div>
+          )}
+          <div>
+            <span className="big">{R.clock(x.time)}</span>
+            <span>
+              {x.gap > 0.05 ? `P${x.pos} on this stage, ${R.clock(x.gap)} off the best` : 'Fastest in class on this stage'}
+              <br />
+              <small>
+                Speed factor {R.sf(quick.stages[x.n - 1]?.get('you'))}
+                {quick.stages[x.n - 1]?.get('you')
+                  ? ''
+                  : [...quick.stages[x.n - 1].values()].some((v) => v)
+                    ? ', too far off the average to count'
+                    : ', because this stage counts for nobody'}
+              </small>
+            </span>
+          </div>
         </div>
       )}
       {x.lines.map((l, i) => (
@@ -1069,6 +1116,7 @@ function StageControl({ g }: { g: GameState }) {
         title={`SS${st.n}, ${st.name}`}
         side={
           <span>
+            <Wx s={w} />
             {st.miles} miles, {st.surface}, {R.SURF_NAME[w].toLowerCase()}
             {st.night ? ', dark' : ''}
           </span>

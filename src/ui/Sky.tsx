@@ -3,6 +3,7 @@ import { AHEAD, needsWinter, outlook, winterTires } from '../sim/outlook';
 import { eventOf } from '../sim/plan';
 import type { Entry, GameState } from '../sim/types';
 import { count } from './bits';
+import { Wx } from './Wx';
 
 /** The forecast for a trip, from ten days out. Before that there is nothing worth printing. */
 export function Sky({ g, e }: { g: GameState; e: Entry }) {
@@ -21,9 +22,18 @@ export function Sky({ g, e }: { g: GameState; e: Entry }) {
         <thead>
           <tr>
             <th>Forecast, {ev.town}</th>
-            <th className="r">Dry</th>
-            <th className="r">Rain</th>
-            <th className="r">Snow, ice</th>
+            <th className="r nowrap">
+              <Wx s="dry" />
+              Dry
+            </th>
+            <th className="r nowrap">
+              <Wx s="wet" />
+              Rain
+            </th>
+            <th className="r nowrap">
+              <Wx s="snow" />
+              Snow, ice
+            </th>
           </tr>
         </thead>
         <tbody>

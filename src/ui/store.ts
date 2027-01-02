@@ -13,6 +13,8 @@ interface Ui {
   screen: Screen;
   event: string | null;
   past: boolean;
+  /** On a phone, rallies as a list instead of a map. */
+  list: boolean;
   plan: string | null;
   tab: string | null;
   season: number | null;
@@ -28,6 +30,7 @@ let ui: Ui = {
   screen: 'dashboard',
   event: null,
   past: false,
+  list: false,
   plan: null,
   tab: null,
   season: null,

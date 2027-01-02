@@ -1296,9 +1296,43 @@ button.on {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 560px) {
-  .pickjob {
-    grid-template-columns: minmax(0, 1fr);
+/* On phones the cards are names only, and the one you picked tells its story underneath. */
+@media (max-width: 620px) {
+  .pickjob button {
+    padding: 9px 10px;
+    font-size: 14px;
+  }
+  .pickjob small {
+    display: none;
+  }
+}
+.onlyphone {
+  display: none;
+}
+@media (max-width: 620px) {
+  .onlyphone {
+    display: block;
+  }
+}
+.startbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  background: var(--field);
+  border-top: 1px solid var(--line2);
+}
+.startbar .go {
+  font-size: 18px;
+  padding: 10px 26px;
+}
+@media (max-width: 620px) {
+  .startbar {
+    display: grid;
+    text-align: center;
   }
 }
 .pickjob button {
@@ -1313,6 +1347,75 @@ button.on {
   box-shadow: inset 0 0 0 2px var(--edge);
   border-color: var(--edge);
   background: var(--paper);
+}
+
+/* Rallies as a map or a list, on phones */
+@media (max-width: 620px) {
+  .map .key {
+    position: static;
+    justify-content: center;
+  }
+  .mapfilters .f {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+  .mapfilters .f select {
+    width: 100%;
+  }
+}
+.viewas {
+  margin-bottom: 10px;
+}
+.viewas .seg {
+  display: flex;
+}
+.viewas .seg button {
+  flex: 1;
+}
+.here .list {
+  max-height: 340px;
+  overflow: auto;
+}
+.here .choice[aria-pressed='true'] {
+  border-color: var(--edge);
+}
+.pin text.n {
+  stroke: none;
+}
+.wx {
+  vertical-align: -3px;
+  margin-right: 4px;
+  flex: none;
+}
+/* A stage result: the time, and where it leaves you. */
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  align-items: center;
+}
+.tally > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.report .tally .big {
+  font-size: 38px;
+}
+.thumb {
+  width: 76px;
+  flex: none;
+}
+.carcell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pacenow {
+  flex: 1 0 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Shared helpers */
@@ -1408,6 +1511,9 @@ button.on {
   }
   .mapcols .first > .panel {
     order: 3;
+  }
+  .mapcols.aslist .first > .panel {
+    order: 1;
   }
 }
 /* One row, whatever the numbers say. The name of the next event gives way first. */
@@ -1812,6 +1918,15 @@ button.on {
   .ph {
     display: inline;
   }
+  .ph.pacenow {
+    display: flex;
+  }
+  .dock {
+    flex-wrap: wrap;
+  }
+  .thumb {
+    width: 58px;
+  }
   td.r small,
   td.r button.quiet {
     white-space: normal;
@@ -2042,23 +2157,6 @@ i.train {
 .agenda li span {
   text-align: left;
   min-width: 0;
-}
-.track {
-  display: flex;
-  gap: 4px;
-  margin: 2px 0 6px;
-}
-.track i {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--line2);
-}
-.track i.y {
-  background: var(--green-fill);
-}
-.track i.now {
-  background: var(--board);
 }
 .agenda.one li {
   grid-template-columns: 10px 1fr;
