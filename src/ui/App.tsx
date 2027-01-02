@@ -11,7 +11,7 @@ import { car } from '../sim/core';
 import { Names } from './Names';
 import { act, closeGame, flush, go, set, toast, useGame, useUi, type Screen } from './store';
 import { exportGame } from './db';
-import { Catch, CopyReminder, HowSafe, Offline, Taken } from './Keep';
+import { Catch, CopyReminder, Counted, HowSafe, Offline, Taken } from './Keep';
 import { FirstSteps, Terms, Tip } from './Intro';
 import { Fresh, ShowAll } from './Later';
 import { isOpen } from '../sim/unfold';
@@ -275,6 +275,7 @@ function Play() {
             <Look />
           </div>
           <Offline />
+          <Counted />
           <details>
             <summary>Change your name or the team's</summary>
             <Names />

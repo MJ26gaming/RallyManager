@@ -101,6 +101,19 @@ export function Offline() {
     </details>
   );
 }
+export function Counted() {
+  return (
+    <details>
+      <summary>What gets counted</summary>
+      <div className="tight">
+        <p>
+          The site counts visits with Cloudflare Web Analytics: roughly where from, which browser, and how fast it loaded. It uses no
+          cookies. Your career, your names and what you do in the game stay in this browser. An ad blocker that stops it does no harm.
+        </p>
+      </div>
+    </details>
+  );
+}
 /** The same career in two tabs. Only the newer one saves. */
 export function Taken() {
   return (

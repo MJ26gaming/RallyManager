@@ -24,6 +24,8 @@
       var retrying = false;
       addEventListener('error', function (e) {
         var n = e.target && e.target.tagName;
+        // Only the game's own files. A blocked visit counter is no reason to reload.
+        if (e.target && e.target.src && e.target.src.indexOf(location.origin + '/') !== 0) return;
         if (retrying || (n !== 'SCRIPT' && !(n === 'LINK' && e.target.rel === 'stylesheet'))) return;
         retrying = true;
         var k = 'privateer-retry', c = 0;

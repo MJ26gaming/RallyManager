@@ -1,5 +1,9 @@
 # What changed
 
+## v0.45.1
+
+The site now counts visits with Cloudflare Web Analytics, which uses no cookies and sees nothing of your career. Save and menu says what is counted. Blocking it does no harm.
+
 ## v0.45
 
 The fields are recounted from two full seasons of real results, and eight cars people really bring are in the game: Subaru BRZ, Golf Mk2, Lexus IS250 and IS350, Escort Mk2, Honda CRX, Legacy Turbo and, for somebody with a barn and no sense, an AMC AMX. You will meet fewer Corollas and a surprising number of Lexuses. A stage that only just counted toward your speed factor no longer reads as 0 in the report.
