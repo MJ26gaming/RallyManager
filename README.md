@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.47**: the event map keeps to its filters and groups rallies that are too close to tap, an entry leaves an itemized receipt, a career starts in one tap with the details tucked away, and stage results lead with the places you gained or lost. It runs entirely in the browser, with no server, account or API key. The public site counts visits with Cloudflare Web Analytics, without cookies. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.47.1**: the event map keeps to its filters and groups rallies that are too close to tap, an entry leaves an itemized receipt, a career starts in one tap with the details tucked away, and stage results lead with the places you gained or lost. It runs entirely in the browser, with no server, account or API key. The public site counts visits with Cloudflare Web Analytics, without cookies. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

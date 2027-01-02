@@ -1363,6 +1363,21 @@ button.on {
     width: 100%;
   }
 }
+/* Beside the map it is only for the keyboard. Below it, it saves scrolling back up. */
+@media (min-width: 1181px) {
+  .backto:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.cost tfoot .left td {
+  font-weight: 400;
+}
 .viewas {
   margin-bottom: 10px;
 }

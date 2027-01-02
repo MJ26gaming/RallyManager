@@ -24,10 +24,10 @@ import {
   shown,
   slateCost,
 } from '../../sim/slate';
-import { openers } from '../../sim/opener';
+import { besides, openers } from '../../sim/opener';
 import { learned, teaching } from '../../sim/intro';
 import { act, go, set, toast, useGame, useUi } from '../store';
-import { jump, days, Modal, money, num, Panel, Seg, Stat, toggle, usePhone } from '../bits';
+import { back, jump, days, Modal, money, num, Panel, Seg, Stat, toggle, usePhone } from '../bits';
 import { CostTable, EventFacts, entryOf, surfaceText, TripEditor } from '../Trip';
 
 type Sort = 'date' | 'miles' | 'total' | 'pto' | 'permile';
@@ -47,7 +47,13 @@ export function MapScreen() {
     [cmp, setCmp] = useState<string[]>([]),
     [comparing, setComparing] = useState(false);
   const phone = usePhone(),
-    list = phone && ui.list;
+    list = phone && ui.list,
+    [via, setVia] = useState<'row' | 'pin'>('pin'),
+    open1 = (id: string, from: 'row' | 'pin') => {
+      set({ event: id });
+      setVia(from);
+      jump('event', from === 'pin');
+    };
   const all = useMemo(
       () =>
         eventsIn(g, season)
@@ -106,9 +112,9 @@ export function MapScreen() {
   const closed = !mine && g.day > deadlines(ev, e.start).close,
     dl = deadlines(ev, e.start),
     rep = g.reports.find((r) => r.event === selId && r.season === season),
-    once = estimate(g, e)
-      .lines.filter((l) => l.once)
-      .reduce((s, l) => s + l.amt, 0);
+    firsts = estimate(g, e).lines.filter((l) => l.once),
+    once = firsts.reduce((s, l) => s + l.amt, 0),
+    geared = firsts.some((l) => l.label === 'Your safety gear');
   const Th = ({ k, children }: { k: Sort; children: string }) => (
     <button type="button" className="quiet" aria-pressed={sort === k} onClick={() => setSort(k)}>
       {children}
@@ -184,7 +190,7 @@ export function MapScreen() {
       )}
       <div className={`cols c32 mapcols ${list ? 'aslist' : ''}`}>
         <div className="stack first">
-          {!list && <MapView key={`${group}${season}`} rows={rows} sel={selId} onPick={(id) => set({ event: id })} />}
+          {!list && <MapView key={`${group}${season}`} rows={rows} sel={selId} onPick={(id) => open1(id, 'pin')} />}
           <Panel
             title={list ? 'Rallies' : 'Compare events'}
             fold={list ? undefined : 'm-list'}
@@ -250,10 +256,8 @@ export function MapScreen() {
                           type="button"
                           className="quiet"
                           style={{ textAlign: 'left' }}
-                          onClick={() => {
-                            set({ event: v.id });
-                            jump('event');
-                          }}
+                          data-row={v.id}
+                          onClick={() => open1(v.id, 'row')}
                         >
                           {v.name}
                         </button>
@@ -316,7 +320,25 @@ export function MapScreen() {
         </div>
         {pick && (
           <div className="stack" id="event">
-            <Panel title={ev.name} side={<small>{ev.region}</small>}>
+            <Panel
+              title={ev.name}
+              side={
+                <span className="row">
+                  <small>{ev.region}</small>
+                  <button
+                    type="button"
+                    className="small quiet backto"
+                    onClick={() => {
+                      const row = `[data-row="${selId}"]`,
+                        pin = `[data-pins~="${selId}"]`;
+                      back(...(via === 'pin' ? [pin, row] : [row, pin]));
+                    }}
+                  >
+                    {via === 'pin' && !list ? 'Back to map' : 'Back to list'}
+                  </button>
+                </span>
+              }
+            >
               <p className="soft">
                 {ev.town}, {ev.state}. {SERIES_NAME[ev.series]}.
               </p>
@@ -360,12 +382,21 @@ export function MapScreen() {
               {!mine && good(selId) >= 0 && (
                 <p className="note">
                   <b>{good(selId) === 0 ? 'A good first rally.' : 'This would do as a first rally.'}</b> Close enough, on gravel, and you
-                  can pay for it without borrowing.{good(selId) === 0 ? ' Nothing that suits you as well comes sooner.' : ''}
+                  can pay for it without borrowing.{' '}
+                  {good(selId) === 0
+                    ? starters[1] && besides(starters[0], starters[1])
+                    : `${starters[0].name} on ${fmtShort(starters[0].start)} suits you a little better.`}
                 </p>
               )}
               {once > 0 && !rep && (
                 <p className="soft">
-                  The total includes {money(once)} you pay {g.gear ? 'once a year for the license' : 'once, for a license and safety gear'}.
+                  The total includes {money(once)} you {e.paidDay >= 0 ? 'paid' : 'pay'}{' '}
+                  {firsts.length === 1
+                    ? geared
+                      ? 'once, for safety gear'
+                      : 'once a year for the license'
+                    : 'once, for a license and safety gear'}
+                  .
                 </p>
               )}
               {means.get(selId) && means.get(selId)!.reach !== 'ok' && (
@@ -821,6 +852,7 @@ function MapView({ rows, sel, onPick }: { rows: PinRow[]; sel: string; onPick: (
               <g
                 key={c.of.map((q) => q.r.ev.id).join()}
                 className="pin"
+                data-pins={c.of.map((q) => q.r.ev.id).join(' ')}
                 role="button"
                 tabIndex={0}
                 aria-label={

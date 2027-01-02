@@ -1020,11 +1020,7 @@ function StageCard({ g }: { g: GameState }) {
     left = R.loopStages(r).filter((y) => y.n > x.n).length;
   const from = r.ranFrom ?? r.results.length - 1,
     run = r.results.slice(from, -1),
-    was = r.results
-      .slice(0, from)
-      .reverse()
-      .find((y) => y.place),
-    up = was && x.place ? was.place! - x.place : 0;
+    { up, word } = R.moved(r);
   return (
     <div className="report" aria-live="polite">
       {run.length > 0 && (
@@ -1063,15 +1059,7 @@ function StageCard({ g }: { g: GameState }) {
               <span>
                 in class
                 <br />
-                <small className={up > 0 ? 'pos' : up < 0 ? 'neg' : ''}>
-                  {!was ? (
-                    'After the first stage'
-                  ) : up ? (
-                    <b>{`${up > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(up)} since SS${was.n}`}</b>
-                  ) : (
-                    `Same as after SS${was.n}`
-                  )}
-                </small>
+                <small className={up > 0 ? 'pos' : up < 0 ? 'neg' : ''}>{up ? <b>{word}</b> : word}</small>
               </span>
             </div>
           )}

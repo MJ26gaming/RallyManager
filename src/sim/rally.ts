@@ -20,7 +20,7 @@ export {
 } from './rally/start';
 export { loopOf, loopStages, takenTires, presetTires, mountTire, carryTire, buyAtEvent, startLoop, type Preset } from './rally/fitting';
 export { ruts, skyOf, paceFactors, incidentRisk, mechRisk, SETTING, settingPace, settingFor, type Setting } from './rally/pace';
-export { runStage, standings, drive } from './rally/stage';
+export { runStage, standings, drive, moved } from './rally/stage';
 export { eventFactor, sf, speedFactors, stageFactors } from './rally/speed';
 export { snagChoices, strapOdds, fixOdds, resolveSnag, retire, type SnagChoice } from './rally/snag';
 export {

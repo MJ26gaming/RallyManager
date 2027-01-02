@@ -87,6 +87,12 @@ export function CostTable({ g, e }: { g: GameState; e: Entry }) {
           <td>Expected total</td>
           <td className="r">{money(x.total)}</td>
         </tr>
+        {x.cash < x.total && (
+          <tr className="left">
+            <td>{money(x.total - x.cash)} paid, still to come</td>
+            <td className="r">{money(x.cash)}</td>
+          </tr>
+        )}
       </tfoot>
     </table>
   );
@@ -480,6 +486,12 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
             <dt>Whole trip</dt>
             <dd>{money(x.total)}</dd>
           </div>
+          {x.cash < x.total && (
+            <div>
+              <dt>Of that, already paid</dt>
+              <dd>{money(x.total - x.cash)}</dd>
+            </div>
+          )}
           <div>
             <dt>Savings when home</dt>
             <dd className={after.cash < 0 ? 'neg' : ''}>{money(after.cash)}</dd>

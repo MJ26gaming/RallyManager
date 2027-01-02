@@ -1,5 +1,13 @@
 # What changed
 
+## v0.47.1
+
+- After driving a whole loop in one go, the result compares your place with the first stage of that loop. It used to say "After the first stage", whichever stage it was.
+- A trip keeps its full cost after you enter. The license and safety gear stay in the total, marked as paid, next to what is still to come.
+- Choosing a rally, trip, car or part takes the keyboard to it, so Tab carries on from there. On the event map, "Back to list" or "Back to map" returns to where you were, and saves scrolling on a phone.
+- The guide names the rally that suits you best, and no longer calls it the soonest. If the second choice is sooner, it says so, and says what is worse about it.
+- Tests allow for slower computers.
+
 ## v0.47
 
 **Event map.** The rally on show always belongs to the filters, so you can no longer plan a Central rally while looking at the West. Rallies too close together to tap are drawn as one marker with a number, and tapping it lists them. On a phone you can swap the map for a list. The card shows the dates, the surface and the last day to enter next to the cost.

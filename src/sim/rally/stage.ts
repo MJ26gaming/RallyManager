@@ -442,6 +442,19 @@ const classNow = (g: GameState) => {
     xs = r.field.filter((x) => x.cls === cls && !x.out).sort((a, b) => a.total - b.total);
   return { xs, ahead: xs.filter((x) => x.total <= mine) };
 };
+/** Your place now against the last time you stopped, or against the first stage of this run if you have not stopped yet. */
+export function moved(r: Pick<NonNullable<GameState['rally']>, 'results' | 'ranFrom'>): { up: number; word: string } {
+  const x = r.results[r.results.length - 1],
+    from = r.ranFrom ?? r.results.length - 1,
+    was =
+      r.results
+        .slice(0, from)
+        .reverse()
+        .find((y) => y.place) ?? r.results.slice(from, -1).find((y) => y.place);
+  if (!was || !x.place) return { up: 0, word: x.n === 1 ? 'After the first stage' : `After ${x.n} stages` };
+  const up = was.place! - x.place;
+  return { up, word: up ? `${up > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(up)} since SS${was.n}` : `Same as after SS${was.n}` };
+}
 /** What the stage did to the fight you are in. Nothing on the first stage, when there is no fight yet. */
 function duel(g: GameState, was: ReturnType<typeof classNow>, time: number): string | null {
   const r = g.rally!,

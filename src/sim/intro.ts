@@ -3,7 +3,7 @@ import { boss, car } from './core';
 import { fmtDay, fmtShort } from './dates';
 import { nDays } from './words';
 import { leaveDays } from './people';
-import { openers } from './opener';
+import { besides, openers } from './opener';
 import { deadlines, eventOf, live, nextEntry } from './plan';
 import type { GameState } from './types';
 import { bestTires, readiness } from './vehicles';
@@ -96,7 +96,7 @@ export function lessons(g: GameState): Lesson[] {
       text: again
         ? 'Choose one that leaves you time to fix the car and save up again. Shorter is better. What you learned last time still counts, and so do your license and your helmet.'
         : best
-          ? `${best.name} on ${fmtDay(best.start)} is the soonest one that suits you: on gravel, ${best.miles.toLocaleString('en-US')} miles there and back, ${best.pto ? nDays(best.pto) : 'no days'} off work, about ${usd(Math.round(best.total / 50) * 50)} altogether.${other ? ` ${other.name} on ${fmtShort(other.start)} would do as well.` : ''} Adding one to your plan is free.`
+          ? `${best.name} on ${fmtDay(best.start)} is the one that suits you best: on gravel, ${best.miles.toLocaleString('en-US')} miles there and back, ${best.pto ? nDays(best.pto) : 'no days'} off work, about ${usd(Math.round(best.total / 50) * 50)} altogether.${other ? ` ${besides(best, other)}` : ''} Adding one to your plan is free.`
           : 'Look for one close to home, on gravel, two or three months away. A one-day regional is plenty. Sort the list by total cost if you are not sure. Adding it to your plan is free.',
     },
     {

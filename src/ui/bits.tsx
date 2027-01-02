@@ -121,8 +121,31 @@ export function CardTable({ children }: { children: ReactNode }) {
   );
 }
 /** On narrow screens details sit below the list, so bring them into view after a pick. */
-export const jump = (id: string) => {
-  if (innerWidth <= 1180) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
+/**
+ * Move on to what was just opened. The keyboard goes with it, so the next Tab lands inside instead of on the next row of the list.
+ * `stay` leaves the page where it is, unless somebody using the keyboard would lose sight of where they are.
+ */
+export const jump = (id: string, stay = false) => {
+  const keys = !!document.activeElement?.matches(':focus-visible');
+  requestAnimationFrame(() => {
+    const box = document.getElementById(id),
+      head = box?.querySelector<HTMLElement>('h2') ?? box;
+    if (!box || !head) return;
+    head.tabIndex = -1;
+    head.focus({ preventScroll: true });
+    const { top, bottom } = head.getBoundingClientRect();
+    if ((innerWidth <= 1180 && !stay) || (keys && (top < 90 || bottom > innerHeight - 90))) box.scrollIntoView({ block: 'start' });
+  });
+};
+/** Back to where it was opened from. */
+export const back = (...where: string[]) => {
+  for (const w of where) {
+    const el = document.querySelector<HTMLElement | SVGElement>(w);
+    if (!el) continue;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'center' });
+    return;
+  }
 };
 export function Seg<T extends string>({
   value,

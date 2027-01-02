@@ -1,7 +1,7 @@
 import { needsPassport, canCross } from './travel';
 import { car } from './core';
 import { eventsIn } from './editions';
-import { yearOf } from './dates';
+import { fmtShort, yearOf } from './dates';
 import { calledOff, deadlines, draft, entryFee, estimate, live } from './plan';
 import { afterTrip } from './forecast';
 import type { Entry, GameState } from './types';
@@ -17,6 +17,7 @@ export interface Opener {
   total: number;
   pto: number;
   miles: number;
+  rough: number;
 }
 /** Days to buy a car, sort it out and get an answer about time off. */
 const LEAD = { none: 40, have: 25 };
@@ -46,7 +47,17 @@ export function openers(g: GameState, n = 2): Opener[] {
       const a = afterTrip(g, e);
       if (a.reach !== 'ok' || a.low.cash < keep) continue;
       out.push({
-        o: { id: ev.id, name: ev.name, season, start: e.start, end: e.end, total: x.total, pto: x.ptoDays, miles: x.roundTrip },
+        o: {
+          id: ev.id,
+          name: ev.name,
+          season,
+          start: e.start,
+          end: e.end,
+          total: x.total,
+          pto: x.ptoDays,
+          miles: x.roundTrip,
+          rough: ev.rough,
+        },
         score: e.start - g.day + x.roundTrip / 20 + x.total / 60 + ev.rough * 2,
       });
     }
@@ -54,6 +65,22 @@ export function openers(g: GameState, n = 2): Opener[] {
     .sort((a, b) => a.score - b.score)
     .slice(0, n)
     .map((x) => x.o);
+}
+/** The second choice next to the first, saying what is better and worse about it. Dates and figures have to agree with both. */
+export function besides(best: Opener, other: Opener): string {
+  const on = `${other.name} on ${fmtShort(other.start)}`,
+    far = other.miles - best.miles,
+    dear = Math.round((other.total - best.total) / 50) * 50;
+  if (other.start < best.start) {
+    const but = [
+      far >= 50 && `it is ${far.toLocaleString('en-US')} miles more driving`,
+      dear >= 50 && `${far >= 50 ? '' : 'it '}costs about $${dear.toLocaleString('en-US')} more`,
+      !(far >= 50 || dear >= 50) && (other.rough > best.rough ? 'it is harder on the car' : 'it suits you a little less'),
+    ].filter(Boolean);
+    return `${on} comes sooner, but ${but.join(' and ')}.`;
+  }
+  const and = [far <= -50 && 'closer', dear <= -50 && 'cheaper'].filter(Boolean);
+  return `${on} would do as well${and.length ? `, and is ${and.join(' and ')}` : ''}.`;
 }
 /** Everything that leaves the account when the entry is sent, one line each. */
 export function dueNow(g: GameState, e: Entry): { key: string; label: string; note: string; amt: number }[] {

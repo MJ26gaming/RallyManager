@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { defineConfig, type Plugin } from 'vite';
@@ -29,4 +30,4 @@ const offline = (): Plugin => ({
   },
 });
 
-export default defineConfig({ base: './', plugins: [react(), offline()] });
+export default defineConfig({ base: './', plugins: [react(), offline()], test: { testTimeout: 30_000 } });

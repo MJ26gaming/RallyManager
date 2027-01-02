@@ -345,6 +345,16 @@ export function estimate(g: GameState, e: Entry): Estimate {
       detail: 'Helmet, head restraint, suit, gloves, shoes. Yours to keep',
       once: true,
     });
+  // Bought for this trip and paid for, so it stays part of what the trip costs.
+  const bought = e.paidDay >= 0 ? (e.bill ?? []).slice(1) : [];
+  for (const b of bought)
+    lines.push({
+      key: 'setup',
+      label: b.what === 'safety gear' ? 'Your safety gear' : b.what,
+      amt: b.amt,
+      detail: b.what === 'safety gear' ? 'Paid. Yours to keep' : `Paid. Good for the rest of ${yearOf(e.start)}`,
+      once: true,
+    });
   if (c && needsRestrictor(g, c, ev) && !c.novice)
     lines.push({
       key: 'setup',
@@ -353,7 +363,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
       detail: 'Required on this car until you have four finishes',
     });
   const total = lines.reduce((s, l) => s + l.amt, 0);
-  const paid = (e.paidDay >= 0 ? fee : 0) + (e.rental?.paid ?? 0);
+  const paid = (e.paidDay >= 0 ? fee : 0) + bought.reduce((s, b) => s + b.amt, 0) + (e.rental?.paid ?? 0);
   for (let i = lines.length; i--;)
     if (!lines[i].amt && ['rig', 'tires', 'maintenance', 'rallyfuel'].includes(lines[i].key)) lines.splice(i, 1);
   return {
