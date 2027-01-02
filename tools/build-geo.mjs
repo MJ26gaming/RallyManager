@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { EVENTS, SCHOOLS } from '../src/data/events.ts';
 import { LATER } from '../src/data/later.ts';
 import { HOMES } from '../src/data/moves.ts';
+import { pack } from './pack-geo.mjs';
 import { project } from '../src/data/projection.ts';
 
 const cities = createRequire(import.meta.url)('all-the-cities');
@@ -55,10 +56,10 @@ for (let i = 0; i < batches.length; i += 2) await Promise.all(batches.slice(i, i
 const good = kept.filter((c) => !c.mi.includes(-1));
 console.log('routed', good.length);
 good.sort((a, b) => a.n.localeCompare(b.n));
-fs.writeFileSync(new URL('cities.json', outDir), JSON.stringify({
+fs.writeFileSync(new URL('cities.json', outDir), JSON.stringify(pack({
   dests: dests.map((d) => d.id),
   cities: good.map((c) => [c.n, c.s, c.c, +c.lat.toFixed(3), +c.lon.toFixed(3), c.p, c.mi, c.min]),
-}));
+})));
 
 const src = process.argv[2];
 if (src) {

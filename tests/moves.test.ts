@@ -9,6 +9,7 @@ import { dayFrom, eventDates, fmtShort, yearOf, ymd } from '../src/sim/dates';
 import { eventIn, eventsIn, fire, frozen, homeIn, lifeOf, offWhy, shutdown, thaw } from '../src/sim/editions';
 import { migrate } from '../src/sim/migrate';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
+import { hash } from '../src/sim/rng';
 import { addPlan, towTime } from '../src/sim/plan';
 
 const world = (seed: number) => ({ seed: seed * 7919, vary: 2027, shrink: 2028, moved: 2028 });
@@ -71,6 +72,13 @@ describe('rallies move and stay moved', () => {
     expect(starts / N / Y).toBeLessThan(1);
     expect(stops / N / Y).toBeGreaterThan(0.1);
     expect(stops / N / Y).toBeLessThan(0.7);
+  });
+  it('unpacks the road distances without changing any', () => {
+    expect(road('Seattle|WA', 'pomeroy')).toEqual({ miles: 277, hours: expect.any(Number) });
+    expect(road('Boston|MA', 'newry').miles).toBe(176);
+    expect(road('Calgary|AB', 'invermere').miles).toBe(171);
+    // Every distance and time as OSRM gave them, before packing.
+    expect(hash(JSON.stringify(CITIES.map((c) => [c.id, c.mi, c.min])))).toBe(-832834048);
   });
   it('knows the road to every town', () => {
     for (const c of CITIES)

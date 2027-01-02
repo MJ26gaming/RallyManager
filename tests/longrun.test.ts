@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventIn } from '../src/sim/editions';
+import { eventIn, eventsIn } from '../src/sim/editions';
 import { letGo } from '../src/sim/layoff';
 import { DEFAULT_SETUP, newGame } from '../src/sim/newgame';
 import { cutBack, tick } from '../src/sim/tick';
@@ -39,6 +39,18 @@ describe('a career that lasts ten years', () => {
     c.day = 500;
     cutBack(c);
     expect(c.job.living).toBeLessThan(4600);
+  });
+  it('leaves every region with enough rallies to have a season', () => {
+    for (let s = 1; s <= 150; s++)
+      for (let y = 2027; y < 2040; y++) {
+        const on = eventsIn({ seed: s * 104729, vary: 2027, shrink: 2028, moved: 2028 }, y).filter((e) => !e.dark && !e.sprint);
+        for (const r of ['West', 'Central', 'East'])
+          expect(on.filter((e) => e.series === 'ARA' && e.region.includes(r)).length).toBeGreaterThan(2);
+        // The national championship counts your best six.
+        const nat = on.filter((e) => e.series === 'ARA' && e.national).length;
+        expect(nat).toBeGreaterThanOrEqual(6);
+        expect(nat).toBeLessThanOrEqual(10);
+      }
   });
   // Each of these lost a good job, took a smaller one, and used to go broke paying for the old life.
   it.each([

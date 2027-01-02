@@ -202,6 +202,14 @@ button.go {
   font-weight: 600;
   color: var(--on-board);
 }
+select:disabled,
+input:disabled {
+  color: var(--dim);
+  background-color: var(--sheet2);
+  border-color: var(--line);
+  opacity: 1;
+  cursor: not-allowed;
+}
 button.go:hover:not(:disabled) {
   background: #ffd21f;
 }

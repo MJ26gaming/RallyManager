@@ -1,5 +1,13 @@
 # What changed
 
+## v0.52
+
+**Faster to load.** The road distances take less than half the space they did, so the first visit downloads about a fifth less. Every distance is the same.
+
+**On the road.** While you are at a rally, its trip shows the day you left and what you booked, and those boxes are locked. Before, the "Leave" box was blank, and the others looked as if you could still change them.
+
+**National calendar.** From 2028 the series always has between six and ten national rounds. Now and then there were only four, for a championship that counts your best six.
+
 ## v0.51
 
 **Rallies move.** From 2028 a rally can change its town or its month, and stay that way for years. The distance, the weather and the drive change with it. Most of the places are ones the real event has used. About one rally a season does this.

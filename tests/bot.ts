@@ -1,5 +1,5 @@
 import { COMPS } from '../src/data/cars';
-import { EVENTS } from '../src/data/events';
+import { eventsIn } from '../src/sim/editions';
 import { yearOf } from '../src/sim/dates';
 import { newGame, DEFAULT_SETUP, type Setup } from '../src/sim/newgame';
 import { addPlan, ask, askPto, changeTrip, deadlines, draft, estimate, eventOf, live, register, withdraw } from '../src/sim/plan';
@@ -115,7 +115,8 @@ function choose(g: GameState, p: Policy) {
   const yr = yearOf(g.day),
     mine = g.entries.filter((e) => e.season === yr && live(e));
   if (mine.length >= 2 || g.reports.filter((r) => r.season === yr).length + mine.length >= p.maxEvents) return;
-  const opts = EVENTS.filter((e) => !p.series || e.series === p.series)
+  const opts = eventsIn(g, yr)
+    .filter((e) => !p.series || e.series === p.series)
     .map((ev) => {
       const d = draft(g, ev.id, yr),
         dl = deadlines(ev, d.start);

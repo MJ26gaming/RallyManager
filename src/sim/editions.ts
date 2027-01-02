@@ -111,7 +111,7 @@ function settled(g: World, base: RallyEvent, season: number): { ev: RallyEvent; 
 /** The Clearcut ran as a rallysprint for a year in real life, then went back to being a points round. It can happen again. */
 const asSprint = (g: World, ev: RallyEvent, season: number) =>
   ev.id === 'wildwest' && season >= Math.max(2028, g.shrink ?? 2028) && chance(roll(g, 'shrink', ev.id, season), 0.25);
-function edition(g: World, was: RallyEvent, season: number): RallyEvent {
+function edition(g: World, was: RallyEvent, season: number, level?: boolean): RallyEvent {
   const cut = !!g.cut?.includes(keyOf(was.id, season)),
     life = lifeOf(g, was.id, season);
   if (!life.on) return { ...was, gone: true, dark: true };
@@ -120,7 +120,8 @@ function edition(g: World, was: RallyEvent, season: number): RallyEvent {
   const h = roll(g, 'edition', base.id, season),
     first = season === 2027,
     notes: string[] = say ? [say] : [],
-    { dark, national } = standing(g, base, season);
+    { dark, national: earned } = standing(g, base, season),
+    national = level ?? earned;
   let ev: RallyEvent = { ...base, field: Math.round(base.field * range(h, first ? 0.94 : 0.85, first ? 1.06 : 1.15)) };
   if (base.cup) {
     // Same ranch, same four courses. Which ones get the extra passes changes.
@@ -214,6 +215,28 @@ function edition(g: World, was: RallyEvent, season: number): RallyEvent {
   ev.tbc = !dark && chance(roll(g, 'permit', base.id, season), odds(base).tbc);
   return ev;
 }
+/** The series will not run a national championship of four rounds, or of fourteen. */
+const ROUNDS = [6, 10];
+/** Every rally in a season, once the series office has made sure there is a national championship to enter. */
+function seasonOf(g: World, season: number): RallyEvent[] {
+  const all = EVERY.map((e) => edition(g, e, season));
+  if (season < turn(g)) return all;
+  const ours = (e: RallyEvent) => e.series === 'ARA' && !e.dark && !e.sprint && !e.cup,
+    size = () => all.filter((e) => ours(e) && e.national).length,
+    change = (to: boolean, fits: (base: RallyEvent, now: RallyEvent) => boolean) => {
+      const pool = all
+        .map((now, i) => ({ now, i, n: hash(`${g.seed}|office|${now.id}|${season}`) }))
+        .filter((x) => ours(x.now) && fits(EVERY[x.i], x.now))
+        .sort((a, b) => a.n - b.n);
+      for (const { i } of pool) {
+        if (to ? size() >= ROUNDS[0] : size() <= ROUNDS[1]) return;
+        all[i] = edition(g, EVERY[i], season, to);
+      }
+    };
+  change(true, (base, now) => !!base.national && !now.national);
+  change(false, (base, now) => !base.national && !!now.national);
+  return all;
+}
 interface Book {
   list: RallyEvent[];
   by: Map<string, RallyEvent>;
@@ -224,7 +247,7 @@ function book(g: World, season: number) {
   const key = `${g.seed}|${g.vary ?? 2027}|${g.shrink ?? 2028}|${g.moved ?? 2028}|${season}|${g.cut?.length ? g.cut.filter((x) => x.endsWith(`:${season}`)).join() : ''}`;
   let b = cache.get(key);
   if (!b) {
-    const all = EVERY.map((e) => edition(g, e, season)),
+    const all = seasonOf(g, season),
       list = all.filter((e) => !e.gone);
     b = { list, by: new Map(all.map((e) => [e.id, e])), dates: list.map((ev) => ({ ev, ...eventDates(ev, season) })) };
     if (cache.size > 40) cache.clear();

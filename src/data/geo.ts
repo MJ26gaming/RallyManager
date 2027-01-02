@@ -11,19 +11,42 @@ export interface City {
   mi: number[];
   min: number[];
 }
-const data = raw as unknown as { dests: string[]; cities: [string, string, 'US' | 'CA', number, number, number, number[], number[]][] };
-
-export const CITIES: City[] = data.cities.map(([name, state, country, lat, lon, pop, mi, min]) => ({
-  id: `${name}|${state}`,
-  name,
-  state,
-  country,
-  lat,
-  lon,
-  pop,
-  mi,
-  min,
-}));
+type Row = [string, string, 'US' | 'CA', number, number, number];
+interface Packed {
+  dests: string[];
+  cities: Row[];
+  /** Cities in the order they were packed, and the one each is measured against. */
+  order: number[];
+  from: number[];
+  /** Differences in miles and in minutes, a destination at a time. */
+  mi: number[][];
+  min: number[][];
+}
+const data = raw as unknown as Packed;
+/** Undoes tools/pack-geo.mjs. */
+function unpack(d: Packed): City[] {
+  const out: City[] = d.cities.map(([name, state, country, lat, lon, pop]) => ({
+    id: `${name}|${state}`,
+    name,
+    state,
+    country,
+    lat,
+    lon,
+    pop,
+    mi: [],
+    min: [],
+  }));
+  d.order.forEach((i, t) => {
+    const c = out[i],
+      near = t ? out[d.from[t]] : null;
+    for (let k = 0; k < d.dests.length; k++) {
+      c.mi.push((near?.mi[k] ?? 0) + d.mi[k][t]);
+      c.min.push((near?.min[k] ?? 0) + d.mi[k][t] + d.min[k][t]);
+    }
+  });
+  return out;
+}
+export const CITIES: City[] = unpack(data);
 const byId = new Map(CITIES.map((c) => [c.id, c]));
 const destIndex = new Map(data.dests.map((d, i) => [d, i]));
 // The Ranch Cup is held next door to the rally school.

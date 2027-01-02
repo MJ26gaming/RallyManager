@@ -190,6 +190,9 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
   const departs = Array.from({ length: 7 }, (_, i) => e.start - 1 - i)
     .filter((d) => d >= g.day)
     .reverse();
+  // Once you have left, this is what you did, not what you might do.
+  const away = e.status === 'active';
+  if (!departs.includes(e.depart)) departs.unshift(e.depart);
   return (
     <div className="stack">
       <Unsettled g={g} e={e} />
@@ -208,7 +211,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           />
         </div>
       )}
-      <div className="fields">
+      <fieldset className="fields" disabled={away}>
         <label className="f">
           Leave
           <select
@@ -274,7 +277,8 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
             ))}
           </select>
         </label>
-      </div>
+      </fieldset>
+      {away && <small>You are on this trip now, so these are settled.</small>}
       <p>
         {num(x.roundTrip)} mile round trip, {c.hours.toFixed(0)} hours each way
         {carTrip(g, ev).fly && (e.transport === 'car' || e.transport === 'hauler') ? ' by air' : ''} with{' '}
@@ -299,7 +303,12 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
       </p>
       {c.hours >= LONG && (!c.stopNo || c.stopNo.startsWith('Leave')) && (
         <label className="check">
-          <input type="checkbox" checked={!!e.stop && !c.stopNo} disabled={!!c.stopNo} onChange={(v) => ch({ stop: v.target.checked })} />
+          <input
+            type="checkbox"
+            checked={!!e.stop && !c.stopNo}
+            disabled={away || !!c.stopNo}
+            onChange={(v) => ch({ stop: v.target.checked })}
+          />
           <span>
             Stop at a motel on the way, {money(roomBill(x.people))} a night.{' '}
             <small>
@@ -359,26 +368,30 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           Co-driver: <b>{personOf(g, e.codriver)?.name ?? (ranchRules(ev) ? 'None, and none needed' : 'None yet')}</b>. Crew:{' '}
           <b>{e.crew.length ? e.crew.map((i) => personOf(g, i)!.name).join(', ') : 'None'}</b>
         </span>
-        <button type="button" onClick={() => go('team', { plan: e.id })}>
-          Ask people
-        </button>
+        {!away && (
+          <button type="button" onClick={() => go('team', { plan: e.id })}>
+            Ask people
+          </button>
+        )}
       </div>
-      {isOpen(g, 'help') && !(e.rental && e.rental.kind && x.lines.every((l) => l.key !== 'rallyfuel')) && (
-        <HiredHelp g={g} e={e} on={on} />
-      )}
-      <RentalPanel g={g} e={e} />
-      {!e.rental && g.cars.length > 1 && (
-        <label className="f">
-          Car
-          <select value={e.car ?? ''} onChange={(v) => ch({ car: v.target.value })}>
-            {g.cars.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.year} {model(k).name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <fieldset className="stack" disabled={away}>
+        {isOpen(g, 'help') && !(e.rental && e.rental.kind && x.lines.every((l) => l.key !== 'rallyfuel')) && (
+          <HiredHelp g={g} e={e} on={on} />
+        )}
+        <RentalPanel g={g} e={e} />
+        {!e.rental && g.cars.length > 1 && (
+          <label className="f">
+            Car
+            <select value={e.car ?? ''} onChange={(v) => ch({ car: v.target.value })}>
+              {g.cars.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.year} {model(k).name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </fieldset>
       {e.status === 'planned' ? (
         <div className="tight">
           <p>
