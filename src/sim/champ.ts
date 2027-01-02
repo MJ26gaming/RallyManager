@@ -39,7 +39,7 @@ export function placed(r: Round, id: string, cat: Cat): number {
 }
 const isAra = (id: ChampId | null) => !!id && id.startsWith('ara-') && id !== 'ara-nat';
 
-/** National scorers in two or more rounds from two regions cannot win a USRC regional title. */
+/** National scorers in two or more rounds from two regions cannot win a USRA regional title. */
 function ineligible(g: GameState, rounds: Round[]): Set<string> {
   const seen = new Map<string, { n: number; reg: Set<string> }>();
   for (const r of rounds) {

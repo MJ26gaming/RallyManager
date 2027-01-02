@@ -1,5 +1,9 @@
 # What changed
 
+## v0.46.2
+
+The American series is now the U.S. Rally Association (USRA). Careers already under way use the new name too.
+
 ## v0.46.1
 
 The three series have new names. The American one is the U.S. Rally Championship (USRC), the Canadian one is the Association canadienne de rallye (ACR), and the small American one with lower fees is the Special Purpose Auto Club - East (SPACE). Careers already under way use the new names too.

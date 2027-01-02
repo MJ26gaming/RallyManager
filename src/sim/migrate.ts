@@ -9,14 +9,14 @@ import type { GameState } from './types';
 import { YOU } from './champ';
 
 export const SAVE_VERSION = 2;
-/** What the series were called before v0.46.1. Anything already written in a save gets the new names. */
+/** What the series were called before v0.46.2. Anything already written in a save gets the new names. */
 const RENAMED: [RegExp, string][] = [
-  [/\b([Aa])n SRU\b/g, '$1 USRC'],
-  [/\bSRU\b/g, 'USRC'],
+  [/\b([Aa])n SRU\b/g, '$1 USRA'],
+  [/\b(SRU|USRC)\b/g, 'USRA'],
   [/\b([Aa]) TNR\b/g, '$1n ACR'],
   [/\bTNR\b/g, 'ACR'],
   [/\bGRR\b/g, 'SPACE'],
-  [/\bStage Rally Union\b/g, 'U.S. Rally Championship'],
+  [/\bStage Rally Union\b|U\.S\. Rally Championship\b/g, 'U.S. Rally Association'],
   [/\bTrue North Rally (Championship|Series)\b/g, 'Association canadienne de rallye'],
   [/\bGravel Roots( Rally)?\b/g, 'SPACE'],
 ];

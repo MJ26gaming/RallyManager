@@ -29,7 +29,7 @@ export const BRANDS: Brand[] = [
     pace: 0,
     wear: 1,
     punct: 0.95,
-    note: 'The fast one. Official tire of the USRC.',
+    note: 'The fast one. Official tire of the USRA.',
     deal: 'National entries: 4, 3, 2, 1 and 1 free tires for the first five cars home on Corsaros.',
   },
   {
@@ -40,7 +40,7 @@ export const BRANDS: Brand[] = [
     wear: 1,
     punct: 1,
     note: 'What half the service park runs.',
-    deal: 'Any class at a USRC national weekend, five starters: 3, 2 or 1 free tires. Register first. Full-price invoices under 180 days old only.',
+    deal: 'Any class at a USRA national weekend, five starters: 3, 2 or 1 free tires. Register first. Full-price invoices under 180 days old only.',
   },
   {
     id: 'wheel',

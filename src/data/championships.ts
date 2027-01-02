@@ -19,12 +19,12 @@ export interface Champ {
 }
 const CLASSES: Cat[] = ['overall', 'L2WD', 'O2WD', 'NA4WD', 'L4WD', 'O4WD'];
 const reg = (r: string) =>
-  `Best five ${r} rounds count. Your single best round from another USRC region can be one of them. A win pays 17 points at national weekends and 12 at regional ones. Scoring in two national rounds in different regions rules you out.`;
+  `Best five ${r} rounds count. Your single best round from another USRA region can be one of them. A win pays 17 points at national weekends and 12 at regional ones. Scoring in two national rounds in different regions rules you out.`;
 export const CHAMPS: Champ[] = [
   {
     id: 'ara-west',
-    name: 'USRC West Regional Championship',
-    short: 'USRC West',
+    name: 'USRA West Regional Championship',
+    short: 'USRA West',
     cats: [...CLASSES, 'RC2'],
     best: 5,
     est: false,
@@ -32,8 +32,8 @@ export const CHAMPS: Champ[] = [
   },
   {
     id: 'ara-central',
-    name: 'USRC Central Regional Championship',
-    short: 'USRC Central',
+    name: 'USRA Central Regional Championship',
+    short: 'USRA Central',
     cats: [...CLASSES, 'RC2'],
     best: 5,
     est: false,
@@ -41,8 +41,8 @@ export const CHAMPS: Champ[] = [
   },
   {
     id: 'ara-east',
-    name: 'USRC East Regional Championship',
-    short: 'USRC East',
+    name: 'USRA East Regional Championship',
+    short: 'USRA East',
     cats: [...CLASSES, 'RC2'],
     best: 5,
     est: false,
@@ -50,8 +50,8 @@ export const CHAMPS: Champ[] = [
   },
   {
     id: 'ara-nat',
-    name: 'USRC National Championship',
-    short: 'USRC National',
+    name: 'USRA National Championship',
+    short: 'USRA National',
     cats: [...CLASSES, 'RC2'],
     best: 6,
     est: false,
@@ -93,7 +93,7 @@ export const CHAMPS: Champ[] = [
     cats: CLASSES,
     best: 4,
     est: true,
-    rules: 'Best four rounds count, scored like a USRC regional round. This table is an estimate made for the game.',
+    rules: 'Best four rounds count, scored like a USRA regional round. This table is an estimate made for the game.',
   },
   {
     id: 'ranch',
@@ -102,7 +102,7 @@ export const CHAMPS: Champ[] = [
     cats: CLASSES,
     best: 3,
     est: true,
-    rules: 'Best three of the four rallysprints count, scored like a USRC regional round. The table is an estimate made for the game.',
+    rules: 'Best three of the four rallysprints count, scored like a USRA regional round. The table is an estimate made for the game.',
   },
 ];
 export const CHAMP_BY_ID = Object.fromEntries(CHAMPS.map((c) => [c.id, c])) as Record<ChampId, Champ>;

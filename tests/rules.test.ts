@@ -170,7 +170,7 @@ describe('2027 rules', () => {
     R.presetTires(x.g, 'best');
     return { ...x, e };
   };
-  it('fits the small restrictor to a novice in a turbo car, at USRC events only', () => {
+  it('fits the small restrictor to a novice in a turbo car, at USRA events only', () => {
     const slow = (x: ReturnType<typeof at>) =>
       R.paceFactors(x.g, x.g.rally!.stages[0], 'normal').find((f) => f.label === 'Novice restrictor')!.v;
     expect(slow(at('wrx'))).toBeGreaterThan(0);

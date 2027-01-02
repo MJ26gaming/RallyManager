@@ -370,7 +370,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
           </p>
           {mine && needsRestrictor(g, mine, ev) && (
             <p className="note">
-              You have {counted(g)} of the four finishes that lift your restricted status. Until then the USRC wants a 30 mm restrictor on
+              You have {counted(g)} of the four finishes that lift your restricted status. Until then the USRA wants a 30 mm restrictor on
               this car, which costs about 2% in pace.
             </p>
           )}
@@ -378,14 +378,14 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
             <p className="note">Rally2 cars are rare at regional events. You may be the only one in your class.</p>
           )}
           {e.level === 'national' && finishes(g) === 0 && restricted(g) && (
-            <p className="note">The USRC will take a first-timer at a national. It is a long, expensive weekend to learn on.</p>
+            <p className="note">The USRA will take a first-timer at a national. It is a long, expensive weekend to learn on.</p>
           )}
           {canPromo && !e.rental && isOpen(g, 'contingency') && (
             <label className="check">
               <input type="checkbox" checked={promo} onChange={(v) => setPromo(v.target.checked)} />
               <span>
                 Register for the Crossroads Racing tire contingency this season. Free.{' '}
-                <small>Up to three free tires for a class podium on their tires at USRC national weekends.</small>
+                <small>Up to three free tires for a class podium on their tires at USRA national weekends.</small>
               </span>
             </label>
           )}

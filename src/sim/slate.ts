@@ -7,11 +7,11 @@ import type { Entry, GameState } from './types';
 /** A series, or one region of it, as a group of rallies to look at or plan together. */
 export type GroupId =
   | 'all'
-  | 'usrc'
-  | 'usrc-west'
-  | 'usrc-central'
-  | 'usrc-east'
-  | 'usrc-nat'
+  | 'usra'
+  | 'usra-west'
+  | 'usra-central'
+  | 'usra-east'
+  | 'usra-nat'
   | 'acr'
   | 'acr-west'
   | 'acr-east'
@@ -28,11 +28,11 @@ export interface Group {
 }
 export const GROUPS: Group[] = [
   { id: 'all', name: 'Every series', series: null },
-  { id: 'usrc', name: 'USRC, all regions', series: 'ARA' },
-  { id: 'usrc-west', name: 'USRC West', series: 'ARA', region: 'West' },
-  { id: 'usrc-central', name: 'USRC Central', series: 'ARA', region: 'Central' },
-  { id: 'usrc-east', name: 'USRC East', series: 'ARA', region: 'East' },
-  { id: 'usrc-nat', name: 'USRC National', series: 'ARA', national: true },
+  { id: 'usra', name: 'USRA, all regions', series: 'ARA' },
+  { id: 'usra-west', name: 'USRA West', series: 'ARA', region: 'West' },
+  { id: 'usra-central', name: 'USRA Central', series: 'ARA', region: 'Central' },
+  { id: 'usra-east', name: 'USRA East', series: 'ARA', region: 'East' },
+  { id: 'usra-nat', name: 'USRA National', series: 'ARA', national: true },
   { id: 'acr', name: 'ACR, all regions', series: 'CRC' },
   { id: 'acr-west', name: 'ACR West', series: 'CRC', region: 'West' },
   { id: 'acr-east', name: 'ACR East', series: 'CRC', region: 'East' },

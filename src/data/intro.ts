@@ -28,8 +28,8 @@ export const TERMS: [string, string][] = [
   ['Sweep', 'The last vehicle through a stage. They collect whoever is left.'],
   ['PTO', 'Paid time off. Most rallies start on a Friday, and you have a job.'],
   [
-    'USRC, ACR and SPACE',
-    'The three series in the game: the U.S. Rally Championship, the Association canadienne de rallye in Canada, and the Special Purpose Auto Club - East, a smaller American series with lower fees.',
+    'USRA, ACR and SPACE',
+    'The three series in the game: the U.S. Rally Association, the Association canadienne de rallye in Canada, and the Special Purpose Auto Club - East, a smaller American series with lower fees.',
   ],
 ];
 /** One note for each screen, shown until it is dismissed. */
