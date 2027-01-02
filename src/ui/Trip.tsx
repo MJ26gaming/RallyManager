@@ -54,7 +54,7 @@ import { days, money, num, Seg } from './bits';
 import { dueNow } from '../sim/opener';
 import { usually } from '../sim/outlook';
 import { Sky } from './Sky';
-import { SERIES_CODE } from '../data/events';
+import { ranchRules, SERIES_CODE } from '../data/events';
 
 export const surfaceText = (e: RallyEvent) =>
   (Object.entries(e.surface) as [string, number][])
@@ -355,7 +355,7 @@ export function TripEditor({ g, e }: { g: GameState; e: Entry }) {
       </div>
       <div className="row sb">
         <span>
-          Co-driver: <b>{personOf(g, e.codriver)?.name ?? 'None yet'}</b>. Crew:{' '}
+          Co-driver: <b>{personOf(g, e.codriver)?.name ?? (ranchRules(ev) ? 'None, and none needed' : 'None yet')}</b>. Crew:{' '}
           <b>{e.crew.length ? e.crew.map((i) => personOf(g, i)!.name).join(', ') : 'None'}</b>
         </span>
         <button type="button" onClick={() => go('team', { plan: e.id })}>
@@ -606,6 +606,13 @@ export function EventFacts({
   return (
     <div className="tight">
       <p>{ev.blurb}</p>
+      {ev.sprint && (
+        <p className="soft">
+          {ranchRules(ev)
+            ? 'Ranch rules: a co-driver is optional, recce is as many passes as you like, and new drivers need no restrictor.'
+            : 'Full rally rules: two recce passes, a co-driver, and the same inspection as a regional rally.'}
+        </p>
+      )}
       {ev.notes?.map((n) => (
         <p key={n} className="note board">
           {n}

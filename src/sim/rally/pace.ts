@@ -61,6 +61,7 @@ export function paceFactors(g: GameState, st: Stage, aggro: Aggro): { label: str
     ...(strange(r, st) ? [{ label: 'New conditions', v: (45 - g.skills.adapt) * 0.03 }] : []),
     { label: 'Fatigue', v: Math.max(0, g.fatigue - 25) * 0.05 },
     { label: 'Problems', v: limp },
+    { label: 'Empty seat', v: r.codriver.name ? 0 : -0.3 },
     { label: 'Novice restrictor', v: needsRestrictor(g, c, eventOf(g, entryOf(g))) ? NOVICE_PACE : 0 },
     { label: faultsOf(c).some((f) => f.known && FAULT[f.id].gain) ? 'Illegal parts' : 'Something about this car', v: -gainOf(c) },
     { label: AGGRO[aggro].name, v: AGGRO[aggro].pace * (0.65 + effSkill(g.skills, skSkill) / 200) },

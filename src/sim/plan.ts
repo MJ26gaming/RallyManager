@@ -3,7 +3,7 @@ import type { CarModel } from '../data/cars';
 import { rentalPlan } from '../data/rentals';
 import { cancelRental } from './rental';
 import { canCross, needsPassport, carTrip, lodgingBlock, pulls, roomSurge, tolls, transportBlock } from './travel';
-import { SERIES_CODE, type RallyEvent } from '../data/events';
+import { ranchRules, SERIES_CODE, type RallyEvent } from '../data/events';
 import { COMPS } from '../data/cars';
 import { K, type Lodging, type Transport } from '../data/constants';
 import { road } from '../data/geo';
@@ -210,7 +210,7 @@ export function estimate(g: GameState, e: Entry): Estimate {
     m = c ? model(c) : null;
   const crew = e.crew.map((id) => personOf(g, id)!).filter(Boolean),
     co = personOf(g, e.codriver);
-  const people = 2 + crew.length;
+  const people = (co || !ranchRules(ev) ? 2 : 1) + crew.length;
   const nights = e.back - e.depart,
     days = nights + 1;
   const workdays = leaveDays(g, e),
@@ -456,8 +456,9 @@ export const counted = (g: GameState) => (g.prior ?? 4) + g.reports.filter((r) =
 export const restricted = (g: GameState) => counted(g) < 4;
 /** Under 1.6 litres is exempt, apart from the quickest international cars, which are named in the rule. */
 export const restrictable = (m: CarModel) => ['L4WD', 'O4WD', 'RC2'].includes(m.cls) && m.id !== 'rally3' && m.engine.includes('turbo');
-/** Restricted drivers need a 30 mm restrictor in turbo cars over 1.6 litres, except Limited 2WD. USRA events only. */
-export const needsRestrictor = (g: GameState, c: Car, ev: RallyEvent) => ev.series === 'ARA' && restricted(g) && restrictable(model(c));
+/** Restricted drivers need a 30 mm restrictor in turbo cars over 1.6 litres, except Limited 2WD. USRA events only, and not at the ranch. */
+export const needsRestrictor = (g: GameState, c: Car, ev: RallyEvent) =>
+  ev.series === 'ARA' && !ranchRules(ev) && restricted(g) && restrictable(model(c));
 export const finishes = (g: GameState) => g.reports.filter((r) => r.result === 'finished').length;
 export function register(g: GameState, e: Entry, promo?: boolean) {
   const ev = eventOf(g, e),

@@ -130,6 +130,10 @@ How often cars have each fault, what a fix costs, how hard inspectors look and m
 | Entry caps and a waiting list, paid first and refunded in full if there is no room | The same regulations, 4.2: 35 places, first paid first served, with a waitlist. Two bulletins then raised the cap to 37 and 38 |
 | Running the usual road in reverse some years | The same regulations. The 2026 event reversed the road used before |
 | The Ranch Cup: four Saturdays a year, ten stages on four short courses, 37.6 miles, a $450 entry, the last stages in the dark, and the ranch's own cars from $4,000 | Rally Ready's pages above, which describe the December 2026 round. The same format is assumed for the other three. Service times, transit, field size and refunds are estimates |
+| The ranch rules: a co-driver is optional, recce passes are not limited and the rally car can do them, and restricted drivers can bring any car | ARA RallySprint Competition Rules 2025, 2.1, 1.2.1 and 2.1.3. Not in the game: two drivers sharing one car, which 2.1.5 leaves to the organizer |
+| What driving alone costs and saves | Estimates. In the published 2025 and 2026 results about one ranch entry in three has no co-driver listed, and none at the two Northwest rallysprints |
+| Every other rallysprint runs to the full rules, without points | The 2026 Mike Nagle and Wild West supplemental regulations, and a player who knows them |
+| The Clearcut's rallysprint years: about 24 miles on one road, two runs each way, $435 or $600 late, one service, about 100 miles in all | 2026 Wild West RallySprint supplementary regulations. [The 2027 calendar](https://www.americanrallyassociation.org/post/ara-announces-full-2027-calendar-with-23-events-across-12-states) has it back as a regional round. How often it might change again is a guess |
 | The Ranch Cup points table | Invented. The real rallysprints are four separate events with no season table that I could find |
 | Wet Fern Rally: 35 miles in four stages and a field of 44 | [ARA on the 2025 Tour de Forest](https://www.americanrallyassociation.org/post/huge-field-set-to-take-on-tour-de-forest-rally): 34.6 miles, four stages, 44 cars |
 

@@ -156,7 +156,7 @@ export function workers(g: GameState): Worker[] {
   if (by)
     out.push({ id: 'pit', name: `${by.rival.name}, next door`, skill: Math.max(45, by.rival.skill), speed: 0.95 + by.rival.skill / 400 });
   out.push({ id: 'you', name: `${g.driver} (you)`, skill: g.skills.mechanic, speed: 0.62 + g.skills.mechanic / 200 });
-  out.push({ id: 'co', name: r.codriver.name, skill: 30, speed: 0.62 });
+  if (r.codriver.name) out.push({ id: 'co', name: r.codriver.name, skill: 30, speed: 0.62 });
   // Everybody is slower the day after a short night.
   if (r.slept && !r.svc?.night) for (const w of out) w.speed *= 1 - Math.max(0, 5 - (r.slept[w.id] ?? 8)) * 0.045;
   return out;

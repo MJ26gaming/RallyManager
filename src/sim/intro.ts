@@ -1,3 +1,4 @@
+import { ranchRules } from '../data/events';
 import type { Screen } from '../ui/store';
 import { boss, car } from './core';
 import { fmtDay, fmtShort } from './dates';
@@ -117,7 +118,7 @@ export function lessons(g: GameState): Lesson[] {
     {
       id: 'people',
       title: 'Find a co-driver',
-      done: !!e?.codriver && in_,
+      done: in_ && (!!e?.codriver || ranchRules(ev!)),
       to: 'team',
       label: 'Open the team page',
       plan: e?.id,

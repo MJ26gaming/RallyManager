@@ -66,7 +66,7 @@ export function drink(g: GameState, id: DrinkId = 'goose'): string {
       say(
         r,
         'Medical',
-        `${r.codriver.name || 'Your co-driver'} noticed first, and called the medical car. You had a heart attack in the driver's seat with the belts still on. The crew packed up without being asked.`,
+        `${r.codriver.name || 'A marshal'} noticed first, and called the medical car. You had a heart attack in the driver's seat with the belts still on. The crew packed up without being asked.`,
         'bad',
       );
       finishOut(g, 'retired', 'Heart attack, after an energy drink');

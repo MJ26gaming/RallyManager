@@ -1,5 +1,13 @@
 # What changed
 
+## v0.49
+
+**The Ranch Cup has its own rules.** The four ranch rallysprints now follow the looser rallysprint rulebook. You can drive alone, from memory, which is slower than having somebody good on the notes and cheaper than feeding them. Recce is as many passes as you like, in the rally car. New drivers do not need the restrictor.
+
+**Other rallysprints are small regional rallies.** Two recce passes, a co-driver, the restrictor and the usual inspection, and no points. That is how the Old Friends Rallysprint already worked, and its page now says so.
+
+**The Clearcut can have an off year.** From 2028, some seasons it runs as a rallysprint: six miles of one road, twice in each direction, for less money and no points. Careers already under way keep the seasons they have planned.
+
 ## v0.48
 
 **What you pick opens in front of you.** On phones and narrow windows, pressing a rally, a part of the car, a car for sale or a trip opens it in a window. It used to change a panel further down and send you there. Close it and you are back where you were in the list. On a wide screen it still opens next to the list, and now stays in view however far down you are.

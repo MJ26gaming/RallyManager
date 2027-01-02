@@ -258,7 +258,7 @@ export function runStage(g: GameState, aggro: Aggro) {
     t.status = chance(g, 0.45) ? 'dead' : 'flat';
     const spare = r.carried.map((id) => g.tires.find((x) => x.id === id)!).find((x) => x && x.status === 'ok');
     if (spare) {
-      const s = range(g, 125, 230) - g.skills.mechanic * 0.5;
+      const s = range(g, 125, 230) - g.skills.mechanic * 0.5 + (r.codriver.name ? 0 : 40);
       time += s;
       r.mounted = r.mounted.map((id) => (id === t.id ? spare.id : id));
       r.carried = r.carried.filter((id) => id !== spare.id);
@@ -308,7 +308,9 @@ export function runStage(g: GameState, aggro: Aggro) {
             : [
                 'Clean run, no drama.',
                 'Tidy stage. The car feels the same as it did at the start.',
-                'Solid. Your co-driver said nothing except notes, which is a compliment.',
+                r.codriver.name
+                  ? 'Solid. Your co-driver said nothing except notes, which is a compliment.'
+                  : 'Solid. You talked to yourself the whole way and nobody complained.',
               ],
       ),
     );

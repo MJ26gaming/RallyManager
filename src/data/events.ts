@@ -64,6 +64,8 @@ export interface RallyEvent {
   sprint?: boolean;
   /** A series of its own, held on one property. Rounds count toward its table and nothing else. */
   cup?: 'ranch';
+  /** One road, run in each direction. */
+  both?: boolean;
   /** Passes over each short course, one course to a loop. */
   courses?: number[];
   /** Set on a season's own version of the event. See src/sim/editions.ts. */
@@ -1140,6 +1142,10 @@ export const EVENTS: RallyEvent[] = [
     blurb: 'The season ender. Ten stages, a bonfire, and the last one under lights.',
   },
 ];
+
+/** The ranch's own rulebook: a co-driver is optional, recce is unlimited and can be done in the rally car, and new drivers
+ * need no restrictor. Every other rallysprint is run to the full rally rules and only leaves out the points. */
+export const ranchRules = (ev: Pick<RallyEvent, 'cup'>) => !!ev.cup;
 
 export const EVENT_BY_ID: Record<string, RallyEvent> = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
 

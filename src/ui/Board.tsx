@@ -73,8 +73,8 @@ export function Board({ g }: { g: GameState }) {
             {x.state === 'void'
               ? 'They marked your inquiry void. You still think they are wrong.'
               : x.secs > 0
-                ? `${r.codriver.name} wrote down a time ${x.secs} seconds quicker than the one on the board.`
-                : `The board has you ${-x.secs} seconds quicker than ${r.codriver.name}'s watch does. Nobody else has noticed yet.`}
+                ? `${r.codriver.name || 'You'} wrote down a time ${x.secs} seconds quicker than the one on the board.`
+                : `The board has you ${-x.secs} seconds quicker than ${r.codriver.name ? `${r.codriver.name}'s` : 'your own'} watch does. Nobody else has noticed yet.`}
           </span>
           <div className="row">
             {x.state === 'void' ? (

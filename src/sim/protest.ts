@@ -188,7 +188,11 @@ export function protestTime(g: GameState) {
     log(g, `The stewards pulled the start and finish logs for SS${x.n}. You were right. ${x.secs} seconds back, and the fee.`, 'good');
   } else {
     x.state = 'lost';
-    log(g, `The stewards prefer the finish crew's handwriting to your co-driver's. The time for SS${x.n} stands.`, 'bad');
+    log(
+      g,
+      `The stewards prefer the finish crew's handwriting to ${g.rally?.codriver.name ? "your co-driver's" : 'yours'}. The time for SS${x.n} stands.`,
+      'bad',
+    );
   }
 }
 
@@ -249,7 +253,7 @@ export function closeBoard(g: GameState): string[] {
   } else if (x?.state === 'open' && x.secs > 0)
     log(
       g,
-      `On the way home your co-driver added it up. SS${x.n} was scored ${x.secs} seconds too slow, and the time to say so is over.`,
+      `On the way home ${g.rally?.codriver.name ? 'your co-driver' : 'you'} added it up. SS${x.n} was scored ${x.secs} seconds too slow, and the time to say so is over.`,
       'bad',
     );
   return r.log.filter((l) => l.h === 'Notice board').map((l) => l.t);
@@ -283,7 +287,10 @@ export function footage(g: GameState, i: number): { good: boolean; text: string 
     start: ['On your camera the light goes out first, just.', 'On your camera the car is moving and the light is not out.'],
     bales: ['On your camera the bale is still standing as it leaves the frame.', 'On your camera there is straw on the hood.'],
     box: ['Your own log has you at 24 mph through the zone.', 'Your own log agrees with theirs, to the decimal.'],
-    speed: ['The car in front was going faster, and it is the same color.', 'Your co-driver remembers saying “slow down” at the time.'],
+    speed: [
+      'The car in front was going faster, and it is the same color.',
+      g.rally!.codriver.name ? 'Your co-driver remembers saying “slow down” at the time.' : 'You remember thinking it felt quick.',
+    ],
   };
   return { good, text: say[c.kind][good ? 0 : 1] };
 }

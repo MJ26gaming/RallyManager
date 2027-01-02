@@ -7,7 +7,7 @@ import type { GameState } from './types';
  * No rally is quite the same two years running. Each season gets its own version of every event, worked out from the
  * career's seed, so it never disturbs the player's luck and always comes out the same.
  */
-type World = Pick<GameState, 'seed' | 'vary' | 'off' | 'cut'>;
+type World = Pick<GameState, 'seed' | 'vary' | 'shrink' | 'off' | 'cut'>;
 /** Days before the start when an unsettled rally finds out. */
 export const SETTLE = 45;
 /** What a rally that loses a road has left. */
@@ -34,6 +34,9 @@ function standing(g: World, ev: RallyEvent, season: number): { dark: boolean; na
   }
   return { dark, national };
 }
+/** The Clearcut ran as a rallysprint for a year in real life, then went back to being a points round. It can happen again. */
+const asSprint = (g: World, ev: RallyEvent, season: number) =>
+  ev.id === 'wildwest' && season >= Math.max(2028, g.shrink ?? 2028) && chance(roll(g, 'shrink', ev.id, season), 0.25);
 function edition(g: World, base: RallyEvent, season: number): RallyEvent {
   const cut = !!g.cut?.includes(keyOf(base.id, season));
   if (season < (g.vary ?? 2027)) return base;
@@ -63,6 +66,13 @@ function edition(g: World, base: RallyEvent, season: number): RallyEvent {
       each = (base.regional.miles / base.regional.stages) * (first ? 1 : range(h, 0.8, 1.06));
     ev.regional = { ...base.regional, stages: runs, miles: Math.round(runs * each) };
     if (!first) notes.push(`${runs} passes this year, ${chance(h, 0.5) ? 'run in the reverse direction' : 'run in the usual direction'}.`);
+  } else if (asSprint(g, base, season)) {
+    ev = { ...ev, name: 'Clearcut Rallysprint', region: 'USRA West, no points', sprint: true, both: true, courses: [2, 2], services: [45] };
+    ev.field = Math.round(ev.field * 0.75);
+    Object.assign(ev, { lateDays: 12, closeDays: 7, refundDays: 7, refundFee: 100, transit: 76, est: [] });
+    ev.regional = { miles: 24, stages: 4, days: 1, fee: 435, late: 600 };
+    ev.blurb = 'One six-mile logging road, twice in each direction. Everything else is a small regional rally, apart from the points.';
+    notes.push('A rallysprint this year, on one road. It scores no points.');
   } else {
     const lean = !first && chance(h, 0.12),
       f = lean ? range(h, 0.6, 0.78) : first ? range(h, 0.95, 1.05) : range(h, 0.88, 1.12);
@@ -79,7 +89,7 @@ function edition(g: World, base: RallyEvent, season: number): RallyEvent {
         ]),
       );
   }
-  ev.transit = Math.round(base.transit * (0.4 + (0.6 * ev.regional.miles) / base.regional.miles));
+  if (!ev.both) ev.transit = Math.round(base.transit * (0.4 + (0.6 * ev.regional.miles) / base.regional.miles));
   if (!first) {
     const fee = range(h, 0.95, 1.08) * 1.025 ** Math.max(0, season - 2027),
       price = (r: Route): Route => ({ ...r, fee: near5(r.fee * fee), late: near5(r.late * fee) });
@@ -128,7 +138,7 @@ interface Book {
 }
 const cache = new Map<string, Book>();
 function book(g: World, season: number) {
-  const key = `${g.seed}|${g.vary ?? 2027}|${season}|${g.cut?.length ? g.cut.filter((x) => x.endsWith(`:${season}`)).join() : ''}`;
+  const key = `${g.seed}|${g.vary ?? 2027}|${g.shrink ?? 2028}|${season}|${g.cut?.length ? g.cut.filter((x) => x.endsWith(`:${season}`)).join() : ''}`;
   let b = cache.get(key);
   if (!b) {
     const list = EVENTS.map((e) => edition(g, e, season));

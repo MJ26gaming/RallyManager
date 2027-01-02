@@ -179,6 +179,7 @@ export function newGame(s: Setup): GameState {
     goal: null,
     limited: true,
     vary: 2027,
+    shrink: 2028,
     intro: { seen: [] },
     prior: s.driving === 'novice' ? 0 : s.driving === 'intermediate' ? 4 : 12,
   };

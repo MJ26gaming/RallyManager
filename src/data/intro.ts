@@ -21,7 +21,10 @@ export const TERMS: [string, string][] = [
     'Cars of a similar kind race each other. Limited classes keep close to stock, and Open classes do not. 2WD and 4WD are kept apart.',
   ],
   ['Regional and national', 'The same rally can offer both. A national entry is longer, costs more and has faster people in it.'],
-  ['Rallysprint', 'A small, cheap event on one road or a few short ones, run several times in a day.'],
+  [
+    'Rallysprint',
+    'A small, cheap event on one road or a few short ones, run several times in a day. The ranch ones have loose rules: you can drive alone and practice all you like. The others are small regional rallies that pay no points.',
+  ],
   ['Contingency', 'Money or tires from a manufacturer if you finish well on their product, with their sticker on the car.'],
   ['DNF', 'Did not finish. It happens to about one car in four.'],
   ['Speed factor', 'How quick you are against everybody, in any car. 50 is average. It sets the start order.'],
@@ -39,7 +42,7 @@ export const TIPS: Record<string, string> = {
   map: 'Every price is worked out for you: from your door, with your car and your crew. Adding a rally to your plan is free. You pay when you enter it, and entries open 75 days before the start.',
   garage:
     'Bars show the condition as far as you can tell, and the hatched part is what you are guessing at. An inspection narrows the guess. Repairs take evenings if you do them, and money if you do not.',
-  team: 'You need a co-driver at every rally. Crew are optional, and they do the work at service while you sit down. People remember cheap motels, long nights and being asked too often.',
+  team: 'You need a co-driver at every rally except the ranch ones. Crew are optional, and they do the work at service while you sit down. People remember cheap motels, long nights and being asked too often.',
   finances:
     'Rallies are paid for out of what your job leaves you each month. The forecast already counts every rally in your plan, so look here before you add another.',
   standings: 'Any finish can score points. Nobody has to chase a title, and plenty of people here never do.',

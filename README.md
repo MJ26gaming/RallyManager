@@ -2,7 +2,7 @@
 
 A browser management sim about running an amateur stage rally team in the US and Canada: a day job, limited time off, a used car, and a long tow.
 
-This is **v0.48**: a rally, a car part, a car for sale or a trip opens in a window of its own on small screens, and stays in view next to the list on large ones. It runs entirely in the browser, with no server, account or API key. The public site counts visits with Cloudflare Web Analytics, without cookies. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
+This is **v0.49**: the ranch rallysprints have their own, looser rules, and the other rallysprints are small regional rallies without the points. It runs entirely in the browser, with no server, account or API key. The public site counts visits with Cloudflare Web Analytics, without cookies. Earlier versions are in [CHANGELOG.md](CHANGELOG.md).
 
 To have somebody test it, send them the address with `?playtest` on the end. `docs/PLAYTEST.md` explains the rest.
 

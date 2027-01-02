@@ -1,3 +1,4 @@
+import { ranchRules } from '../../data/events';
 import { useState } from 'react';
 import { K } from '../../data/constants';
 import { car } from '../../sim/core';
@@ -69,13 +70,18 @@ export function Before({ g }: { g: GameState }) {
         {R.hasNight(e) && !car(g, e.car)?.lights && (
           <p className="note board">The last loop runs in the dark and the car has no light pod. You can still fit one from the garage.</p>
         )}
-        {!e.codriver && (
+        {!e.codriver && ranchRules(ev) && (
+          <p className="note board">
+            You have no co-driver. You can drive this one alone, or take a stand-in for {money(K.standInCodriver)}.
+          </p>
+        )}
+        {!e.codriver && !ranchRules(ev) && (
           <p className="note bad">
             You have no co-driver. A stand-in from the organizers costs {money(K.standInCodriver)} and has never sat with you.
           </p>
         )}
         <p>
-          Co-driver {personOf(g, e.codriver)?.name ?? 'missing'}. Crew{' '}
+          Co-driver {personOf(g, e.codriver)?.name ?? (ranchRules(ev) ? 'nobody' : 'missing')}. Crew{' '}
           {e.crew.length ? e.crew.map((i) => personOf(g, i)!.name).join(', ') : 'none'}. You expect to spend {money(x.cash)} more on this
           trip.
         </p>

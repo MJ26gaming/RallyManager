@@ -1,3 +1,4 @@
+import { ranchRules } from '../data/events';
 import { COMPS } from '../data/cars';
 import { eventOf } from './plan';
 import {
@@ -49,7 +50,7 @@ export function trials(g: GameState, e: Entry, aggro: Aggro, n: number): Trials 
     at.id = `${e.id}#${i}`; // Penalties and breakdowns on the road are seeded by entry, so each run needs its own.
     const cash = s.cash;
     beginRally(s, at);
-    if (!s.rally!.codriver.name) hireStandIn(s);
+    if (!s.rally!.codriver.name && !ranchRules(eventOf(s, at))) hireStandIn(s);
     driveOut(s);
     const r = s.rally!;
     if (r.mustFix?.length) retire(s);

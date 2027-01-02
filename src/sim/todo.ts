@@ -1,3 +1,4 @@
+import { ranchRules } from '../data/events';
 import { COMP, COMPS } from '../data/cars';
 import type { Screen } from '../ui/store';
 import { car } from './core';
@@ -57,7 +58,7 @@ export function outstanding(g: GameState): Todo[] {
           urgent: left < 21,
           about: `${e.id}:leave`,
         });
-      if (!e.codriver)
+      if (!e.codriver && !ranchRules(ev))
         out.push({ text: `Find a co-driver for ${ev.name}`, to: 'team', plan: e.id, urgent: left < 14, about: `${e.id}:codriver` });
     }
   }
@@ -174,7 +175,9 @@ export function checklist(g: GameState, e: Entry): Check[] {
       ? { state: 'ok', text: `${co.name} on notes` }
       : asked
         ? { state: 'wait', text: 'A co-driver is thinking about it', action: 'Open team' }
-        : { state: 'todo', text: 'No co-driver' }),
+        : ranchRules(eventOf(g, e))
+          ? { state: 'wait', text: 'No co-driver. You can drive alone here' }
+          : { state: 'todo', text: 'No co-driver' }),
   });
   out.push({
     key: 'crew',

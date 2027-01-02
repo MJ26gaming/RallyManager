@@ -683,6 +683,8 @@ export interface GameState {
   cut?: string[];
   /** First season in which events vary from year to year. Older careers finish the plans they had first. */
   vary?: number;
+  /** First season in which a small rally can spend a year as a rallysprint. */
+  shrink?: number;
   /** Garage hours so far, and when you were last promoted. */
   wrenched?: number;
   wrenchedAt?: number;

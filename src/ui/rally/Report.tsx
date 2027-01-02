@@ -150,7 +150,9 @@ function speedWords(r: EventReport): string {
   if (s) return `${R.sf(v)} against the people there, ${R.sf(s)} once it is scaled to a national event.`;
   const ev = EVENT_BY_ID[r.event];
   return `${R.sf(v)} against the people there. It does not go toward your own, because ${
-    ev && !counts(ev) ? 'rallysprints never count' : 'nobody there had a speed factor over 50 to measure by'
+    (ev && !counts(ev)) || /rallysprint/i.test(r.name)
+      ? 'rallysprints never count'
+      : 'nobody there had a speed factor over 50 to measure by'
   }.`;
 }
 /** Under any speed factor. */
@@ -163,7 +165,8 @@ export function ReportView({ r }: { r: EventReport }) {
         {r.result === 'finished'
           ? `You brought the ${r.carName} home ${resultText(r)} in ${CLASS_NAME[r.cls]}.`
           : `${resultText(r)}. ${r.why}.`}{' '}
-        {r.codriver} read the notes. {r.crew.length ? `${r.crew.join(', ')} ran service.` : 'You serviced the car yourselves.'}
+        {r.codriver ? `${r.codriver} read the notes.` : 'You drove alone.'}{' '}
+        {r.crew.length ? `${r.crew.join(', ')} ran service.` : 'You serviced the car yourselves.'}
       </p>
       {r.fight && <Tale lines={r.fight.tale} />}
       {r.fight && <Places f={r.fight} of={r.of} />}

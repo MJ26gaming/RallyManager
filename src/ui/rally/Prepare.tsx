@@ -1,3 +1,5 @@
+import { ranchRules } from '../../data/events';
+import { eventOf } from '../../sim/plan';
 import { Sky } from '../Sky';
 import { FAULT } from '../../data/faults';
 import {
@@ -31,7 +33,8 @@ export function Loadout({ g }: { g: GameState }) {
     e = R.entryOf(g),
     cap = room(g, e),
     packs = cap !== null && !e.rental,
-    too = over(g, e);
+    too = over(g, e),
+    alone = !r.codriver.name && ranchRules(eventOf(g, e));
   return (
     <Panel title="Load-out">
       <Sky g={g} e={e} />
@@ -78,16 +81,16 @@ export function Loadout({ g }: { g: GameState }) {
         </p>
       )}
       {!r.codriver.name && (
-        <div className="note bad row sb">
-          <span>You need a co-driver to start.</span>
+        <div className={`note ${alone ? 'board' : 'bad'} row sb`}>
+          <span>{alone ? 'You have no co-driver. The ranch lets you drive alone, from memory.' : 'You need a co-driver to start.'}</span>
           <button type="button" onClick={() => act(R.hireStandIn)}>
             Take the stand-in, {money(K.standInCodriver)}
           </button>
         </div>
       )}
       <div className="dock">
-        <button type="button" className="go" disabled={!r.codriver.name} onClick={() => act(R.driveOut)}>
-          Hit the road
+        <button type="button" className="go" disabled={!r.codriver.name && !alone} onClick={() => act(R.driveOut)}>
+          {r.codriver.name || !alone ? 'Hit the road' : 'Hit the road alone'}
         </button>
       </div>
     </Panel>
@@ -226,15 +229,19 @@ export function Forecast({ g, loops }: { g: GameState; loops: number[] }) {
   );
 }
 export function Recce({ g }: { g: GameState }) {
-  const r = g.rally!;
+  const r = g.rally!,
+    ev = eventOf(g, R.entryOf(g)),
+    free = ranchRules(ev);
   return (
     <Panel title="Recce">
       <p>
         You drive the stages at road speed and write the notes you will trust at three times that. Better notes mean more pace and fewer
-        accidents. {r.late && <b className="neg">You arrived late, so there is time for one pass.</b>}
+        accidents. {free && 'The ranch does not count passes, and you can use the rally car. '}
+        {!r.codriver.name && 'You are on your own, so this is about memory. '}
+        {r.late && <b className="neg">You arrived late, so there is time for one pass.</b>}
       </p>
       <div className="tight">
-        {(Object.keys(R.RECCE) as R.Recce[]).map((k) => (
+        {R.reccesAt(ev).map((k) => (
           <button key={k} type="button" className="choice" disabled={r.late && k !== 'once'} onClick={() => act((s) => R.doRecce(s, k))}>
             {R.RECCE[k].name}
             <small>

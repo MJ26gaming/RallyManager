@@ -22,7 +22,7 @@ export function transitTrouble(g: GameState): { t: string; s: number } | null {
   if (chance(h, clockOdds(g)))
     return {
       s: EARLY,
-      t: `${r.codriver.name || 'Your co-driver'} handed in the time card a minute early. Early costs six times what late does: one minute.`,
+      t: `${r.codriver.name || 'You'} handed in the time card a minute early. Early costs six times what late does: one minute.`,
     };
   return null;
 }

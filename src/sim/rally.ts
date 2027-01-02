@@ -15,6 +15,7 @@ export {
   fixTech,
   passTech,
   RECCE,
+  reccesAt,
   doRecce,
   type Recce,
 } from './rally/start';

@@ -17,6 +17,7 @@ import { signed } from '../pact';
 import { addRust } from '../parts';
 import { personOf } from '../people';
 import { neighbor } from '../pit';
+import { ranchRules, type RallyEvent } from '../../data/events';
 import { checkTrip, counted, estimate, eventOf, haulCost, needsRestrictor, route } from '../plan';
 import { dirty, EDGE } from '../protest';
 import { shelf } from '../reckon';
@@ -82,11 +83,12 @@ function stageList(g: GameState, e: Entry): Stage[] {
     names: string[] = [],
     raw: number[] = [];
   const turns = ev.courses?.flatMap((k, c) => Array<number>(k).fill(c));
-  const uniq = ev.courses ? ev.courses.length : ev.sprint ? 1 : Math.max(3, Math.ceil(n * 0.6));
+  const uniq = ev.both ? 2 : ev.courses ? ev.courses.length : ev.sprint ? 1 : Math.max(3, Math.ceil(n * 0.6));
   for (let i = 0; i < uniq; i++) {
     let s = '';
     do s = `${pick(g, STAGE_A)} ${pick(g, STAGE_B)}`;
     while (names.includes(s));
+    if (ev.both && i) s = `${names[0]} Reverse`;
     names.push(s);
   }
   const count: Record<string, number> = {};
@@ -95,7 +97,7 @@ function stageList(g: GameState, e: Entry): Stage[] {
   const out: Stage[] = [];
   for (let i = 0; i < n; i++) {
     const nm = names[turns ? turns[i] : i % uniq];
-    len[nm] ??= range(g, 0.6, 1.5);
+    len[nm] ??= ev.both ? 1 : range(g, 0.6, 1.5);
     if (!surfOf[nm]) {
       let x = rand(g);
       surfOf[nm] = 'gravel';
@@ -112,10 +114,11 @@ function stageList(g: GameState, e: Entry): Stage[] {
     const loop = turns ? turns[i] : Math.min(loops - 1, Math.floor((i * loops) / n));
     out.push({ n: i + 1, name: `${nm} ${count[nm]}`, miles: 0, loop, base: 0, surface: surfOf[nm], night: false });
   }
-  // Nobody runs a stage over 15 miles. Spread what is left over the others.
-  for (let k = 0; k < 6; k++) {
+  // Nobody runs a stage over 15 miles, or over 5 at the ranch. Spread what is left over the others.
+  const longest = ranchRules(ev) ? 4.9 : 14.9;
+  for (let k = 0; k < 20; k++) {
     const all = raw.reduce((a, b) => a + b, 0),
-      top = (14.9 / r.miles) * all;
+      top = (longest / r.miles) * all;
     if (!raw.some((x) => x > top)) break;
     raw.forEach((x, i) => {
       raw[i] = Math.min(x, top * 0.97);
@@ -276,7 +279,7 @@ export function driveOut(g: GameState) {
     e = entryOf(g),
     ev = eventOf(g, e),
     c = rcar(g);
-  if (!r.codriver.name) refuse('Nobody is sitting next to you. Find a co-driver first.');
+  if (!r.codriver.name && !ranchRules(ev)) refuse('Nobody is sitting next to you. Find a co-driver first.');
   if (r.taken.filter((id) => g.tires.some((t) => t.id === id && t.status === 'ok')).length < 4) refuse('Load at least four usable tires.');
   const est = estimate(g, { ...e, crew: r.crew }),
     chk = checkTrip(g, e),
@@ -469,23 +472,32 @@ export function passTech(g: GameState) {
   say(r, 'Scrutineering', 'Passed. Sticker on the cage, logbook stamped.', 'good');
   r.phase = 'recce';
 }
-export type Recce = 'once' | 'twice' | 'careful';
+export type Recce = 'once' | 'twice' | 'careful' | 'laps';
 export const RECCE: Record<Recce, { name: string; q: number; tired: number; note: string }> = {
   once: { name: 'One pass, early dinner', q: 0.44, tired: 2, note: 'Rough notes, more sleep' },
   twice: { name: 'Two passes', q: 0.66, tired: 7, note: 'Write, then check' },
   careful: { name: 'Two passes and a late rewrite', q: 0.8, tired: 14, note: 'Best notes, short night' },
+  laps: { name: 'Laps until somebody wants the road back', q: 0.9, tired: 14, note: 'In the rally car, as often as you like' },
 };
+/** The ranch does not count passes. Everybody else allows two. */
+export const reccesAt = (ev: RallyEvent): Recce[] => (ranchRules(ev) ? ['once', 'twice', 'laps'] : ['once', 'twice', 'careful']);
 export function doRecce(g: GameState, k: Recce) {
   const r = g.rally!,
-    e = entryOf(g);
-  if (r.late && eventOf(g, e).series === 'ARA' && chance(g, 0.12)) {
+    e = entryOf(g),
+    ev = eventOf(g, e),
+    solo = !r.codriver.name;
+  if (!reccesAt(ev).includes(k)) refuse(ranchRules(ev) ? 'There is no need for that here.' : 'Two passes is the limit.');
+  if (r.late && ev.series === 'ARA' && !ranchRules(ev) && chance(g, 0.12)) {
     post(g, 'Event sundries', -200, 'Fine for speeding in recce', { entry: e.id });
     say(r, 'Recce', 'You hurried, and there was a radar gun behind the marshal. First offence, $200.', 'bad');
   }
   if (r.late && k !== 'once') refuse('You arrived too late for more than one pass.');
   const x = RECCE[k];
   r.notesQ = clamp(
-    x.q * 0.5 + (g.skills.notes / 100) * 0.22 + (r.codriver.notes / 100) * 0.24 + (r.codriver.chem / 100) * 0.12 - (r.late ? 0.1 : 0),
+    // Alone, all you have is what you can remember.
+    (solo
+      ? x.q * 0.55 + (g.skills.notes / 100) * 0.15
+      : x.q * 0.5 + (g.skills.notes / 100) * 0.22 + (r.codriver.notes / 100) * 0.24 + (r.codriver.chem / 100) * 0.12) - (r.late ? 0.1 : 0),
     0.08,
     1,
   );
@@ -496,7 +508,9 @@ export function doRecce(g: GameState, k: Recce) {
   say(
     r,
     'Recce',
-    `${x.name}. ${r.notesQ > 0.7 ? 'You both trust these notes.' : r.notesQ > 0.5 ? 'Usable notes with a few question marks.' : 'Thin notes. Leave some margin.'}`,
+    solo
+      ? `${x.name}. Nobody will be reading to you, so ${r.notesQ > 0.5 ? 'you learned the corners that matter.' : 'you will have to remember it. You remember some of it.'}`
+      : `${x.name}. ${r.notesQ > 0.7 ? 'You both trust these notes.' : r.notesQ > 0.5 ? 'Usable notes with a few question marks.' : 'Thin notes. Leave some margin.'}`,
   );
   presetTires(g, defaultKind(g));
   r.phase = 'loop';
