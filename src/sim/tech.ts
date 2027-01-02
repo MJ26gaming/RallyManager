@@ -255,8 +255,8 @@ export function expel(g: GameState, e: Entry, c: Car, bad: ReturnType<typeof ill
       g.suspended = dayFrom(n > 2 ? y + 2 : y, 11, 31);
       more +=
         n > 2
-          ? ' Your SRU license is revoked. They will hear an appeal in two years.'
-          : ' Your SRU license is suspended for the rest of the season.';
+          ? ' Your USRC license is revoked. They will hear an appeal in two years.'
+          : ' Your USRC license is suspended for the rest of the season.';
     }
   } else more = ' You told them it came with the car. They wrote that down, and believed about half of it.';
   mail(

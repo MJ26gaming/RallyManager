@@ -86,8 +86,8 @@ describe('what a choice costs', () => {
   });
   it('charges gear and a license once in the forecast', () => {
     const g = start(),
-      ids = openTo(g, 'sru-central', 2027).map((x) => x.ev.id);
-    planAll(g, ids, 'sru-central', 2027);
+      ids = openTo(g, 'usrc-central', 2027).map((x) => x.ev.id);
+    planAll(g, ids, 'usrc-central', 2027);
     const entry = -forecast(g)
         .flows.filter((f) => f.label.endsWith(': entry'))
         .reduce((s, f) => s + f.amt, 0),

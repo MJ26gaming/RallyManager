@@ -6,7 +6,18 @@ import type { Entry, GameState } from './types';
 
 /** A series, or one region of it, as a group of rallies to look at or plan together. */
 export type GroupId =
-  'all' | 'sru' | 'sru-west' | 'sru-central' | 'sru-east' | 'sru-nat' | 'tnr' | 'tnr-west' | 'tnr-east' | 'tnr-nat' | 'grr' | 'ranch';
+  | 'all'
+  | 'usrc'
+  | 'usrc-west'
+  | 'usrc-central'
+  | 'usrc-east'
+  | 'usrc-nat'
+  | 'acr'
+  | 'acr-west'
+  | 'acr-east'
+  | 'acr-nat'
+  | 'space'
+  | 'ranch';
 export interface Group {
   id: GroupId;
   name: string;
@@ -17,16 +28,16 @@ export interface Group {
 }
 export const GROUPS: Group[] = [
   { id: 'all', name: 'Every series', series: null },
-  { id: 'sru', name: 'SRU, all regions', series: 'ARA' },
-  { id: 'sru-west', name: 'SRU West', series: 'ARA', region: 'West' },
-  { id: 'sru-central', name: 'SRU Central', series: 'ARA', region: 'Central' },
-  { id: 'sru-east', name: 'SRU East', series: 'ARA', region: 'East' },
-  { id: 'sru-nat', name: 'SRU National', series: 'ARA', national: true },
-  { id: 'tnr', name: 'TNR, all regions', series: 'CRC' },
-  { id: 'tnr-west', name: 'TNR West', series: 'CRC', region: 'West' },
-  { id: 'tnr-east', name: 'TNR East', series: 'CRC', region: 'East' },
-  { id: 'tnr-nat', name: 'TNR National', series: 'CRC', national: true },
-  { id: 'grr', name: 'Gravel Roots', series: 'NRS' },
+  { id: 'usrc', name: 'USRC, all regions', series: 'ARA' },
+  { id: 'usrc-west', name: 'USRC West', series: 'ARA', region: 'West' },
+  { id: 'usrc-central', name: 'USRC Central', series: 'ARA', region: 'Central' },
+  { id: 'usrc-east', name: 'USRC East', series: 'ARA', region: 'East' },
+  { id: 'usrc-nat', name: 'USRC National', series: 'ARA', national: true },
+  { id: 'acr', name: 'ACR, all regions', series: 'CRC' },
+  { id: 'acr-west', name: 'ACR West', series: 'CRC', region: 'West' },
+  { id: 'acr-east', name: 'ACR East', series: 'CRC', region: 'East' },
+  { id: 'acr-nat', name: 'ACR National', series: 'CRC', national: true },
+  { id: 'space', name: 'SPACE', series: 'NRS' },
   { id: 'ranch', name: 'Hill Country Ranch Cup', series: 'ARA', cup: true },
 ];
 export const GROUP = Object.fromEntries(GROUPS.map((x) => [x.id, x])) as Record<GroupId, Group>;

@@ -46,9 +46,9 @@ The rallies and schools in the game are fictional. Their dates, routes, fees and
 
 | In the game | Code in saves | Modelled on | Scoring |
 |---|---|---|---|
-| Stage Rally Union (SRU) | `ARA` | American Rally Association | [2026 Championship Procedures](https://www.americanrallyassociation.org/), Bulletin 2026-1 |
-| True North Rally Series (TNR) | `CRC` | Canadian Rally Championship | [CARS 2026 rule book](https://carsrally.ca/), section 24. Regional tables are estimated |
-| Gravel Roots Rally (GRR) | `NRS` | NASA Rally Sport | No published points table found, so estimated |
+| U.S. Rally Championship (USRC) | `ARA` | American Rally Association | [2026 Championship Procedures](https://www.americanrallyassociation.org/), Bulletin 2026-1 |
+| Association canadienne de rallye (ACR) | `CRC` | Canadian Rally Championship | [CARS 2026 rule book](https://carsrally.ca/), section 24. Regional tables are estimated |
+| Special Purpose Auto Club - East (SPACE) | `NRS` | NASA Rally Sport | No published points table found, so estimated |
 
 ## Entry lists
 

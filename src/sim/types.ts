@@ -751,7 +751,7 @@ export interface GameState {
   ban?: number;
   /** Protests you lost. Stewards keep count. */
   vexed?: number;
-  /** Last day your SRU license is suspended. */
+  /** Last day your USRC license is suspended. */
   suspended?: number;
   /** Set once the save knows about Limited 4WD. */
   limited?: boolean;

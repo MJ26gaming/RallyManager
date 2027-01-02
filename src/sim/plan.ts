@@ -446,7 +446,7 @@ export const counted = (g: GameState) => (g.prior ?? 4) + g.reports.filter((r) =
 export const restricted = (g: GameState) => counted(g) < 4;
 /** Under 1.6 litres is exempt, apart from the quickest international cars, which are named in the rule. */
 export const restrictable = (m: CarModel) => ['L4WD', 'O4WD', 'RC2'].includes(m.cls) && m.id !== 'rally3' && m.engine.includes('turbo');
-/** Restricted drivers need a 30 mm restrictor in turbo cars over 1.6 litres, except Limited 2WD. SRU events only. */
+/** Restricted drivers need a 30 mm restrictor in turbo cars over 1.6 litres, except Limited 2WD. USRC events only. */
 export const needsRestrictor = (g: GameState, c: Car, ev: RallyEvent) => ev.series === 'ARA' && restricted(g) && restrictable(model(c));
 export const finishes = (g: GameState) => g.reports.filter((r) => r.result === 'finished').length;
 export function register(g: GameState, e: Entry, promo?: boolean) {
@@ -457,7 +457,7 @@ export function register(g: GameState, e: Entry, promo?: boolean) {
   if (g.day > dl.close) refuse('Entries have closed.');
   if (calledOff(g, e.event, e.season)) refuse('This rally is not running.');
   if (ev.series === 'ARA' && (g.suspended ?? 0) >= e.start)
-    refuse(`Your SRU license is suspended until ${fmtDay(g.suspended!)}, ${yearOf(g.suspended!)}.`);
+    refuse(`Your USRC license is suspended until ${fmtDay(g.suspended!)}, ${yearOf(g.suspended!)}.`);
   if (e.level === 'national' && (g.ban ?? 0) > g.day) refuse('The stewards will not accept a national entry from you yet.');
   if (!g.cars.length && !e.rental) refuse('You need a car before you can enter.');
   if (!getCar(g, e.car)) e.car = g.activeCar;

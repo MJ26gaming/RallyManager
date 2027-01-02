@@ -395,7 +395,7 @@ export function tick(g: GameState, away: Entry | null = null): number {
   if (g.day === dayFrom(2027, 9, 1) && g.cars.some((c) => !c.totalled))
     mail(
       g,
-      'Stage Rally Union',
+      'U.S. Rally Championship',
       'Roll cage rule for 2028',
       'From January 1, 2028, a roll cage without windshield support braces cannot start, whoever signed it. If you are not sure about yours, an annual inspection or a shop will tell you. Welders get busy in December.',
       'info',

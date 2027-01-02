@@ -1,5 +1,9 @@
 # What changed
 
+## v0.46.1
+
+The three series have new names. The American one is the U.S. Rally Championship (USRC), the Canadian one is the Association canadienne de rallye (ACR), and the small American one with lower fees is the Special Purpose Auto Club - East (SPACE). Careers already under way use the new names too.
+
 ## v0.46
 
 **Weather.** From ten days out there is a forecast for every rally you are going to: the chance of dry, rain and snow for each day, on the trip, the load-out and the dashboard. It firms up as the weekend gets closer, and it is right about as often as it says it is. If snow is likely and you own no winter tires, you are told while there is still time to buy some.

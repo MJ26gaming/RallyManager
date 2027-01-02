@@ -9,6 +9,27 @@ import type { GameState } from './types';
 import { YOU } from './champ';
 
 export const SAVE_VERSION = 2;
+/** What the series were called before v0.46.1. Anything already written in a save gets the new names. */
+const RENAMED: [RegExp, string][] = [
+  [/\b([Aa])n SRU\b/g, '$1 USRC'],
+  [/\bSRU\b/g, 'USRC'],
+  [/\b([Aa]) TNR\b/g, '$1n ACR'],
+  [/\bTNR\b/g, 'ACR'],
+  [/\bGRR\b/g, 'SPACE'],
+  [/\bStage Rally Union\b/g, 'U.S. Rally Championship'],
+  [/\bTrue North Rally (Championship|Series)\b/g, 'Association canadienne de rallye'],
+  [/\bGravel Roots( Rally)?\b/g, 'SPACE'],
+];
+function rename(g: GameState) {
+  const now = (s: string) => RENAMED.reduce((t, [was, is]) => t.replace(was, is), s);
+  for (const t of g.ledger) t.memo = now(t.memo);
+  for (const m of g.mail) {
+    m.from = now(m.from);
+    m.subject = now(m.subject);
+    m.body = now(m.body);
+  }
+  for (const d of g.decisions) d.body = now(d.body);
+}
 /** Bring an older save up to date in place. Returns null when it is from a newer or unknown version. */
 export function migrate(g: GameState): GameState | null {
   for (const s of [g.skills, g.rally?.skillsBefore])
@@ -33,6 +54,7 @@ export function migrate(g: GameState): GameState | null {
   // Plans already made keep the events they were made for.
   if (g.tow) g.tow.since ??= g.day;
   g.vary ??= Math.max(yearOf(g.day), ...g.entries.map((e) => e.season)) + 1;
+  rename(g);
   if (g.version === SAVE_VERSION) {
     splitClasses(g);
     ownRc2(g);

@@ -106,7 +106,7 @@ function edition(g: World, base: RallyEvent, season: number): RallyEvent {
         fee: near5(r.fee * 1.5),
         late: near5(r.late * 1.5),
       };
-      ev.region = base.region.replace('SRU ', 'SRU National / ');
+      ev.region = base.region.replace('USRC ', 'USRC National / ');
       ev.field = Math.round(ev.field * 1.3);
       notes.push('A national round this year, with the crowds and the inspectors to match.');
     }

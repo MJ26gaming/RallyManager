@@ -911,14 +911,14 @@ function Logbook({ c }: { c: Car }) {
         <summary>Bend the rules</summary>
         <p>
           Small events rarely check a finished car. National events put podium cars on scales and take them apart. Get caught on purpose and
-          you lose the result and some reputation. A second time costs your SRU license for the rest of the season, and a third time costs
+          you lose the result and some reputation. A second time costs your USRC license for the rest of the season, and a third time costs
           the license.
         </p>
         {g.strikes ? (
           <p className="neg">
             Caught {g.strikes} time{g.strikes === 1 ? '' : 's'}.
             {(g.ban ?? 0) > g.day ? ` No national entries until ${fmtShort(g.ban!)}, ${yearOf(g.ban!)}.` : ''}
-            {(g.suspended ?? 0) > g.day ? ` SRU license suspended until ${fmtShort(g.suspended!)}, ${yearOf(g.suspended!)}.` : ''}
+            {(g.suspended ?? 0) > g.day ? ` USRC license suspended until ${fmtShort(g.suspended!)}, ${yearOf(g.suspended!)}.` : ''}
           </p>
         ) : null}
         <ul className="list">
@@ -1680,7 +1680,7 @@ function Market({ onBuy }: { onBuy: () => void }) {
                 <tr>
                   <td>Novice restrictor</td>
                   <td className="r" style={{ whiteSpace: 'normal' }}>
-                    Needed at SRU until you have four finishes
+                    Needed at USRC rallies until you have four finishes
                   </td>
                 </tr>
               )}
