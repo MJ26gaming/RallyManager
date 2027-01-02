@@ -1,5 +1,9 @@
 # What changed
 
+## v0.45.2
+
+The visit counter added in v0.45.1 loaded but never counted anybody. Now it does.
+
 ## v0.45.1
 
 The site now counts visits with Cloudflare Web Analytics, which uses no cookies and sees nothing of your career. Save and menu says what is counted. Blocking it does no harm.
